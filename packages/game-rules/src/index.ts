@@ -173,3 +173,24 @@ export {
   skipDraft,
 } from "./story/chapter-run";
 export type { ChapterRecord, HandOutcome, RecordedHand, StoryNodeState, StoryProgress } from "./story/chapter-run";
+export {
+  LONG_GAME_HERO,
+  LONG_GAME_PLAYERS,
+  LONG_GAME_RIVAL,
+  LONG_GAME_RULES,
+  bankedPoints,
+  handOutcome,
+  handSetup,
+  nextTable,
+  recordHand as recordLongGameHand,
+  startRun,
+  tableTarget,
+} from "./long-game/run";
+export type {
+  LongGameEndReason,
+  LongGameHand,
+  LongGameHandSetup,
+  LongGameRun,
+  LongGameStatus,
+  RecordedLongGameHand,
+} from "./long-game/run";

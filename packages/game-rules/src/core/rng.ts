@@ -39,8 +39,11 @@ export function createRng(seed: number): () => number {
   };
 }
 
-/** Which power stream a mixed seed feeds (§44): the Power Draw's offers, a swap's letter, or the tile Pickpocket takes (§46). */
-export type PowerSeedSalt = "offer" | "letter" | "pickpocket";
+/**
+ * Which stream a mixed seed feeds: the Power Draw's offers, a swap's letter, or the tile
+ * Pickpocket takes (§44), or a Long Game run's deal for one hand (§48).
+ */
+export type PowerSeedSalt = "offer" | "letter" | "pickpocket" | "long-game";
 
 /** The golden-ratio increment that spreads consecutive seats far apart before the finaliser. */
 const SEAT_STEP = 0x9e3779b9;

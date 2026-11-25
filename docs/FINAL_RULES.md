@@ -26,6 +26,7 @@ keeps its number for life: new material is appended as a new number, never slott
 | [Power-Ups](rules/power-ups.md) | 44 | The Power Draw, the held power, activation windows, the v1 powers, swapping a tile, visibility |
 | [Story Mode](rules/story-mode.md) | 46 | The chapter run: chapters and nodes, thresholds and stars, the boss retry, the power draft |
 | [Loyalty: VIP Points & Tiers](rules/loyalty.md) | 47 | Earning VIP Points, the daily play cap, lifetime tiers, tier-up, daily and purchase bonuses |
+| [The Long Game](rules/long-game.md) | 48 | The solo endless run: tables, point targets and the hand budget, showdown-only banking, the run win and the run end |
 
 ## Reading the Product Spec
 
