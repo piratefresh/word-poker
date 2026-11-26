@@ -56,6 +56,9 @@ export function LongGameVerdictCard({ run, verdict, word, handsLeft, onNextHand,
   const rival = rivalName(run);
   return (
     <LongGameCard kicker={kicker(run, verdict)} line={handLine(verdict, word, rival)} detail={detail(run, verdict, handsLeft)}>
+      {verdict.rivalWord === null ? null : (
+        <Fact label={`${rival.toUpperCase()} PLAYED`} testID="long-game-rival-word" value={`${verdict.rivalWord.word} · ${verdict.rivalWord.score} PTS`} />
+      )}
       <BankBreakdown rival={rival} run={run} verdict={verdict} />
       {run.status === "drafting" ? (
         <>
@@ -165,9 +168,9 @@ function signed(points: number): string {
   return points > 0 ? `+${points}` : String(points);
 }
 
-function Fact({ label, value }: { label: string; value: string }): ReactElement {
+function Fact({ label, value, testID }: { label: string; value: string; testID?: string }): ReactElement {
   return (
-    <View style={styles.fact}>
+    <View style={styles.fact} testID={testID}>
       <Text style={styles.factLabel}>{label}</Text>
       <Text style={styles.factValue}>{value}</Text>
     </View>

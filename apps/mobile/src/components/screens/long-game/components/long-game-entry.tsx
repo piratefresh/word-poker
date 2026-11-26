@@ -99,6 +99,8 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     color: INPUT_GROUP_COLORS.text,
     flex: 1,
+    // Without it the field keeps its intrinsic width and pushes PLAY SEED out of the card.
+    minWidth: 0,
     fontFamily: fonts.rubikMedium,
     fontSize: 16,
     minHeight: 44,

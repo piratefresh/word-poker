@@ -19,7 +19,7 @@ const HAND: LongGameHand = {
 /** A verdict off the engine's own steps, as `useLongGame` keeps them. */
 function verdict(hand: LongGameHand, loadout: readonly LongGamePickId[], boss: LongGameBoss | null = null): LongGameVerdict {
   const { steps, total } = handBanking({ boss, loadout, heroStack: 1000 }, hand);
-  return { hand, steps, banked: Math.max(0, total), total: Math.max(0, total), cleared: false, wonNow: false, shattered: false };
+  return { hand, steps, banked: Math.max(0, total), total: Math.max(0, total), cleared: false, wonNow: false, shattered: false, rivalWord: null };
 }
 
 test("names a pick and its line from the catalogue, powers and run-only picks alike", () => {

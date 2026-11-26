@@ -75,6 +75,8 @@ export interface LongGameVerdict {
   readonly wonNow: boolean;
   /** Glass shattered on this hand and left the loadout. */
   readonly shattered: boolean;
+  /** The rival's word at a showdown, so the card can say what the hero's word was up against. */
+  readonly rivalWord: LongGameWord | null;
 }
 
 /** The rival's printed name at a table: the boss's at a boss table. */
@@ -187,6 +189,7 @@ export function useLongGame({ dictionary, seed, resume }: UseLongGameOptions): L
     setRun(next.run);
     const hero = settled.result?.standings.find((standing) => standing.playerId === LONG_GAME_HERO);
     const played = hero?.word == null ? null : { word: hero.word, score: hero.score };
+    const rival = settled.result?.standings.find((standing) => standing.playerId === LONG_GAME_RIVAL);
     setBestWord((held) => betterWord(held, played));
     if (next.wonNow) saveLongGameRecords({ ...longGameRecords(), runWins: longGameRecords().runWins + 1 });
     setVerdict({
@@ -197,6 +200,7 @@ export function useLongGame({ dictionary, seed, resume }: UseLongGameOptions): L
       cleared: next.cleared,
       wonNow: next.wonNow,
       shattered: next.shattered,
+      rivalWord: rival?.word == null ? null : { word: rival.word, score: rival.score },
     });
   }, [settled]);
 
@@ -245,16 +249,17 @@ export function useLongGame({ dictionary, seed, resume }: UseLongGameOptions): L
     [closeDraft],
   );
   const passDraft = useCallback(() => closeDraft(passRunDraft), [closeDraft]);
-  // The new run's opening draft holds the table; the deal waits for it to close.
+  // The new run's opening draft holds the table over a fresh placeholder deal, as a run mounting
+  // does, so the last run's settled hand never shows under it; the real deal waits for the draft.
   const newRun = useCallback(
     (from?: number) => {
       setBestWord(null);
       setBestAtStart(freshLongGame(runRef.current).bestAtStart);
       setEndedByPlayer(false);
       setPaused(false);
-      show(startRun(from ?? randomSeed()));
+      deal(startRun(from ?? randomSeed()));
     },
-    [show],
+    [deal],
   );
   const endRun = useCallback(() => {
     if (runRef.current.won && runRef.current.status !== "ended") setEndedByPlayer(true);

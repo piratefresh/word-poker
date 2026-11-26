@@ -146,6 +146,8 @@ describe("useLongGame", () => {
     expect(result.current.run).toMatchObject({ table: 1, handsUsed: 0, banked: 0, status: "playing", end: null });
     expect(result.current.run.draft).not.toBeNull();
     expect(result.current.verdict).toBeNull();
+    // The new run's draft sits over a fresh deal, not the last run's settled hand.
+    expect(result.current.offline.game.phase).not.toBe("payout");
     await act(async () => result.current.passDraft());
     expect(result.current.offline.game.phase).not.toBe("payout");
   });
