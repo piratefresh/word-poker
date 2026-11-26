@@ -241,11 +241,6 @@ export function isRunPickId(value: unknown): value is RunPickId {
   return (RUN_PICK_IDS as readonly unknown[]).includes(value);
 }
 
-/** Whether an untrusted value names anything a Long Game loadout can hold. */
-export function isLongGamePickId(value: unknown): value is LongGamePickId {
-  return isPowerUpId(value) || isRunPickId(value);
-}
-
 /** How many powers a Wild table's Power Draw offers each seat (§44): every power in its pool. */
 export const POWER_DRAW_OFFER_COUNT = WILD_POWER_UP_IDS.length;
 

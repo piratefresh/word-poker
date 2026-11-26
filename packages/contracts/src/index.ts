@@ -43,7 +43,6 @@ export {
   RUN_PICK_IDS,
   RUN_PICKS,
   WILD_POWER_UP_IDS,
-  isLongGamePickId,
   isPowerUpDealMode,
   isPowerUpId,
   isPowerUpSettings,
