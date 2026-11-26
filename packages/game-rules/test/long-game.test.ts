@@ -2,15 +2,21 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { decideBotWord, decideOfflineMove } from "../src/bot/bot";
+import { POWER_UP_IDS, RUN_PICK_IDS, RUN_PICKS } from "@wordpoker/contracts";
+
 import {
+  LONG_GAME_PICK_POOL,
   LONG_GAME_RULES,
   bankedPoints,
+  draftOffers,
   handOutcome,
   handSetup,
   nextTable,
+  passDraft,
   recordHand,
   startRun,
   tableTarget,
+  takePick,
   type LongGameHand,
   type LongGameRun,
 } from "../src/long-game/run";
@@ -30,9 +36,12 @@ const WIN = (score: number, heroStack = START + 100, rivalStack = START - 100) =
   hand({ score, heroStack, rivalStack });
 const LOSS = (score: number) => hand({ won: false, score, heroStack: START - 100, rivalStack: START + 100 });
 
-/** Clears the run's current table with one big showdown win and moves on. */
+/** A new run with its opening draft passed: ready to deal table 1. */
+const start = (seed: number): LongGameRun => passDraft(startRun(seed));
+
+/** Clears the run's current table with one big showdown win, passes the draft and moves on. */
 function clear(run: LongGameRun): LongGameRun {
-  return nextTable(recordHand(run, WIN(run.target)).run);
+  return nextTable(passDraft(recordHand(run, WIN(run.target)).run));
 }
 
 describe("Long Game banking", () => {
@@ -44,7 +53,7 @@ describe("Long Game banking", () => {
   });
 
   it("uses a hand for every ending and adds what banks to the total", () => {
-    let run = startRun(1);
+    let run = start(1);
     for (const [outcome, total] of [
       [hand({ end: "rival-folded", heroStack: START + 30, rivalStack: START - 30 }), 0],
       [WIN(9), 9],
@@ -59,7 +68,7 @@ describe("Long Game banking", () => {
 
 describe("Long Game tables", () => {
   it("starts at table 1 on full stacks with the first target", () => {
-    const run = startRun(42);
+    const run = start(42);
     assert.deepEqual(
       [run.table, run.target, run.banked, run.handsUsed, run.heroStack, run.rivalStack, run.status, run.won],
       [1, 20, 0, 0, START, START, "playing", false],
@@ -75,27 +84,27 @@ describe("Long Game tables", () => {
   });
 
   it("clears the table the moment the total reaches the target, hands left or not", () => {
-    const recorded = recordHand(startRun(1), WIN(20));
+    const recorded = recordHand(start(1), WIN(20));
     assert.equal(recorded.cleared, true);
     assert.equal(recorded.run.status, "drafting");
     assert.equal(recorded.run.handsUsed, 1);
   });
 
   it("carries chips between hands and refills both stacks at the next table", () => {
-    let run = recordHand(startRun(1), WIN(5, 1300, 700)).run;
+    let run = recordHand(start(1), WIN(5, 1300, 700)).run;
     assert.deepEqual(handSetup(run).stacks.map((seat) => seat.stack), [1300, 700]);
-    run = nextTable(recordHand(run, WIN(15, 1500, 500)).run);
+    run = nextTable(passDraft(recordHand(run, WIN(15, 1500, 500)).run));
     assert.deepEqual([run.table, run.banked, run.handsUsed, run.heroStack, run.rivalStack], [2, 0, 0, START, START]);
   });
 
   it("refills a busted rival for the table's next hand", () => {
-    const run = recordHand(startRun(1), WIN(5, 2 * START, 0)).run;
+    const run = recordHand(start(1), WIN(5, 2 * START, 0)).run;
     assert.equal(run.status, "playing");
     assert.deepEqual(handSetup(run).stacks.map((seat) => seat.stack), [2 * START, START]);
   });
 
   it("ends the run when the hero busts", () => {
-    const recorded = recordHand(startRun(1), hand({ won: false, score: 10, heroStack: 0, rivalStack: 2 * START }));
+    const recorded = recordHand(start(1), hand({ won: false, score: 10, heroStack: 0, rivalStack: 2 * START }));
     assert.equal(recorded.run.status, "ended");
     assert.deepEqual(recorded.run.end, { reason: "busted", table: 1 });
     assert.throws(() => handSetup(recorded.run), RangeError);
@@ -103,29 +112,29 @@ describe("Long Game tables", () => {
   });
 
   it("ends the run when the hands run out below the target", () => {
-    let run = startRun(1);
+    let run = start(1);
     for (let i = 0; i < LONG_GAME_RULES.handsPerTable; i += 1) run = recordHand(run, WIN(6)).run;
     assert.equal(run.banked, 18);
     assert.deepEqual([run.status, run.end], ["ended", { reason: "out-of-hands", table: 1 }]);
   });
 
   it("wins the run at the first boss table and keeps going past it", () => {
-    let run = clear(clear(startRun(1)));
+    let run = clear(clear(start(1)));
     assert.equal(run.table, 3);
     const recorded = recordHand(run, WIN(run.target));
     assert.deepEqual([recorded.cleared, recorded.wonNow, recorded.run.won], [true, true, true]);
-    run = nextTable(recorded.run);
+    run = nextTable(passDraft(recorded.run));
     assert.deepEqual([run.table, run.target, run.won, run.status], [4, tableTarget(4), true, "playing"]);
     const later = recordHand(clear(clear(run)), WIN(tableTarget(6)));
     assert.equal(later.wonNow, false);
   });
 
   it("only leaves a cleared table", () => {
-    assert.throws(() => nextTable(startRun(1)), RangeError);
+    assert.throws(() => nextTable(start(1)), RangeError);
   });
 
   it("survives a JSON round trip", () => {
-    const run = recordHand(startRun(7), WIN(4, 1200, 800)).run;
+    const run = recordHand(start(7), WIN(4, 1200, 800)).run;
     assert.deepEqual(JSON.parse(JSON.stringify(run)), run);
   });
 });
@@ -134,13 +143,13 @@ describe("Long Game seeds", () => {
   it("deals every hand of a run from its own seed, the same for the same run seed", () => {
     const seeds = (seed: number) => {
       const out: number[] = [];
-      let run = startRun(seed);
+      let run = start(seed);
       for (let table = 0; table < 3; table += 1) {
         for (let h = 0; h < LONG_GAME_RULES.handsPerTable; h += 1) {
           out.push(handSetup(run).seed);
           run = recordHand(run, WIN(h === LONG_GAME_RULES.handsPerTable - 1 ? run.target : 0)).run;
         }
-        run = nextTable(run);
+        run = nextTable(passDraft(run));
       }
       return out;
     };
@@ -150,7 +159,7 @@ describe("Long Game seeds", () => {
   });
 
   it("alternates the button hand by hand", () => {
-    let run = startRun(1);
+    let run = start(1);
     const buttons: number[] = [];
     for (let i = 0; i < LONG_GAME_RULES.handsPerTable; i += 1) {
       buttons.push(handSetup(run).dealerSeat);
@@ -162,7 +171,7 @@ describe("Long Game seeds", () => {
   it("plays the same run from the same seed on the offline table", async () => {
     const dictionary = await loadDictionary();
     const playRun = (seed: number) => {
-      let run = startRun(seed);
+      let run = start(seed);
       const outcomes: LongGameHand[] = [];
       while (run.status === "playing" && outcomes.length < 6) {
         let state = startHand({ ...handSetup(run), nowMs: 0, dictionary });
@@ -183,7 +192,7 @@ describe("Long Game seeds", () => {
         const outcome = handOutcome(state);
         outcomes.push(outcome);
         const recorded = recordHand(run, outcome);
-        run = recorded.run.status === "drafting" ? nextTable(recorded.run) : recorded.run;
+        run = recorded.run.status === "drafting" ? nextTable(passDraft(recorded.run)) : recorded.run;
       }
       return { run, outcomes };
     };
@@ -193,5 +202,116 @@ describe("Long Game seeds", () => {
     for (const outcome of first.outcomes) {
       if (outcome.end !== "showdown") assert.equal(outcome.score, 0);
     }
+  });
+});
+
+describe("Long Game draft and loadout", () => {
+  /** Takes the first offer of the open draft, replacing the first held pick at the cap. */
+  const takeFirst = (run: LongGameRun): LongGameRun => {
+    const pick = run.draft?.[0];
+    assert.ok(pick);
+    return takePick(run, pick, run.loadout.length >= LONG_GAME_RULES.loadoutCap ? run.loadout[0] : undefined);
+  };
+  /** Clears the table with the draft left open. */
+  const clearToDraft = (run: LongGameRun): LongGameRun => recordHand(run, WIN(run.target)).run;
+
+  it("pools every power and every run-only pick, each with a name and a line", () => {
+    assert.deepEqual(LONG_GAME_PICK_POOL, [...POWER_UP_IDS, ...RUN_PICK_IDS]);
+    assert.equal(new Set(LONG_GAME_PICK_POOL).size, LONG_GAME_PICK_POOL.length);
+    for (const id of RUN_PICK_IDS) assert.ok(RUN_PICKS[id].title && RUN_PICKS[id].description, id);
+  });
+
+  it("opens a new run with a draft of 3 different picks before table 1", () => {
+    const run = startRun(5);
+    assert.equal(run.draft?.length, LONG_GAME_RULES.draftOfferCount);
+    assert.equal(new Set(run.draft).size, 3);
+    assert.ok(run.draft?.every((id) => LONG_GAME_PICK_POOL.includes(id)));
+    assert.deepEqual(run.offered, run.draft);
+    assert.deepEqual([run.table, run.status, run.loadout], [1, "playing", []]);
+    assert.throws(() => handSetup(run), RangeError);
+    assert.throws(() => recordHand(run, WIN(5)), RangeError);
+  });
+
+  it("takes a pick into the loadout and deals table 1", () => {
+    const opened = startRun(5);
+    const pick = opened.draft?.[1];
+    assert.ok(pick);
+    const run = takePick(opened, pick);
+    assert.deepEqual([run.loadout, run.draft, run.table, run.status], [[pick], null, 1, "playing"]);
+    assert.equal(handSetup(run).seed, handSetup(passDraft(opened)).seed);
+  });
+
+  it("passes, keeping the loadout as it is", () => {
+    const run = passDraft(startRun(5));
+    assert.deepEqual([run.loadout, run.draft], [[], null]);
+    assert.throws(() => passDraft(run), RangeError);
+  });
+
+  it("refuses a pick the draft did not offer, or any pick with no draft open", () => {
+    const run = startRun(5);
+    const notOffered = LONG_GAME_PICK_POOL.find((id) => !run.draft?.includes(id));
+    assert.ok(notOffered);
+    assert.throws(() => takePick(run, notOffered), RangeError);
+    assert.throws(() => takePick(passDraft(run), run.draft?.[0] ?? "hooked"), RangeError);
+  });
+
+  it("opens a draft after a clear, which must close before the next table", () => {
+    const run = clearToDraft(takeFirst(startRun(8)));
+    assert.equal(run.status, "drafting");
+    assert.equal(run.draft?.length, 3);
+    assert.throws(() => nextTable(run), RangeError);
+    const next = nextTable(takeFirst(run));
+    assert.deepEqual([next.table, next.loadout.length, next.draft], [2, 2, null]);
+  });
+
+  it("never offers a held pick", () => {
+    for (let seed = 0; seed < 40; seed += 1) {
+      let run = takeFirst(startRun(seed));
+      for (let table = 0; table < 5; table += 1) {
+        run = clearToDraft(run);
+        assert.ok(run.draft?.every((id) => !run.loadout.includes(id)), `seed ${seed}`);
+        run = nextTable(takeFirst(run));
+      }
+    }
+    const held = LONG_GAME_PICK_POOL.slice(0, 3);
+    for (let index = 0; index < 50; index += 1) {
+      assert.ok(draftOffers(1, index, held).every((id) => !held.includes(id)));
+    }
+  });
+
+  it("names the pick to replace at the cap of 3", () => {
+    let run = takeFirst(startRun(13));
+    while (run.loadout.length < LONG_GAME_RULES.loadoutCap) run = nextTable(takeFirst(clearToDraft(run)));
+    run = clearToDraft(run);
+    const [first, second, third] = run.loadout;
+    const pick = run.draft?.[0];
+    assert.ok(first && second && third && pick);
+    assert.throws(() => takePick(run, pick), RangeError);
+    assert.throws(() => takePick(run, pick, pick), RangeError);
+    assert.deepEqual(takePick(run, pick, second).loadout, [first, pick, third]);
+  });
+
+  it("records every pick offered, once, in the order first offered", () => {
+    let run = passDraft(startRun(21));
+    for (let table = 0; table < 4; table += 1) run = nextTable(passDraft(clearToDraft(run)));
+    const drafts = [startRun(21).draft, ...[1, 2, 3, 4].map((index) => draftOffers(21, index, []))];
+    const expected = [...new Set(drafts.flatMap((draft) => draft ?? []))];
+    assert.deepEqual(run.offered, expected);
+  });
+
+  it("keeps the offers through a save and load, and draws them from the seed alone", () => {
+    const run = clearToDraft(takeFirst(startRun(34)));
+    const loaded = JSON.parse(JSON.stringify(run)) as LongGameRun;
+    assert.deepEqual(loaded, run);
+    assert.deepEqual(loaded.draft, run.draft);
+    assert.deepEqual(clearToDraft(takeFirst(startRun(34))).draft, run.draft);
+    const offers = new Set(Array.from({ length: 20 }, (_, seed) => startRun(seed).draft?.join()));
+    assert.ok(offers.size > 10);
+  });
+
+  it("draws the draft apart from the deal", () => {
+    const seed = 77;
+    assert.notEqual(draftOffers(seed, 1, []).join(), draftOffers(seed, 2, []).join());
+    assert.equal(handSetup(passDraft(startRun(seed))).seed, handSetup(takeFirst(startRun(seed))).seed);
   });
 });

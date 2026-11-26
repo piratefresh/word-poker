@@ -4,10 +4,17 @@
  * like the rest of the engine: each hand is the ordinary offline table, dealt from the seed and
  * stacks `handSetup` gives, and what comes back from it (`handOutcome`) is all the run reads.
  *
+ * Between tables the run drafts (STO-1149): three seeded offers from `LONG_GAME_PICK_POOL`, kept
+ * in the save so reopening cannot reroll them, and a loadout of up to three picks.
+ *
  * `LongGameRun` is the whole save: plain data the app stores as JSON and hands back.
  */
 
-import { mixSeed } from "../core/rng";
+import { POWER_UP_IDS, RUN_PICK_IDS, type LongGamePickId } from "@wordpoker/contracts";
+
+import { createRng, mixSeed } from "../core/rng";
+import { weightedSampleWithoutReplacement } from "../core/sample";
+import { keepPick } from "../story/chapter-run";
 import type { OfflineState } from "../table/offline";
 
 /** The run's numbers: starting points for playtests, tuned by the probe (STO-1148). */
@@ -24,7 +31,17 @@ export const LONG_GAME_RULES = {
   endlessStepGrowth: 1,
   /** Every this-many tables is a boss table; clearing the first one is the run win. */
   bossEvery: 3,
+  /** How many picks a draft offers. */
+  draftOfferCount: 3,
+  /** How many picks the loadout holds; taking one past this replaces a held one. */
+  loadoutCap: 3,
 } as const;
+
+/**
+ * Everything a draft can offer: every power (held powers are what the hero's Power Draw offers
+ * each hand), then the run-only picks, always on while held.
+ */
+export const LONG_GAME_PICK_POOL: readonly LongGamePickId[] = [...POWER_UP_IDS, ...RUN_PICK_IDS];
 
 /** The seats of a Long Game hand, in seat order. */
 export const LONG_GAME_HERO = "hero";
@@ -46,8 +63,15 @@ export interface LongGameRun {
   readonly handsUsed: number;
   readonly heroStack: number;
   readonly rivalStack: number;
-  /** The picks held; empty until the draft lands (STO-1149). */
-  readonly loadout: readonly string[];
+  /** The picks held, at most `loadoutCap`, in the order taken. */
+  readonly loadout: readonly LongGamePickId[];
+  /**
+   * The open draft's offers, stored when it opens so a reload shows the same ones; `null` once
+   * a pick is taken or passed. Open on a new run (before table 1) and after every clear.
+   */
+  readonly draft: readonly LongGamePickId[] | null;
+  /** Every pick a draft has offered this run, in the order first offered: the discovered list. */
+  readonly offered: readonly LongGamePickId[];
   /** `playing` a table; `drafting` once it is cleared, until `nextTable`; `ended` for good. */
   readonly status: LongGameStatus;
   /** The first boss table has been cleared: the run is won, and may keep going. */
@@ -70,13 +94,57 @@ export function tableTarget(table: number): number {
 }
 
 /**
- * A new run at table 1. Every number is drawn from `seed`, so the same seed plays the same run.
+ * A new run at table 1, its opening draft open. Every number is drawn from `seed`, so the same
+ * seed plays the same run.
  *
  * @throws {RangeError} For a seed that is not a safe integer.
  */
 export function startRun(seed: number): LongGameRun {
   if (!Number.isSafeInteger(seed)) throw new RangeError(`A run seed is an integer, not ${seed}.`);
-  return { seed, ...freshTable(1), loadout: [], status: "playing", won: false, end: null };
+  const draft = draftOffers(seed, 0, []);
+  return { seed, ...freshTable(1), loadout: [], draft, offered: draft, status: "playing", won: false, end: null };
+}
+
+/**
+ * The offers of a run's draft: `draftOfferCount` different picks from the pool, none of them
+ * held, drawn evenly from a seed mixed from the run seed and the draft's index (0 before table 1,
+ * then the number of the table just cleared), apart from every hand's deal.
+ */
+export function draftOffers(seed: number, draftIndex: number, held: readonly LongGamePickId[]): LongGamePickId[] {
+  const pool = LONG_GAME_PICK_POOL.filter((id) => !held.includes(id));
+  const rng = createRng(mixSeed(seed, draftIndex, "long-game-draft"));
+  return weightedSampleWithoutReplacement(pool, () => 1, LONG_GAME_RULES.draftOfferCount, rng);
+}
+
+function openDraft(run: LongGameRun): Pick<LongGameRun, "draft" | "offered"> {
+  const draft = draftOffers(run.seed, run.table, run.loadout);
+  return { draft, offered: [...run.offered, ...draft.filter((id) => !run.offered.includes(id))] };
+}
+
+function assertNoDraft(run: LongGameRun, doing: string): void {
+  if (run.draft !== null) throw new RangeError(`Take or pass the open draft before ${doing}.`);
+}
+
+/**
+ * Takes one of the open draft's offers into the loadout: added below the cap, or in the place of
+ * `replacing` at it. The draft closes; the run's status is unchanged.
+ *
+ * @throws {RangeError} With no draft open, for a pick it did not offer, or at the cap without a
+ *   held pick to replace.
+ */
+export function takePick(run: LongGameRun, pick: LongGamePickId, replacing?: LongGamePickId): LongGameRun {
+  if (run.draft === null || !run.draft.includes(pick)) throw new RangeError(`"${pick}" is not on offer.`);
+  return { ...run, loadout: keepPick(run.loadout, pick, LONG_GAME_RULES.loadoutCap, replacing), draft: null };
+}
+
+/**
+ * Passes on the open draft, keeping the loadout as it is.
+ *
+ * @throws {RangeError} With no draft open.
+ */
+export function passDraft(run: LongGameRun): LongGameRun {
+  if (run.draft === null) throw new RangeError("No draft is open.");
+  return { ...run, draft: null };
 }
 
 function freshTable(table: number) {
@@ -107,6 +175,7 @@ export interface LongGameHandSetup {
  */
 export function handSetup(run: LongGameRun): LongGameHandSetup {
   if (run.status !== "playing") throw new RangeError(`No hand to deal while the run is ${run.status}.`);
+  assertNoDraft(run, "dealing");
   const handIndex = (run.table - 1) * LONG_GAME_RULES.handsPerTable + run.handsUsed;
   const rivalStack = run.rivalStack > 0 ? run.rivalStack : LONG_GAME_RULES.startingStack;
   return {
@@ -169,10 +238,13 @@ export interface RecordedLongGameHand {
  * target reached clears the table, hands left or not. Otherwise a busted hero, or the last hand
  * used below the target, ends the run.
  *
- * @throws {RangeError} When the run is not playing a table.
+ * A clear opens the next draft.
+ *
+ * @throws {RangeError} When the run is not playing a table, or a draft is open.
  */
 export function recordHand(run: LongGameRun, hand: LongGameHand): RecordedLongGameHand {
   if (run.status !== "playing") throw new RangeError(`No hand to record while the run is ${run.status}.`);
+  assertNoDraft(run, "a hand");
   const banked = bankedPoints(hand);
   const next = {
     ...run,
@@ -183,7 +255,8 @@ export function recordHand(run: LongGameRun, hand: LongGameHand): RecordedLongGa
   };
   if (next.banked >= next.target) {
     const wonNow = !run.won && run.table === LONG_GAME_RULES.bossEvery;
-    return { run: { ...next, status: "drafting", won: run.won || wonNow }, banked, cleared: true, wonNow };
+    const drafting = { ...next, ...openDraft(next), status: "drafting" as const, won: run.won || wonNow };
+    return { run: drafting, banked, cleared: true, wonNow };
   }
   const reason: LongGameEndReason | null =
     next.heroStack <= 0 ? "busted" : next.handsUsed >= LONG_GAME_RULES.handsPerTable ? "out-of-hands" : null;
@@ -199,9 +272,10 @@ export function recordHand(run: LongGameRun, hand: LongGameHand): RecordedLongGa
 /**
  * Leaves a cleared table for the next one, with both stacks refilled and the loadout kept.
  *
- * @throws {RangeError} When no table has just been cleared.
+ * @throws {RangeError} When no table has just been cleared, or its draft is still open.
  */
 export function nextTable(run: LongGameRun): LongGameRun {
   if (run.status !== "drafting") throw new RangeError(`No cleared table to leave while the run is ${run.status}.`);
+  assertNoDraft(run, "the next table");
   return { ...run, ...freshTable(run.table + 1), status: "playing" };
 }

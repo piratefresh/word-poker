@@ -193,6 +193,59 @@ export function isPowerUpId(value: unknown): value is PowerUpId {
   return (POWER_UP_IDS as readonly unknown[]).includes(value);
 }
 
+/**
+ * The Long Game's run-only picks (docs/rules/long-game.md §48): passive rules, always on while
+ * held, that a run's draft offers beside the powers. The effects live in the engine; this is
+ * the one place their names and lines are written, so the draft and the loadout read one source.
+ */
+export const RUN_PICK_IDS = [
+  "hooked",
+  "cash_in",
+  "insurance",
+  "stone",
+  "pocket_bonus",
+  "devils_bet",
+  "glass",
+  "blind_river",
+] as const;
+
+/** One run-only pick's stable id. */
+export type RunPickId = (typeof RUN_PICK_IDS)[number];
+
+/** Anything a Long Game draft can offer and a run's loadout can hold: a power or a run-only pick. */
+export type LongGamePickId = PowerUpId | RunPickId;
+
+/** What the draft card and the loadout show for a run-only pick. */
+export interface RunPickDefinition<Id extends RunPickId = RunPickId> {
+  readonly id: Id;
+  /** The card's name: "Cash In". */
+  readonly title: string;
+  /** The card's one line. */
+  readonly description: string;
+}
+
+/** Every run-only pick, keyed by id. */
+export const RUN_PICKS: { readonly [Id in RunPickId]: RunPickDefinition<Id> } = {
+  hooked: { id: "hooked", title: "Hooked", description: "Once the flop is out, the rival can't fold." },
+  cash_in: { id: "cash_in", title: "Cash In", description: "Chips you win also bank as points, fold-outs too." },
+  insurance: { id: "insurance", title: "Insurance", description: "A lost showdown still banks half your word." },
+  stone: { id: "stone", title: "Stone", description: "Turn one private tile to stone each hand: no letter, +10 to your word." },
+  pocket_bonus: { id: "pocket_bonus", title: "Pocket Bonus", description: "A showdown win using both private tiles banks +8." },
+  devils_bet: { id: "devils_bet", title: "Devil's Bet", description: "Showdown wins bank triple. Showdown losses cost 10 points." },
+  glass: { id: "glass", title: "Glass", description: "One private tile counts triple. Play it and it may shatter." },
+  blind_river: { id: "blind_river", title: "Blind River", description: "Your river tile stays hidden and unplayable. Showdown wins bank double." },
+};
+
+/** Whether an untrusted value names a run-only pick. */
+export function isRunPickId(value: unknown): value is RunPickId {
+  return (RUN_PICK_IDS as readonly unknown[]).includes(value);
+}
+
+/** Whether an untrusted value names anything a Long Game loadout can hold. */
+export function isLongGamePickId(value: unknown): value is LongGamePickId {
+  return isPowerUpId(value) || isRunPickId(value);
+}
+
 /** How many powers a Wild table's Power Draw offers each seat (§44): every power in its pool. */
 export const POWER_DRAW_OFFER_COUNT = WILD_POWER_UP_IDS.length;
 

@@ -49,6 +49,43 @@ on, for as long as the build holds.
 **Seeds.** A run is created from a seed. Each hand is dealt from a seed mixed from the run seed,
 the table and the hand, so the same run seed always deals the same hands.
 
+**The draft.** A draft opens when a run starts, before table 1, and again every time a table is
+cleared, before the next one. No hand is dealt and the run does not move to the next table while
+a draft is open.
+
+- A draft offers **3 different picks** from the pick pool, never one the loadout already holds. A
+  pick offered and passed on may be offered again later.
+- The player **takes one** of the three or **passes**. Either closes the draft.
+- The offers are drawn evenly from a seed mixed from the run seed and the draft's number (0 for
+  the opening draft, then the number of the table just cleared), apart from every hand's deal, so
+  the same run seed and the same choices give the same offers, and drafting never changes a deal.
+- The offers are stored in the run when the draft opens, so reopening a saved run shows the same
+  three.
+
+**The loadout.** The run holds up to **3 picks**, kept from table to table in the order taken.
+With 3 held, taking a pick names the held one it replaces, which leaves the loadout.
+
+**The pick pool.** Two kinds of pick:
+
+- **Powers**: every power in the catalog (§44, §46). Held powers are what the hero's Power Draw
+  offers each hand, and one may be used per hand, as in Story.
+- **Run-only picks**: passive rules, always on while held. Their names and lines live in
+  `RUN_PICKS` in `packages/contracts/src/powers.ts`; their effects are not built yet.
+
+| Pick | Effect |
+| ---- | ------ |
+| Hooked | Once the flop is out, the rival can't fold. |
+| Cash In | Chips the hero wins also bank as points, fold-outs too. |
+| Insurance | A lost showdown still banks half the hero's word. |
+| Stone | Once a hand, one private tile turns to stone: no letter, +10 to the hero's word. |
+| Pocket Bonus | A showdown win using both private tiles banks +8. |
+| Devil's Bet | Showdown wins bank triple; showdown losses cost 10 points. |
+| Glass | One private tile counts triple; playing it may shatter the pick. |
+| Blind River | The hero's river tile stays hidden and unplayable; showdown wins bank double. |
+
+**Discovered picks.** The run records every pick a draft has offered, once each, in the order
+first offered.
+
 **The save.** The run is plain data: the seed, the table, its target, the points banked, the hands
-used, both stacks, the loadout, the status (playing, drafting or ended), whether the run is won,
-and how it ended.
+used, both stacks, the loadout, the open draft's offers, the picks offered so far, the status
+(playing, drafting or ended), whether the run is won, and how it ended.

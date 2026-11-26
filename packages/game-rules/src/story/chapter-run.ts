@@ -221,14 +221,22 @@ export function pickDraft(
   if (record.draft === null || !record.draft.includes(power)) {
     throw new RangeError(`"${power}" is not on offer in "${chapterId}".`);
   }
-  if (record.powers.length < STORY_RULES.heldPowerCap) {
-    return withRecord(progress, chapterId, { ...record, powers: [...record.powers, power], draft: null });
-  }
-  if (replacing === undefined || !record.powers.includes(replacing)) {
-    throw new RangeError(`Holding ${STORY_RULES.heldPowerCap} powers: pick one to replace.`);
-  }
-  const powers = record.powers.map((held) => (held === replacing ? power : held));
+  const powers = keepPick(record.powers, power, STORY_RULES.heldPowerCap, replacing);
   return withRecord(progress, chapterId, { ...record, powers, draft: null });
+}
+
+/**
+ * A loadout with `pick` kept: added below `cap`, or in the place of `replacing` at it. Shared by
+ * story's draft and the Long Game's (§48).
+ *
+ * @throws {RangeError} At the cap without a held pick to replace.
+ */
+export function keepPick<Id extends string>(held: readonly Id[], pick: Id, cap: number, replacing?: Id): Id[] {
+  if (held.length < cap) return [...held, pick];
+  if (replacing === undefined || !held.includes(replacing)) {
+    throw new RangeError(`Holding ${cap} picks: name one to replace.`);
+  }
+  return held.map((id) => (id === replacing ? pick : id));
 }
 
 /** Passes on the waiting draft, keeping the powers held. */

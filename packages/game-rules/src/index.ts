@@ -163,6 +163,7 @@ export {
   chapterStars,
   chapterUnlocked,
   draftOffers,
+  keepPick,
   newPowers,
   nodeStars,
   nodeState,
@@ -175,16 +176,20 @@ export {
 export type { ChapterRecord, HandOutcome, RecordedHand, StoryNodeState, StoryProgress } from "./story/chapter-run";
 export {
   LONG_GAME_HERO,
+  LONG_GAME_PICK_POOL,
   LONG_GAME_PLAYERS,
   LONG_GAME_RIVAL,
   LONG_GAME_RULES,
   bankedPoints,
+  draftOffers as longGameDraftOffers,
   handOutcome,
   handSetup,
   nextTable,
+  passDraft,
   recordHand as recordLongGameHand,
   startRun,
   tableTarget,
+  takePick,
 } from "./long-game/run";
 export type {
   LongGameEndReason,
