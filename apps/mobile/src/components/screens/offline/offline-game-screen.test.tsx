@@ -521,6 +521,7 @@ describe("<OfflineGameScreen />", () => {
       endPowerUsed: jest.fn(),
       endChipFlight: jest.fn(),
       sessionOver: true,
+      settled: null,
       newGame,
     };
   }

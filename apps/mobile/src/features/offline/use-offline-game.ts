@@ -198,6 +198,11 @@ export interface OfflineGame {
    * pay a hand (ADR 0002). The felt shows its end-state over the table.
    */
   sessionOver: boolean;
+  /**
+   * The engine's own state once the hand has paid out, `null` on every other street: a mode that
+   * keeps a run across hands (the Long Game's `handOutcome`) reads the settled hand off it.
+   */
+  settled: OfflineState | null;
   /** Restarts the session: fresh Table Stacks, a fresh seed, hand 1. */
   newGame: () => void;
 }
@@ -755,6 +760,7 @@ export function useOfflineGame({
     endPowerUsed,
     endChipFlight,
     sessionOver: game.sessionOver,
+    settled: state.phase === "payout" ? state : null,
     newGame,
   };
 }

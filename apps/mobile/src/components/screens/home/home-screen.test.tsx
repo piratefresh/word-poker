@@ -126,12 +126,12 @@ afterEach(() => {
   else process.env.EXPO_PUBLIC_COIN_STORE = saved;
 });
 
-test("shows the five mode slabs", async () => {
+test("shows the six mode slabs", async () => {
   const view = await render(<HomeScreen />);
   expect(view.getByTestId("street-logo")).toBeTruthy();
   expect(view.queryByTestId("tile-logo")).toBeNull();
 
-  for (const label of ["Play Online", "Play a Friend", "Story", "Tutorial", "Offline"]) {
+  for (const label of ["Play Online", "Play a Friend", "The Long Game", "Story", "Tutorial", "Offline"]) {
     expect(view.getByLabelText(label)).toBeTruthy();
   }
 });
@@ -156,6 +156,16 @@ test("walks through the door, then opens the mode", async () => {
 
   await act(async () => jest.runAllTimers());
   expect(router.push).toHaveBeenCalledWith("/online");
+  jest.useRealTimers();
+});
+
+test("the Long Game slab opens a run", async () => {
+  jest.useFakeTimers();
+  const view = await render(<HomeScreen />);
+
+  await fireEvent.press(view.getByTestId("home-slab-long-game"));
+  await act(async () => jest.runAllTimers());
+  expect(router.push).toHaveBeenCalledWith("/long-game");
   jest.useRealTimers();
 });
 
