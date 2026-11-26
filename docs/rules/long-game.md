@@ -168,3 +168,15 @@ run's best showdown word and its score, the final loadout, the seed, and any new
 also keeps, on the device: the furthest table reached, the best word and its score, the number of
 run wins, and every pick any run has offered (the rest are shown as undiscovered). The same seed,
 typed in on the entry, plays the same run.
+
+**In the app.** The draft opens over the held table: the three offers with their names and lines,
+the loadout, and the next table's number, target and hands, with the boss and its rule before a
+boss table. Taking a pick at the cap first asks which held pick it replaces. At the table the
+loadout sits under the rack (a tap shows a pick's line), and a boss table's rule stays shown for
+the whole table. Held powers are the hero's Power Draw each hand, as in Story: one kept, one use.
+The picks that act at the table are marked on the felt: the glass tile prints as Triple Letter,
+Stone offers a choice of tile and then leaves it off the rack, Blind River keeps the river face
+down until the payout, and Hooked is marked the moment it turns the rival's fold into a check or a
+call. Each verdict shows the hand's banking steps as the engine recorded them (the word, then each
+pick that triggered and what it added or took), the points banked and the new table total, and,
+when the word banked nothing, why.

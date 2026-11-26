@@ -1,11 +1,12 @@
 import { act, renderHook } from "@testing-library/react-native";
 
-import { LONG_GAME_RULES, handOutcome } from "@wordpoker/game-rules";
+import type { LongGamePickId } from "@wordpoker/contracts";
+import { LONG_GAME_RULES, handOutcome, startRun } from "@wordpoker/game-rules";
 
 import { duration } from "@/constants/theme";
 import { testDictionary } from "@/test-support/dictionary-fixtures";
 
-import { loadLongGame, longGameRecords, resetLongGameRecordsCache } from "./long-game-save";
+import { freshLongGame, loadLongGame, longGameRecords, resetLongGameRecordsCache } from "./long-game-save";
 import { useLongGame, type LongGame } from "./use-long-game";
 
 // The device's slot, as a map the test can empty.
@@ -64,6 +65,13 @@ function showdownWins(score: number) {
     const won = { ...realOutcome(state), end: "showdown" as const, won: true, score, privateTilesUsed: 2 };
     return won;
   });
+}
+
+/** A run on table 1's first hand holding `loadout`, its opening draft closed. */
+async function holding(loadout: readonly LongGamePickId[]): Promise<Run> {
+  const resume = freshLongGame({ ...startRun(SEED), draft: null, loadout });
+  const { result } = await renderHook(() => useLongGame({ dictionary: testDictionary(), resume }));
+  return result as Run;
 }
 
 beforeEach(() => {
@@ -246,5 +254,62 @@ describe("useLongGame", () => {
     expect(result.current.offline.game.pot).toBe(dealt.pot);
     await act(async () => result.current.setPaused(false));
     expect(result.current.paused).toBe(false);
+  });
+
+  test("keeps the engine's banking steps on the verdict, adding up to what banked", async () => {
+    showdownWins(12);
+    const result = await holding(["pocket_bonus", "cash_in"]);
+    await foldHand(result);
+    const verdict = result.current.verdict!;
+    expect(verdict.steps[0]).toEqual({ kind: "word", points: 12 });
+    expect(verdict.steps.some((step) => step.kind === "pick" && step.pick === "pocket_bonus")).toBe(true);
+    expect(verdict.steps.reduce((sum, step) => sum + step.points, 0)).toBe(verdict.banked);
+    expect(verdict.total).toBe(result.current.run.banked);
+  });
+
+  test("held powers open the hero's Power Draw on the deal, offering exactly them", async () => {
+    const result = await holding(["vowel_magnet", "hooked"]);
+    const powers = result.current.offline.powers;
+    expect(powers).not.toBeNull();
+    expect(powers?.draw?.offers).toEqual(["vowel_magnet"]);
+
+    const plain = await holding(["hooked"]);
+    expect(plain.current.offline.powers).toBeNull();
+  });
+
+  test("Glass prints its tile Triple Letter, and Stone turns one tile to stone, off the rack", async () => {
+    const result = await holding(["glass", "stone"]);
+    const picks = result.current.offline.runPicks;
+    expect(picks?.glass).not.toBeNull();
+    expect(picks?.stone).toEqual({ points: LONG_GAME_RULES.picks.stonePoints, tile: null });
+    const rack = result.current.offline.game.privateTiles;
+    expect(rack.find((tile) => tile.id === picks?.glass?.id)?.multiplier).toBe("triple-letter");
+
+    const stoned = rack.find((tile) => tile.id !== picks?.glass?.id)!;
+    await act(async () => result.current.offline.stoneTile(stoned.id));
+    expect(result.current.offline.runPicks?.stone?.tile?.id).toBe(stoned.id);
+    expect(result.current.offline.game.privateTiles.map((tile) => tile.id)).not.toContain(stoned.id);
+    // Once a hand: a second stone is refused and dropped.
+    await act(async () => result.current.offline.stoneTile(rack[0]!.id));
+    expect(result.current.offline.runPicks?.stone?.tile?.id).toBe(stoned.id);
+  });
+
+  test("Blind River keeps the river face down for the hero until the payout", async () => {
+    const result = await holding(["blind_river"]);
+    expect(result.current.offline.runPicks?.blindRiver).toBe(true);
+    // Play it out by calling: the river never shows on the hero's board before the payout.
+    let sawRiver = false;
+    for (let step = 0; step < 80 && result.current.offline.game.phase !== "payout"; step += 1) {
+      const { game } = result.current.offline;
+      if (game.phase === "river") {
+        sawRiver = true;
+        expect(game.community[4]).toBeNull();
+      }
+      await act(async () => {
+        if (game.betting.canCheck || game.betting.callAmount != null) result.current.offline.primary();
+        jest.advanceTimersByTime(duration.cpuBeat);
+      });
+    }
+    expect(sawRiver).toBe(true);
   });
 });

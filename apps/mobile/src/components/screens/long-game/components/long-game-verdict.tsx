@@ -2,13 +2,13 @@ import * as Clipboard from "expo-clipboard";
 import { useState, type ReactElement, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { POWER_UPS, RUN_PICKS, isRunPickId, type LongGamePickId } from "@wordpoker/contracts";
-import { LONG_GAME_RULES, tableTarget, type LongGameRun } from "@wordpoker/game-rules";
+import type { LongGameRun } from "@wordpoker/game-rules";
 
 import { GameButton } from "@/components/ui/game-button";
 import { colors, fonts, ledger } from "@/constants/theme";
+import { bankBreakdown, pickTitle } from "@/features/long-game/long-game-picks";
 import type { LongGameResults } from "@/features/long-game/long-game-save";
-import { RIVAL_NAME, type LongGameVerdict } from "@/features/long-game/use-long-game";
+import { rivalName, type LongGameVerdict } from "@/features/long-game/use-long-game";
 
 export interface LongGameVerdictProps {
   run: LongGameRun;
@@ -23,15 +23,15 @@ export interface LongGameVerdictProps {
 }
 
 /** What the hand did to the target, in one line. */
-export function handLine({ hand, banked }: LongGameVerdict, word: string | null): string {
-  if (banked > 0) return `${word ?? "Your word"} · +${banked} PTS banked`;
+export function handLine({ hand, banked }: LongGameVerdict, word: string | null, rival: string): string {
+  const points = banked > 0 ? `+${banked} PTS banked` : banked < 0 ? `${banked} PTS` : "nothing banked";
   switch (hand.end) {
     case "rival-folded":
-      return `${RIVAL_NAME} folded · nothing banked`;
+      return `${rival} folded · ${points}`;
     case "hero-folded":
-      return "You folded · nothing banked";
+      return `You folded · ${points}`;
     default:
-      return "Lost the showdown · nothing banked";
+      return hand.won ? `${word ?? "Your word"} · ${points}` : `Lost the showdown · ${points}`;
   }
 }
 
@@ -48,12 +48,15 @@ function detail(run: LongGameRun, verdict: LongGameVerdict, handsLeft: number): 
 }
 
 /**
- * The run's word on a settled hand, over the felt: the next hand, a cleared table, or the run won
- * (keep going, or end it for the results). A run that ended shows `LongGameResultsCard` instead.
+ * The run's word on a settled hand, over the felt: the banked points step by step (the engine's
+ * steps), then the next hand, a cleared table, or the run won (keep going, or end it for the
+ * results). A run that ended shows `LongGameResultsCard` instead.
  */
 export function LongGameVerdictCard({ run, verdict, word, handsLeft, onNextHand, onToDraft, onEndRun }: LongGameVerdictProps): ReactElement {
+  const rival = rivalName(run);
   return (
-    <LongGameCard kicker={kicker(run, verdict)} line={handLine(verdict, word)} detail={detail(run, verdict, handsLeft)}>
+    <LongGameCard kicker={kicker(run, verdict)} line={handLine(verdict, word, rival)} detail={detail(run, verdict, handsLeft)}>
+      <BankBreakdown rival={rival} run={run} verdict={verdict} />
       {run.status === "drafting" ? (
         <>
           <GameButton label={verdict.wonNow ? "KEEP GOING" : "CONTINUE"} onPress={onToDraft} testID="long-game-continue" variant="gold" />
@@ -64,30 +67,6 @@ export function LongGameVerdictCard({ run, verdict, word, handsLeft, onNextHand,
       )}
     </LongGameCard>
   );
-}
-
-/**
- * The step in front of a table while the run's draft is open: before table 1, and after every
- * clear. It passes the draft for now; the draft screen (STO-1154) takes this place, offering
- * `run.draft` and closing it with `takePick`.
- */
-export function LongGameTableStep({ run, onPlay, onLeave }: { run: LongGameRun; onPlay: () => void; onLeave: () => void }): ReactElement {
-  const table = run.status === "drafting" ? run.table + 1 : run.table;
-  return (
-    <LongGameCard
-      kicker={run.table === 1 && run.status === "playing" ? "THE LONG GAME" : `TABLE ${table}`}
-      line={`Table ${table} · reach ${tableTarget(table)} PTS`}
-      detail={`${LONG_GAME_RULES.handsPerTable} hands against ${RIVAL_NAME}. Only a showdown win banks your word's score.`}
-    >
-      <GameButton label={`PLAY TABLE ${table}`} onPress={onPlay} testID="long-game-play-table" variant="gold" />
-      <GameButton label="LEAVE" onPress={onLeave} variant="dark" />
-    </LongGameCard>
-  );
-}
-
-/** A pick's printed name: a power's, or a run-only pick's. */
-export function pickTitle(id: LongGamePickId): string {
-  return isRunPickId(id) ? RUN_PICKS[id].title : POWER_UPS[id].title;
 }
 
 const END_LINE = { busted: "Out of chips", "out-of-hands": "Out of hands", ended: "Run ended" } as const;
@@ -138,6 +117,37 @@ export function LongGamePauseCard({ run, onResume, onNewRun, onLeave }: { run: L
       <GameButton label="LEAVE" onPress={onLeave} variant="dark" />
     </LongGameCard>
   );
+}
+
+/** The banked points in order: the word, each pick that triggered, the total, and why a word banked nothing. */
+function BankBreakdown({ run, verdict, rival }: { run: LongGameRun; verdict: LongGameVerdict; rival: string }): ReactElement {
+  const { lines, banked, total, floored, why } = bankBreakdown(verdict, run, rival);
+  return (
+    <View style={styles.breakdown} testID="long-game-breakdown">
+      {lines.map((line) => (
+        <View key={line.key} style={styles.step} testID={`long-game-step-${line.key}`}>
+          <Text style={styles.stepLabel}>{line.label}</Text>
+          <Text style={[styles.stepPoints, line.points < 0 && styles.loss]}>{signed(line.points)}</Text>
+        </View>
+      ))}
+      {why === null ? null : <Text style={styles.why} testID="long-game-why">{why}</Text>}
+      {verdict.shattered ? <Text style={styles.why} testID="long-game-shattered">Glass shattered and left your loadout.</Text> : null}
+      <View style={styles.rule} />
+      <View style={styles.step} testID="long-game-step-banked">
+        <Text style={styles.totalLabel}>BANKED</Text>
+        <Text style={styles.totalPoints}>{signed(banked)}</Text>
+      </View>
+      {floored ? <Text style={styles.why}>{"The table total can't go below 0."}</Text> : null}
+      <View style={styles.step} testID="long-game-step-total">
+        <Text style={styles.totalLabel}>TABLE TOTAL</Text>
+        <Text style={styles.totalPoints}>{`${total} / ${run.target}`}</Text>
+      </View>
+    </View>
+  );
+}
+
+function signed(points: number): string {
+  return points > 0 ? `+${points}` : String(points);
 }
 
 function Fact({ label, value }: { label: string; value: string }): ReactElement {
@@ -200,5 +210,13 @@ const styles = StyleSheet.create({
   fact: { alignItems: "center", gap: 2 },
   factLabel: { color: ledger.onFeltDim, fontFamily: fonts.arcade, fontSize: 11, letterSpacing: 1.2 },
   factValue: { color: ledger.parchment, fontFamily: fonts.rubikMedium, fontSize: 15, textAlign: "center" },
+  breakdown: { gap: 6 },
+  step: { alignItems: "baseline", flexDirection: "row", justifyContent: "space-between" },
+  stepLabel: { color: ledger.parchment, fontFamily: fonts.rubikMedium, fontSize: 15 },
+  stepPoints: { color: ledger.parchment, fontFamily: fonts.arcade, fontSize: 15 },
+  loss: { color: "#f08a6c" },
+  why: { color: ledger.onFeltDim, fontFamily: fonts.rubikMedium, fontSize: 13, textAlign: "center" },
+  totalLabel: { color: ledger.goldText, fontFamily: fonts.arcade, fontSize: 13, letterSpacing: 1 },
+  totalPoints: { color: ledger.goldText, fontFamily: fonts.arcade, fontSize: 17 },
   rule: { backgroundColor: "rgba(247,231,181,0.14)", height: 2, marginVertical: 4 },
 });

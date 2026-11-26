@@ -522,6 +522,8 @@ describe("<OfflineGameScreen />", () => {
       endChipFlight: jest.fn(),
       sessionOver: true,
       settled: null,
+      stoneTile: jest.fn(),
+      runPicks: null,
       newGame,
     };
   }

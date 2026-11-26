@@ -8,11 +8,16 @@
  *
  * Each hand is its own offline session, dealt through `OfflineSession.open` from the run as it
  * stands, so the stacks, the button and the seed are always the run's and never the table's.
+ *
+ * The loadout (STO-1154): held powers are what the hero's Power Draw offers each hand, as in
+ * Story; the picks that act at the table come through `handSetup`. Hooked is marked the moment the
+ * engine turns the rival's fold into a check or a call, and the verdict keeps the engine's
+ * banking steps for the breakdown.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { LongGamePickId } from "@wordpoker/contracts";
+import { isPowerUpId, type LongGamePickId } from "@wordpoker/contracts";
 import {
   LONG_GAME_HERO,
   LONG_GAME_RIVAL,
@@ -27,6 +32,7 @@ import {
   startRun,
   takePick as takeRunPick,
   type Dictionary,
+  type LongGameBankStep,
   type LongGameHand,
   type LongGameRun,
   type OfflineState,
@@ -34,6 +40,7 @@ import {
 
 import { randomSeed } from "@/features/offline/offline-seed";
 import { nextCpuMove, useOfflineGame, type OfflineGame, type OfflineSession } from "@/features/offline/use-offline-game";
+import { bossName } from "@/features/story/bosses";
 import { NO_CLOCK_MS } from "@/features/story/challenges";
 
 import {
@@ -58,10 +65,21 @@ export interface LongGameVerdict {
   readonly hand: LongGameHand;
   /** Points this hand banked (0 unless it was a showdown win). */
   readonly banked: number;
+  /** How `banked` came about: the engine's steps, the word first, then each pick that triggered. */
+  readonly steps: readonly LongGameBankStep[];
+  /** The table's total after the hand. */
+  readonly total: number;
   /** The hand reached the target: the table is cleared. */
   readonly cleared: boolean;
   /** This clear was the first boss table's: the run is won. */
   readonly wonNow: boolean;
+  /** Glass shattered on this hand and left the loadout. */
+  readonly shattered: boolean;
+}
+
+/** The rival's printed name at a table: the boss's at a boss table. */
+export function rivalName(run: Pick<LongGameRun, "boss">): string {
+  return run.boss === null ? RIVAL_NAME : bossName(run.boss.id);
 }
 
 export interface LongGame {
@@ -70,6 +88,8 @@ export interface LongGame {
   readonly run: LongGameRun;
   /** Hands left at this table. */
   readonly handsLeft: number;
+  /** Hooked stopped the rival's fold on this hand (§48). */
+  readonly hooked: boolean;
   /** The hand just settled, once the run has recorded it; `null` while a hand is in play. */
   readonly verdict: LongGameVerdict | null;
   /** Deals the table's next hand after a verdict that left the run playing. */
@@ -114,10 +134,12 @@ export function useLongGame({ dictionary, seed, resume }: UseLongGameOptions): L
   // The session deals from the run as it stands when it deals, which can be before a render.
   const runRef = useRef(run);
   const [verdict, setVerdict] = useState<LongGameVerdict | null>(null);
+  const [hooked, setHooked] = useState(false);
 
   // While a draft is open the table is held: the felt under it is dealt but nothing moves, and it
   // is dealt again from the run once the draft closes.
   const drafting = run.draft !== null;
+  const boss = run.boss;
   const session = useMemo<OfflineSession>(
     () => ({
       now: Date.now,
@@ -128,13 +150,28 @@ export function useLongGame({ dictionary, seed, resume }: UseLongGameOptions): L
         // A draft open as the table mounts (the opening one) leaves it a placeholder deal to
         // hold under the draft: the hand as if the draft were passed, dealt again once it closes.
         const setup = handSetup(current.draft === null ? current : passRunDraft(current));
-        return startHand({ ...setup, nowMs, dictionary, turnDurationMs: NO_CLOCK_MS, wordWindowMs: NO_CLOCK_MS });
+        // Held powers are the hero's Power Draw each hand, one kept and one use, as in Story.
+        const powers = current.loadout.filter(isPowerUpId);
+        return startHand({
+          ...setup,
+          nowMs,
+          dictionary,
+          turnDurationMs: NO_CLOCK_MS,
+          wordWindowMs: NO_CLOCK_MS,
+          ...(powers.length === 0 ? {} : { powerUps: { deal: "choose3" as const, offers: { [LONG_GAME_HERO]: powers } } }),
+        });
       },
-      reduce,
+      reduce: (state, action, nowMs) => {
+        const next = reduce(state, action, nowMs);
+        // Hooked: the engine played the rival's fold as a check or a call.
+        const kept = next.seats.find((seat) => seat.id === LONG_GAME_RIVAL);
+        if (action.type === "fold" && action.playerId === LONG_GAME_RIVAL && kept !== undefined && !kept.folded) setHooked(true);
+        return next;
+      },
       nextMove: nextCpuMove,
-      names: { [LONG_GAME_RIVAL]: RIVAL_NAME },
+      names: { [LONG_GAME_RIVAL]: rivalName({ boss }) },
     }),
-    [dictionary, drafting, paused],
+    [boss, dictionary, drafting, paused],
   );
   const offline = useOfflineGame({ seed: 0, dictionary, session });
   const { settled, newGame } = offline;
@@ -152,7 +189,15 @@ export function useLongGame({ dictionary, seed, resume }: UseLongGameOptions): L
     const played = hero?.word == null ? null : { word: hero.word, score: hero.score };
     setBestWord((held) => betterWord(held, played));
     if (next.wonNow) saveLongGameRecords({ ...longGameRecords(), runWins: longGameRecords().runWins + 1 });
-    setVerdict({ hand, banked: next.banked, cleared: next.cleared, wonNow: next.wonNow });
+    setVerdict({
+      hand,
+      banked: next.banked,
+      steps: next.steps,
+      total: next.run.banked,
+      cleared: next.cleared,
+      wonNow: next.wonNow,
+      shattered: next.shattered,
+    });
   }, [settled]);
 
   // Every change to the run is saved as it lands: after each hand and each draft choice. An
@@ -169,6 +214,7 @@ export function useLongGame({ dictionary, seed, resume }: UseLongGameOptions): L
     runRef.current = next;
     setRun(next);
     setVerdict(null);
+    setHooked(false);
   }, []);
   const deal = useCallback(
     (next: LongGameRun) => {
@@ -218,6 +264,7 @@ export function useLongGame({ dictionary, seed, resume }: UseLongGameOptions): L
     offline,
     run,
     handsLeft: Math.max(0, LONG_GAME_RULES.handsPerTable - run.handsUsed),
+    hooked,
     verdict,
     nextHand,
     toDraft,

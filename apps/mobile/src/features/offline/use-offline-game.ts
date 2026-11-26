@@ -35,13 +35,16 @@ import type {
   PowerUpId,
   PowerUsedEvent,
   PrivateWordCheckState,
+  Tile,
   TilePlay,
   WordRejectionReason,
 } from "@wordpoker/contracts";
 import { POWER_UPS, WORD_CHECKS_PER_HAND } from "@wordpoker/contracts";
 import {
   BettingRejectionError,
+  COMMUNITY_TILE_COUNT,
   DEFAULT_STAKES,
+  OfflineActionError,
   PowerRejectionError,
   WordRejectionError,
   availableTiles,
@@ -205,6 +208,22 @@ export interface OfflineGame {
   settled: OfflineState | null;
   /** Restarts the session: fresh Table Stacks, a fresh seed, hand 1. */
   newGame: () => void;
+  /** The Long Game's Stone (§48): turns one of the hero's private tiles to stone; a refused one is dropped. */
+  stoneTile: (tileId: string) => void;
+  /** The Long Game's picks that change the hero's own tiles this hand (§48); `null` at every other table. */
+  runPicks: HeroRunPicks | null;
+}
+
+/**
+ * The hero's Long Game picks that act on its tiles (§48), read off the engine: Stone's points and
+ * the tile it turned (`null` until one is), the tile in the glass slot, and whether Blind River
+ * keeps the river face down. The felt's rack already leaves the stone out, prints the glass tile
+ * as Triple Letter, and keeps the river face down until the payout.
+ */
+export interface HeroRunPicks {
+  readonly stone: { readonly points: number; readonly tile: Tile | null } | null;
+  readonly glass: Tile | null;
+  readonly blindRiver: boolean;
 }
 
 /**
@@ -684,6 +703,22 @@ export function useOfflineGame({
     });
   }, []);
 
+  const stoneTile = useCallback(
+    (tileId: string) => {
+      try {
+        if (!act({ type: "stoneTile", playerId: HERO_ID, tileId })) return;
+      } catch (error) {
+        // A stale tap — the word confirmed, the hand paid out — is dropped like any other.
+        if (error instanceof OfflineActionError) return;
+        throw error;
+      }
+      // The stone leaves the draft the device holds between streets too.
+      setHeroDraft((draft) => draft.filter((play) => play.tileId !== tileId));
+    },
+    [act],
+  );
+  const runPicks = useMemo(() => heroRunPicksOf(state), [state]);
+
   const names = session?.names;
   const tells = useMemo(() => bossTells(state), [state]);
   const powers = useMemo(
@@ -762,6 +797,41 @@ export function useOfflineGame({
     sessionOver: game.sessionOver,
     settled: state.phase === "payout" ? state : null,
     newGame,
+    stoneTile,
+    runPicks,
+  };
+}
+
+/** The hero's Long Game picks on its own tiles (`HeroRunPicks`), or `null` without any. */
+function heroRunPicksOf(state: OfflineState): HeroRunPicks | null {
+  const stone = state.stones?.[HERO_ID];
+  const glassSlot = state.glass?.[HERO_ID];
+  const blindRiver = state.blindRiver?.includes(HERO_ID) === true;
+  if (stone === undefined && glassSlot === undefined && !blindRiver) return null;
+  const tiles = state.seats.find((seat) => seat.id === HERO_ID)?.privateTiles ?? [];
+  return {
+    stone: stone === undefined ? null : { points: stone.points, tile: tiles.find((tile) => tile.id === stone.tileId) ?? null },
+    glass: glassSlot === undefined ? null : (tiles[glassSlot] ?? null),
+    blindRiver,
+  };
+}
+
+/**
+ * The hero's tiles as its picks show them (§48): the stone leaves the rack, the glass tile prints
+ * as Triple Letter (the engine scores it so), and the river stays face down under Blind River
+ * until the payout.
+ */
+function withRunPicks(state: OfflineState, tiles: { privateTiles: readonly Tile[]; available: readonly Tile[]; community: readonly (Tile | null)[] }) {
+  const picks = heroRunPicksOf(state);
+  if (picks === null) return tiles;
+  const stoneId = picks.stone?.tile?.id;
+  const glassId = picks.glass?.id;
+  const glaze = (tile: Tile): Tile => (tile.id === glassId ? { ...tile, multiplier: "triple-letter" } : tile);
+  const hideRiver = picks.blindRiver && state.phase !== "payout";
+  return {
+    privateTiles: tiles.privateTiles.filter((tile) => tile.id !== stoneId).map(glaze),
+    available: tiles.available.map(glaze),
+    community: hideRiver ? tiles.community.map((tile, index) => (index === COMMUNITY_TILE_COUNT - 1 ? null : tile)) : tiles.community,
   };
 }
 
@@ -1106,9 +1176,11 @@ function perspectiveOf(
     turnDurationMs: state.turnDurationMs,
     round: state.betting,
     blinds: { smallBlind: state.stakes.smallBlind, bigBlind: state.stakes.bigBlind },
-    community: state.community.map((tile, index) => (index < state.revealed ? tile : null)),
-    privateTiles: hero?.privateTiles ?? [],
-    available: heroIndex >= 0 ? availableTiles(state, heroIndex) : [],
+    ...withRunPicks(state, {
+      community: state.community.map((tile, index) => (index < state.revealed ? tile : null)),
+      privateTiles: hero?.privateTiles ?? [],
+      available: heroIndex >= 0 ? availableTiles(state, heroIndex) : [],
+    }),
     word: {
       open: state.wordWindow?.status === "open",
       hero: slot?.status ?? null,

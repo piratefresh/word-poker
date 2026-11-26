@@ -6,9 +6,10 @@ import { LONG_GAME_PICK_POOL } from "@wordpoker/game-rules";
 import { INPUT_GROUP_COLORS } from "@/components/ui/input-group";
 import { GameButton } from "@/components/ui/game-button";
 import { fonts, ledger } from "@/constants/theme";
+import { pickTitle } from "@/features/long-game/long-game-picks";
 import type { LongGameRecords, SavedLongGame } from "@/features/long-game/long-game-save";
 
-import { LongGameCard, pickTitle } from "./long-game-verdict";
+import { LongGameCard } from "./long-game-verdict";
 
 export interface LongGameEntryProps {
   records: LongGameRecords;
