@@ -7,11 +7,15 @@
  * Between tables the run drafts (STO-1149): three seeded offers from `LONG_GAME_PICK_POOL`, kept
  * in the save so reopening cannot reroll them, and a loadout of up to three picks.
  *
+ * Every third table is a boss table (STO-1150): the rival plays as a seeded Story boss, and the
+ * table carries a boss rule that limits which wins bank.
+ *
  * `LongGameRun` is the whole save: plain data the app stores as JSON and hands back.
  */
 
 import { POWER_UP_IDS, RUN_PICK_IDS, type LongGamePickId } from "@wordpoker/contracts";
 
+import { BOSS_IDS, type BossId } from "../bot/boss";
 import { createRng, mixSeed } from "../core/rng";
 import { weightedSampleWithoutReplacement } from "../core/sample";
 import { keepPick } from "../story/chapter-run";
@@ -48,6 +52,19 @@ export const LONG_GAME_HERO = "hero";
 export const LONG_GAME_RIVAL = "rival";
 export const LONG_GAME_PLAYERS = [LONG_GAME_HERO, LONG_GAME_RIVAL] as const;
 
+/**
+ * The rules a boss table can carry, as data so another can join later. `both-private-tiles`:
+ * only showdown wins whose word uses both private tiles bank.
+ */
+export const LONG_GAME_BOSS_RULES = ["both-private-tiles"] as const;
+export type LongGameBossRule = (typeof LONG_GAME_BOSS_RULES)[number];
+
+/** A boss table's rival and rule. */
+export interface LongGameBoss {
+  readonly id: BossId;
+  readonly rule: LongGameBossRule;
+}
+
 export type LongGameStatus = "playing" | "drafting" | "ended";
 
 export type LongGameEndReason = "busted" | "out-of-hands";
@@ -63,6 +80,8 @@ export interface LongGameRun {
   readonly handsUsed: number;
   readonly heroStack: number;
   readonly rivalStack: number;
+  /** This table's boss and its rule; `null` at a regular table, where the rival is the stock bot. */
+  readonly boss: LongGameBoss | null;
   /** The picks held, at most `loadoutCap`, in the order taken. */
   readonly loadout: readonly LongGamePickId[];
   /**
@@ -102,7 +121,7 @@ export function tableTarget(table: number): number {
 export function startRun(seed: number): LongGameRun {
   if (!Number.isSafeInteger(seed)) throw new RangeError(`A run seed is an integer, not ${seed}.`);
   const draft = draftOffers(seed, 0, []);
-  return { seed, ...freshTable(1), loadout: [], draft, offered: draft, status: "playing", won: false, end: null };
+  return { seed, ...freshTable(seed, 1), loadout: [], draft, offered: draft, status: "playing", won: false, end: null };
 }
 
 /**
@@ -147,9 +166,27 @@ export function passDraft(run: LongGameRun): LongGameRun {
   return { ...run, draft: null };
 }
 
-function freshTable(table: number) {
+/** Every `bossEvery`-th table is a boss table: 3, 6, 9 … */
+export function isBossTable(table: number): boolean {
+  return table >= 1 && table % LONG_GAME_RULES.bossEvery === 0;
+}
+
+/**
+ * A table's boss, or `null` at a regular table: drawn evenly from a seed mixed from the run seed
+ * and the table, apart from every deal and draft. The first boss table never draws The Dealer.
+ * There is one rule so far, so every boss carries it.
+ */
+export function tableBoss(seed: number, table: number): LongGameBoss | null {
+  if (!isBossTable(table)) return null;
+  const pool = table === LONG_GAME_RULES.bossEvery ? BOSS_IDS.filter((id) => id !== "dealer") : BOSS_IDS;
+  const id = pool[Math.floor(createRng(mixSeed(seed, table, "long-game-boss"))() * pool.length)] ?? "professor";
+  return { id, rule: "both-private-tiles" };
+}
+
+function freshTable(seed: number, table: number) {
   return {
     table,
+    boss: tableBoss(seed, table),
     target: tableTarget(table),
     banked: 0,
     handsUsed: 0,
@@ -165,6 +202,8 @@ export interface LongGameHandSetup {
   readonly stacks: readonly { readonly playerId: string; readonly stack: number }[];
   /** The button alternates hand by hand, the hero first. */
   readonly dealerSeat: number;
+  /** At a boss table, the rival's seat plays as the boss. */
+  readonly bosses?: Readonly<Record<string, BossId>>;
 }
 
 /**
@@ -186,6 +225,7 @@ export function handSetup(run: LongGameRun): LongGameHandSetup {
       { playerId: LONG_GAME_RIVAL, stack: rivalStack },
     ],
     dealerSeat: run.handsUsed % 2,
+    ...(run.boss === null ? {} : { bosses: { [LONG_GAME_RIVAL]: run.boss.id } }),
   };
 }
 
@@ -196,6 +236,8 @@ export interface LongGameHand {
   readonly won: boolean;
   /** The hero's word score at a showdown; 0 otherwise. */
   readonly score: number;
+  /** How many of the hero's private tiles its word used at a showdown; 0 otherwise. */
+  readonly privateTilesUsed: number;
   readonly heroStack: number;
   readonly rivalStack: number;
 }
@@ -213,15 +255,36 @@ export function handOutcome(state: OfflineState): LongGameHand {
   const rivalStack = stackOf(LONG_GAME_RIVAL);
   if (result.standings.length === 0) {
     const end = result.winner === LONG_GAME_HERO ? "rival-folded" : "hero-folded";
-    return { end, won: end === "rival-folded", score: 0, heroStack, rivalStack };
+    return { end, won: end === "rival-folded", score: 0, privateTilesUsed: 0, heroStack, rivalStack };
   }
   const hero = result.standings.find((standing) => standing.playerId === LONG_GAME_HERO);
-  return { end: "showdown", won: hero?.place === 1, score: hero?.score ?? 0, heroStack, rivalStack };
+  const privateIds = new Set(state.seats.find((seat) => seat.id === LONG_GAME_HERO)?.privateTiles.map((tile) => tile.id));
+  const slot = state.wordWindow?.slots.find((candidate) => candidate.playerId === LONG_GAME_HERO);
+  // A word that scored nothing used no tiles that count.
+  const plays = slot?.status === "confirmed" && hero?.word != null ? slot.submission.plays : [];
+  const privateTilesUsed = new Set(plays.map((play) => play.tileId).filter((id) => privateIds.has(id))).size;
+  return {
+    end: "showdown",
+    won: hero?.place === 1,
+    score: hero?.score ?? 0,
+    privateTilesUsed,
+    heroStack,
+    rivalStack,
+  };
 }
 
-/** Only a showdown win banks: the hero's word score. */
-export function bankedPoints(hand: LongGameHand): number {
-  return hand.end === "showdown" && hand.won ? hand.score : 0;
+/** Whether a showdown win keeps a boss rule; a regular table (`null`) has none to break. */
+export function keepsBossRule(hand: LongGameHand, rule: LongGameBossRule | null): boolean {
+  if (rule === null) return true;
+  return hand.privateTilesUsed >= 2;
+}
+
+/**
+ * Only a showdown win banks: the hero's word score, and at a boss table only when the word keeps
+ * the boss rule. A rule-breaking win still takes the pot and uses a hand.
+ */
+export function bankedPoints(hand: LongGameHand, rule: LongGameBossRule | null = null): number {
+  return hand.end === "showdown" && hand.won && keepsBossRule(hand, rule) ? hand.score : 0;
 }
 
 export interface RecordedLongGameHand {
@@ -245,7 +308,7 @@ export interface RecordedLongGameHand {
 export function recordHand(run: LongGameRun, hand: LongGameHand): RecordedLongGameHand {
   if (run.status !== "playing") throw new RangeError(`No hand to record while the run is ${run.status}.`);
   assertNoDraft(run, "a hand");
-  const banked = bankedPoints(hand);
+  const banked = bankedPoints(hand, run.boss?.rule ?? null);
   const next = {
     ...run,
     banked: run.banked + banked,
@@ -277,5 +340,5 @@ export function recordHand(run: LongGameRun, hand: LongGameHand): RecordedLongGa
 export function nextTable(run: LongGameRun): LongGameRun {
   if (run.status !== "drafting") throw new RangeError(`No cleared table to leave while the run is ${run.status}.`);
   assertNoDraft(run, "the next table");
-  return { ...run, ...freshTable(run.table + 1), status: "playing" };
+  return { ...run, ...freshTable(run.seed, run.table + 1), status: "playing" };
 }

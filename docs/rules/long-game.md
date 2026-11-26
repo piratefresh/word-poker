@@ -16,7 +16,8 @@ coin payout and no XP.
 shows a **point target** and gives **3 hands** to reach it.
 
 **Banking.** Only a **showdown win** banks points: the hero's word score is added to the table's
-total. A split pot at showdown counts as a win.
+total. A split pot at showdown counts as a win. At a boss table the win must also keep the boss
+rule (below).
 
 | The hand ends | Chips | Banks |
 | ------------- | ----- | ----- |
@@ -40,9 +41,25 @@ total still below the target. The run records which, and at which table.
 rises by 4 on the one before it, and the step grows by 1 every three tables: 34, 38, 42, 47, 52,
 57, 63 and so on.
 
-**The run win.** Every third table is a boss table; its rival and boss rule are not built yet. Clearing
-table 3, the first boss, wins the run. The player may continue with the same state: table 4 and
-on, for as long as the build holds.
+**Boss tables.** Every third table (3, 6, 9 and so on) is a boss table. Regular tables seat the
+stock rival.
+
+- The rival at a boss table is one of the Story bosses (§46): it plays in that boss's style and
+  the felt shows its tell.
+- Which boss sits down is drawn evenly from a seed mixed from the run seed and the table, apart
+  from every deal and draft, so the same run seed always meets the same bosses. The first boss
+  table (table 3) never draws The Dealer; later boss tables may.
+- A boss table carries a **boss rule**, stored in the run with the boss when the table starts, so
+  it can be shown before the first hand. There is one rule:
+  - **Both private tiles**: only showdown wins whose word uses **both** of the hero's private
+    tiles bank points.
+- A showdown win that breaks the boss rule still takes the pot and uses a hand; it banks nothing.
+- The bosses differ mainly through chips, which is the difficulty range; every boss table uses
+  the ordinary target.
+
+**The run win.** Clearing table 3, the first boss table, wins the run. The player may continue
+with the same state: **endless play**, table 4 and on, with targets on the endless curve and a
+boss every third table, until the hero busts or runs out of hands.
 
 **The button** alternates hand by hand within a table, the hero first.
 
@@ -87,5 +104,5 @@ With 3 held, taking a pick names the held one it replaces, which leaves the load
 first offered.
 
 **The save.** The run is plain data: the seed, the table, its target, the points banked, the hands
-used, both stacks, the loadout, the open draft's offers, the picks offered so far, the status
+used, both stacks, the table's boss and boss rule (none at a regular table), the loadout, the open draft's offers, the picks offered so far, the status
 (playing, drafting or ended), whether the run is won, and how it ended.

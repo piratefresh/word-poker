@@ -11,15 +11,18 @@ import {
   draftOffers,
   handOutcome,
   handSetup,
+  isBossTable,
   nextTable,
   passDraft,
   recordHand,
   startRun,
+  tableBoss,
   tableTarget,
   takePick,
   type LongGameHand,
   type LongGameRun,
 } from "../src/long-game/run";
+import { BOSS_IDS, bossTells } from "../src/bot/boss";
 import { reduce, startHand } from "../src/table/offline";
 import { loadDictionary } from "../src/words/dictionary";
 
@@ -28,12 +31,14 @@ const hand = (over: Partial<LongGameHand>): LongGameHand => ({
   end: "showdown",
   won: true,
   score: 0,
+  privateTilesUsed: 0,
   heroStack: START,
   rivalStack: START,
   ...over,
 });
+/** A showdown win whose word used both private tiles, so it banks at a boss table too. */
 const WIN = (score: number, heroStack = START + 100, rivalStack = START - 100) =>
-  hand({ score, heroStack, rivalStack });
+  hand({ score, privateTilesUsed: 2, heroStack, rivalStack });
 const LOSS = (score: number) => hand({ won: false, score, heroStack: START - 100, rivalStack: START + 100 });
 
 /** A new run with its opening draft passed: ready to deal table 1. */
@@ -313,5 +318,107 @@ describe("Long Game draft and loadout", () => {
     const seed = 77;
     assert.notEqual(draftOffers(seed, 1, []).join(), draftOffers(seed, 2, []).join());
     assert.equal(handSetup(passDraft(startRun(seed))).seed, handSetup(takeFirst(startRun(seed))).seed);
+  });
+});
+
+describe("Long Game boss tables and endless play", () => {
+  /** Clears tables until `table` is being played, drafts passed. */
+  const reach = (seed: number, table: number): LongGameRun => {
+    let run = start(seed);
+    while (run.table < table) run = nextTable(passDraft(recordHand(run, WIN(run.target)).run));
+    return run;
+  };
+
+  it("makes every third table a boss table", () => {
+    assert.deepEqual(
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 12].map(isBossTable),
+      [false, false, true, false, false, true, false, false, true, true],
+    );
+    assert.equal(reach(1, 2).boss, null);
+    assert.equal(start(1).boss, null);
+    const boss = reach(1, 3).boss;
+    assert.ok(boss && BOSS_IDS.includes(boss.id));
+    assert.equal(boss.rule, "both-private-tiles");
+    assert.equal(reach(1, 4).boss, null);
+    assert.ok(reach(1, 6).boss);
+  });
+
+  it("draws the same boss for the same seed, never The Dealer at the first boss table", () => {
+    for (let seed = 0; seed < 200; seed += 1) {
+      assert.deepEqual(tableBoss(seed, 3), tableBoss(seed, 3));
+      assert.notEqual(tableBoss(seed, 3)?.id, "dealer");
+    }
+    assert.deepEqual(reach(42, 3).boss, tableBoss(42, 3));
+    const firsts = new Set(Array.from({ length: 200 }, (_, seed) => tableBoss(seed, 3)?.id));
+    assert.equal(firsts.size, 4);
+    const laters = new Set(Array.from({ length: 200 }, (_, seed) => tableBoss(seed, 6)?.id));
+    assert.ok(laters.has("dealer"));
+  });
+
+  it("seats the boss as the rival at a boss table only", () => {
+    assert.equal(handSetup(start(1)).bosses, undefined);
+    const run = reach(9, 3);
+    assert.deepEqual(handSetup(run).bosses, { rival: run.boss?.id });
+  });
+
+  it("banks nothing for a boss-table win that breaks the rule, but still uses a hand and takes the pot", () => {
+    const run = reach(5, 3);
+    for (const used of [0, 1]) {
+      const breaking = hand({ score: run.target, privateTilesUsed: used, heroStack: START + 200, rivalStack: START - 200 });
+      assert.equal(bankedPoints(breaking, "both-private-tiles"), 0);
+      const recorded = recordHand(run, breaking);
+      assert.equal(recorded.banked, 0);
+      assert.equal(recorded.cleared, false);
+      assert.deepEqual([recorded.run.handsUsed, recorded.run.heroStack], [1, START + 200]);
+    }
+  });
+
+  it("banks a boss-table win that uses both private tiles, and the same win anywhere else", () => {
+    const run = reach(5, 3);
+    const keeping = recordHand(run, WIN(run.target));
+    assert.equal(keeping.banked, run.target);
+    assert.deepEqual([keeping.cleared, keeping.wonNow], [true, true]);
+    assert.equal(recordHand(start(5), hand({ score: 7, privateTilesUsed: 0 })).banked, 7);
+  });
+
+  it("follows the endless curve past table 3", () => {
+    assert.deepEqual([4, 5, 6, 7, 8, 9, 10].map(tableTarget), [34, 38, 42, 47, 52, 57, 63]);
+    const run = reach(3, 7);
+    assert.deepEqual([run.target, run.won, run.status], [47, true, "playing"]);
+  });
+
+  it("counts the private tiles the hero's word used at a real showdown, and plays the boss", async () => {
+    const dictionary = await loadDictionary();
+    let checked = 0;
+    for (let seed = 1; seed <= 20 && checked < 3; seed += 1) {
+      let state = startHand({ ...handSetup(reach(seed, 3)), nowMs: 0, dictionary });
+      assert.equal(bossTells(state).length, 1);
+      let heroPlays: readonly string[] = [];
+      for (let step = 0; state.phase !== "payout"; step += 1) {
+        assert.ok(step < 300);
+        if (state.wordWindow?.status === "open") {
+          for (const slot of state.wordWindow.slots) {
+            const submission = state.wordWindow?.status === "open" ? decideBotWord(state, slot.seat) : null;
+            if (!submission) continue;
+            if (slot.playerId === "hero") heroPlays = submission.plays.map((play) => play.tileId);
+            state = reduce(state, { type: "confirmWord", playerId: slot.playerId, submission }, 0);
+          }
+          if (state.wordWindow?.status === "open") state = reduce(state, { type: "timeoutWords" }, state.endsAtMs);
+          continue;
+        }
+        const actor = state.toActIndex === null ? undefined : state.seats[state.toActIndex];
+        assert.ok(actor);
+        state = reduce(state, decideOfflineMove(state, actor.id), 0);
+      }
+      const outcome = handOutcome(state);
+      if (outcome.end !== "showdown" || outcome.score === 0) {
+        assert.equal(outcome.privateTilesUsed, 0);
+        continue;
+      }
+      const privateIds = state.seats.find((seat) => seat.id === "hero")?.privateTiles.map((tile) => tile.id) ?? [];
+      assert.equal(outcome.privateTilesUsed, heroPlays.filter((id) => privateIds.includes(id)).length);
+      checked += 1;
+    }
+    assert.ok(checked > 0);
   });
 });

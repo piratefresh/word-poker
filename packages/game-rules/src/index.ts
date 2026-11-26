@@ -175,6 +175,7 @@ export {
 } from "./story/chapter-run";
 export type { ChapterRecord, HandOutcome, RecordedHand, StoryNodeState, StoryProgress } from "./story/chapter-run";
 export {
+  LONG_GAME_BOSS_RULES,
   LONG_GAME_HERO,
   LONG_GAME_PICK_POOL,
   LONG_GAME_PLAYERS,
@@ -184,14 +185,19 @@ export {
   draftOffers as longGameDraftOffers,
   handOutcome,
   handSetup,
+  isBossTable,
+  keepsBossRule,
   nextTable,
   passDraft,
   recordHand as recordLongGameHand,
   startRun,
+  tableBoss,
   tableTarget,
   takePick,
 } from "./long-game/run";
 export type {
+  LongGameBoss,
+  LongGameBossRule,
   LongGameEndReason,
   LongGameHand,
   LongGameHandSetup,
