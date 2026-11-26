@@ -38,6 +38,7 @@ const OFFLINE_ACTIONS: readonly OfflineAction[] = [
   { type: "pickPower", playerId: "hero", powerUpId: "vowel_magnet" },
   { type: "timeoutPowerDraw" },
   { type: "usePowerUp", playerId: "hero", powerUpId: "random_wild", tileId: "M-1" },
+  { type: "stoneTile", playerId: "hero", tileId: "M-1" },
 ];
 
 /** Fails to compile if an action joins the union, or one of them is renamed. */
@@ -59,6 +60,7 @@ function actionType(action: OfflineAction): string {
     case "pickPower":
     case "timeoutPowerDraw":
     case "usePowerUp":
+    case "stoneTile":
       return action.type;
     default: {
       const unhandled: never = action;
@@ -139,6 +141,7 @@ describe("wire shapes", () => {
       "pickPower",
       "timeoutPowerDraw",
       "usePowerUp",
+      "stoneTile",
     ]);
   });
 });

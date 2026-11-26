@@ -86,6 +86,7 @@ export type {
   OfflineStanding,
   OfflineState,
   StartHandOptions,
+  StoneSeat,
 } from "./table/offline";
 export { RULES_VERSION, replayHand, summarizeHand, verifyHandRecord } from "./table/replay";
 export type {
@@ -181,8 +182,8 @@ export {
   LONG_GAME_PLAYERS,
   LONG_GAME_RIVAL,
   LONG_GAME_RULES,
-  bankedPoints,
   draftOffers as longGameDraftOffers,
+  handBanking,
   handOutcome,
   handSetup,
   isBossTable,
@@ -196,6 +197,8 @@ export {
   takePick,
 } from "./long-game/run";
 export type {
+  LongGameBankStep,
+  LongGameBanking,
   LongGameBoss,
   LongGameBossRule,
   LongGameEndReason,

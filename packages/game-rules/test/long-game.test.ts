@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { decideBotWord, decideOfflineMove } from "../src/bot/bot";
-import { POWER_UP_IDS, RUN_PICK_IDS, RUN_PICKS } from "@wordpoker/contracts";
+import { POWER_UP_IDS, RUN_PICK_IDS, RUN_PICKS, type LongGamePickId } from "@wordpoker/contracts";
 
 import {
   LONG_GAME_PICK_POOL,
   LONG_GAME_RULES,
-  bankedPoints,
   draftOffers,
+  handBanking,
   handOutcome,
   handSetup,
   isBossTable,
@@ -23,7 +23,9 @@ import {
   type LongGameRun,
 } from "../src/long-game/run";
 import { BOSS_IDS, bossTells } from "../src/bot/boss";
-import { reduce, startHand } from "../src/table/offline";
+import { availableTiles, reduce, startHand, type OfflineState } from "../src/table/offline";
+import { scoreWord } from "../src/words/scoring";
+import { evaluateWord } from "../src/words/building";
 import { loadDictionary } from "../src/words/dictionary";
 
 const START = LONG_GAME_RULES.startingStack;
@@ -32,6 +34,7 @@ const hand = (over: Partial<LongGameHand>): LongGameHand => ({
   won: true,
   score: 0,
   privateTilesUsed: 0,
+  stonePoints: 0,
   heroStack: START,
   rivalStack: START,
   ...over,
@@ -40,6 +43,10 @@ const hand = (over: Partial<LongGameHand>): LongGameHand => ({
 const WIN = (score: number, heroStack = START + 100, rivalStack = START - 100) =>
   hand({ score, privateTilesUsed: 2, heroStack, rivalStack });
 const LOSS = (score: number) => hand({ won: false, score, heroStack: START - 100, rivalStack: START + 100 });
+
+/** What a hand banks at a regular table with no picks held, from a full stack. */
+const bankedPoints = (outcome: LongGameHand, boss: LongGameRun["boss"] = null) =>
+  handBanking({ boss, loadout: [], heroStack: START }, outcome).total;
 
 /** A new run with its opening draft passed: ready to deal table 1. */
 const start = (seed: number): LongGameRun => passDraft(startRun(seed));
@@ -365,7 +372,7 @@ describe("Long Game boss tables and endless play", () => {
     const run = reach(5, 3);
     for (const used of [0, 1]) {
       const breaking = hand({ score: run.target, privateTilesUsed: used, heroStack: START + 200, rivalStack: START - 200 });
-      assert.equal(bankedPoints(breaking, "both-private-tiles"), 0);
+      assert.equal(bankedPoints(breaking, run.boss), 0);
       const recorded = recordHand(run, breaking);
       assert.equal(recorded.banked, 0);
       assert.equal(recorded.cleared, false);
@@ -420,5 +427,201 @@ describe("Long Game boss tables and endless play", () => {
       checked += 1;
     }
     assert.ok(checked > 0);
+  });
+});
+
+describe("Long Game banking picks", () => {
+  const { cashInChipsPerPoint, pocketBonus, stonePoints } = LONG_GAME_RULES.picks;
+  /** A run at a regular table holding `loadout`. */
+  const holding = (...loadout: LongGamePickId[]): LongGameRun => ({ ...start(1), loadout });
+  const sum = (steps: readonly { points: number }[]) => steps.reduce((total, step) => total + step.points, 0);
+
+  it("Cash In banks a point per 20 chips won, fold-outs included, and nothing on a loss", () => {
+    const run = holding("cash_in");
+    const foldOut = hand({ end: "rival-folded", heroStack: START + 70, rivalStack: START - 70 });
+    assert.deepEqual(handBanking(run, foldOut).steps, [
+      { kind: "word", points: 0 },
+      { kind: "pick", pick: "cash_in", points: Math.floor(70 / cashInChipsPerPoint) },
+    ]);
+    assert.deepEqual(handBanking(run, WIN(9, START + 400)).steps, [
+      { kind: "word", points: 9 },
+      { kind: "pick", pick: "cash_in", points: 400 / cashInChipsPerPoint },
+    ]);
+    assert.equal(handBanking(run, hand({ end: "rival-folded", heroStack: START + 19 })).total, 0);
+    assert.equal(handBanking(run, LOSS(20)).total, 0);
+    assert.equal(handBanking(holding(), foldOut).total, 0);
+    // Chips are counted from the stack the hero brought to the hand.
+    assert.equal(handBanking({ ...run, heroStack: 600 }, hand({ end: "rival-folded", heroStack: 700 })).total, 5);
+  });
+
+  it("Insurance banks half a lost showdown's word, rounded down, and nothing otherwise", () => {
+    const run = holding("insurance");
+    assert.deepEqual(handBanking(run, LOSS(15)).steps, [
+      { kind: "word", points: 0 },
+      { kind: "pick", pick: "insurance", points: 7 },
+    ]);
+    assert.equal(handBanking(run, LOSS(1)).total, 0);
+    assert.equal(handBanking(run, WIN(12)).total, 12);
+    assert.equal(handBanking(run, hand({ end: "hero-folded", won: false, heroStack: START - 50 })).total, 0);
+    assert.equal(handBanking(holding(), LOSS(15)).total, 0);
+  });
+
+  it("Pocket Bonus adds to a showdown win using both private tiles only", () => {
+    const run = holding("pocket_bonus");
+    assert.deepEqual(handBanking(run, WIN(10)).steps, [
+      { kind: "word", points: 10 },
+      { kind: "pick", pick: "pocket_bonus", points: pocketBonus },
+    ]);
+    assert.equal(handBanking(run, hand({ score: 10, privateTilesUsed: 1 })).total, 10);
+    assert.equal(handBanking(run, hand({ won: false, score: 10, privateTilesUsed: 2 })).total, 0);
+  });
+
+  it("Stone shows its points as their own step, banked with the word only", () => {
+    const run = holding("stone");
+    const stoned = hand({ score: 14 + stonePoints, privateTilesUsed: 1, stonePoints });
+    assert.deepEqual(handBanking(run, stoned).steps, [
+      { kind: "word", points: 14 },
+      { kind: "pick", pick: "stone", points: stonePoints },
+    ]);
+    assert.equal(handBanking(run, { ...stoned, won: false }).total, 0);
+    assert.equal(handBanking(run, hand({ score: 14 })).steps.length, 1);
+  });
+
+  it("applies the held picks in loadout order, and the steps add up to what banks", () => {
+    const run = holding("pocket_bonus", "hooked", "cash_in");
+    const recorded = recordHand(run, WIN(11, START + 200));
+    assert.deepEqual(recorded.steps, [
+      { kind: "word", points: 11 },
+      { kind: "pick", pick: "pocket_bonus", points: pocketBonus },
+      { kind: "pick", pick: "cash_in", points: 10 },
+    ]);
+    assert.equal(sum(recorded.steps), recorded.banked);
+    assert.equal(recorded.run.banked, 11 + pocketBonus + 10);
+    const swapped = recordHand({ ...run, loadout: ["cash_in", "pocket_bonus"] }, WIN(11, START + 200));
+    assert.deepEqual(swapped.steps.map((step) => step.kind === "pick" && step.pick), [false, "cash_in", "pocket_bonus"]);
+    // Insurance and Stone together: a lost showdown insures the whole word, stone and all.
+    const lost = handBanking(holding("stone", "insurance"), hand({ won: false, score: 20, stonePoints }));
+    assert.deepEqual([lost.total, sum(lost.steps)], [10, 10]);
+  });
+
+  it("checks the boss rule first: a breaking win banks no word, Stone or Pocket Bonus, but Cash In and Insurance pay", () => {
+    let run = start(5);
+    while (run.table < 3) run = nextTable(passDraft(recordHand(run, WIN(run.target)).run));
+    const boss = { ...run, loadout: ["stone", "pocket_bonus", "cash_in"] as LongGamePickId[] };
+    const breaking = hand({ score: 9 + stonePoints, privateTilesUsed: 1, stonePoints, heroStack: START + 100 });
+    assert.deepEqual(handBanking(boss, breaking).steps, [
+      { kind: "word", points: 0 },
+      { kind: "pick", pick: "cash_in", points: 5 },
+    ]);
+    assert.deepEqual(handBanking(boss, WIN(9, START + 100)).steps, [
+      { kind: "word", points: 9 },
+      { kind: "pick", pick: "pocket_bonus", points: pocketBonus },
+      { kind: "pick", pick: "cash_in", points: 5 },
+    ]);
+    assert.equal(handBanking({ ...boss, loadout: ["insurance"] }, LOSS(12)).total, 6);
+  });
+
+  it("hands Hooked and Stone to the table only while held", () => {
+    const setup = handSetup(holding("hooked", "stone"));
+    assert.deepEqual(setup.noFoldAfterFlop, ["rival"]);
+    assert.deepEqual(setup.stones, { hero: stonePoints });
+    const plain = handSetup(holding("cash_in"));
+    assert.deepEqual([plain.noFoldAfterFlop, plain.stones], [undefined, undefined]);
+  });
+});
+
+describe("Long Game picks at the table", () => {
+  /** Plays check/call until the flop is out. */
+  const toFlop = (state: OfflineState): OfflineState => {
+    while (state.phase === "preflop") {
+      const actor = state.seats[state.toActIndex ?? -1];
+      assert.ok(actor && state.betting);
+      const type = actor.committedRound === state.betting.currentBet ? "check" : "call";
+      state = reduce(state, { type, playerId: actor.id }, 0);
+    }
+    return state;
+  };
+  const deal = async (loadout: LongGamePickId[]) =>
+    startHand({ ...handSetup({ ...start(3), loadout }), nowMs: 0, dictionary: await loadDictionary() });
+
+  it("Hooked turns the rival's fold into a check or a call once the flop is out", async () => {
+    let state = toFlop(await deal(["hooked"]));
+    assert.equal(state.phase, "flop");
+    assert.equal(state.seats[state.toActIndex ?? -1]?.id, "rival");
+    const checked = reduce(state, { type: "fold", playerId: "rival" }, 0);
+    assert.equal(checked.seats[1]?.folded, false);
+    assert.equal(checked.seats[checked.toActIndex ?? -1]?.id, "hero");
+    state = reduce(checked, { type: "bet", playerId: "hero", amount: 100 }, 0);
+    const called = reduce(state, { type: "fold", playerId: "rival" }, 0);
+    assert.equal(called.seats[1]?.folded, false);
+    assert.equal(called.phase, "turn");
+    assert.equal(called.seats[1]?.committedHand, called.seats[0]?.committedHand);
+  });
+
+  it("lets the rival fold pre-flop with Hooked, and anywhere without it", async () => {
+    const hooked = await deal(["hooked"]);
+    const first = hooked.seats[hooked.toActIndex ?? -1];
+    assert.ok(first);
+    if (first.id === "rival") assert.equal(reduce(hooked, { type: "fold", playerId: "rival" }, 0).phase, "payout");
+    const plain = toFlop(await deal([]));
+    assert.equal(reduce(plain, { type: "fold", playerId: "rival" }, 0).phase, "payout");
+    // A seat that is not hooked still folds at a hooked table.
+    let state = reduce(toFlop(hooked), { type: "check", playerId: "rival" }, 0);
+    state = reduce(state, { type: "fold", playerId: "hero" }, 0);
+    assert.equal(state.phase, "payout");
+  });
+
+  it("Stone takes a private tile out of play and adds its points to a valid word at the showdown", async () => {
+    const { stonePoints } = LONG_GAME_RULES.picks;
+    const dictionary = await loadDictionary();
+    let found = 0;
+    for (let seed = 1; seed <= 40 && found < 2; seed += 1) {
+      let state = startHand({ ...handSetup({ ...start(seed), loadout: ["stone"] }), nowMs: 0, dictionary });
+      const stoneTile = state.seats[0]?.privateTiles[0];
+      assert.ok(stoneTile);
+      assert.throws(() => reduce(state, { type: "stoneTile", playerId: "rival", tileId: stoneTile.id }, 0));
+      assert.throws(() => reduce(state, { type: "stoneTile", playerId: "hero", tileId: "nope" }, 0));
+      state = reduce(state, { type: "stoneTile", playerId: "hero", tileId: stoneTile.id }, 0);
+      assert.throws(() => reduce(state, { type: "stoneTile", playerId: "hero", tileId: stoneTile.id }, 0));
+      assert.ok(!availableTiles(state, 0).some((tile) => tile.id === stoneTile.id));
+      assert.equal(availableTiles(state, 1).length, 7);
+      while (state.phase !== "payout") {
+        if (state.wordWindow?.status === "open") {
+          for (const slot of state.wordWindow.slots) {
+            const submission = state.wordWindow?.status === "open" ? decideBotWord(state, slot.seat) : null;
+            if (submission) state = reduce(state, { type: "confirmWord", playerId: slot.playerId, submission }, 0);
+          }
+          if (state.wordWindow?.status === "open") state = reduce(state, { type: "timeoutWords" }, state.endsAtMs);
+          continue;
+        }
+        const actor = state.seats[state.toActIndex ?? -1];
+        assert.ok(actor && state.betting);
+        state = reduce(state, { type: actor.committedRound === state.betting.currentBet ? "check" : "call", playerId: actor.id }, 0);
+      }
+      const outcome = handOutcome(state);
+      const hero = state.result?.standings.find((standing) => standing.playerId === "hero");
+      if (hero?.word == null) {
+        assert.equal(outcome.stonePoints, 0);
+        continue;
+      }
+      assert.equal(outcome.stonePoints, stonePoints);
+      assert.ok(outcome.privateTilesUsed <= 1);
+      const slot = state.wordWindow?.slots.find((candidate) => candidate.playerId === "hero");
+      assert.ok(slot?.status === "confirmed");
+      const plain = evaluateWord({ available: availableTiles(state, 0), submission: slot.submission, dictionary });
+      assert.ok(plain.valid);
+      assert.equal(hero.score, scoreWord(plain.tiles).total + stonePoints);
+      // The next hand gives the stone back.
+      assert.equal(reduce(state, { type: "deal" }, 0).stones?.hero?.tileId, null);
+      found += 1;
+    }
+    assert.ok(found > 0);
+  });
+
+  it("leaves a table without the picks as it was", async () => {
+    const state = await deal([]);
+    assert.deepEqual([state.noFoldAfterFlop, state.stones], [undefined, undefined]);
+    const tile = state.seats[0]?.privateTiles[0];
+    assert.throws(() => reduce(state, { type: "stoneTile", playerId: "hero", tileId: tile?.id ?? "" }, 0));
   });
 });

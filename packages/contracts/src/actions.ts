@@ -34,4 +34,9 @@ export type OfflineAction =
    * A seat uses its held power on the tile it names (§44): the private tile a swap discards, the
    * table tile Spotlight doubles. A hostile power (§46) also names the opponent it acts on.
    */
-  | { type: "usePowerUp"; playerId: PlayerId; powerUpId: PowerUpId; tileId: string; targetId?: PlayerId };
+  | { type: "usePowerUp"; playerId: PlayerId; powerUpId: PowerUpId; tileId: string; targetId?: PlayerId }
+  /**
+   * A seat the table lets turn a private tile to stone (the Long Game's Stone pick, §48) turns
+   * the one it names: no letter, never played, flat points on the seat's word.
+   */
+  | { type: "stoneTile"; playerId: PlayerId; tileId: string };

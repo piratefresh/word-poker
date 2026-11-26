@@ -10,10 +10,14 @@
  * Every third table is a boss table (STO-1150): the rival plays as a seeded Story boss, and the
  * table carries a boss rule that limits which wins bank.
  *
+ * The run-only picks that bank (STO-1152) apply when a hand is recorded, in loadout order after
+ * the word score, and `handBanking` returns each step so the app can show them. Hooked and Stone
+ * also change the table: `handSetup` hands them to `startHand`.
+ *
  * `LongGameRun` is the whole save: plain data the app stores as JSON and hands back.
  */
 
-import { POWER_UP_IDS, RUN_PICK_IDS, type LongGamePickId } from "@wordpoker/contracts";
+import { POWER_UP_IDS, RUN_PICK_IDS, type LongGamePickId, type RunPickId } from "@wordpoker/contracts";
 
 import { BOSS_IDS, type BossId } from "../bot/boss";
 import { createRng, mixSeed } from "../core/rng";
@@ -39,6 +43,17 @@ export const LONG_GAME_RULES = {
   draftOfferCount: 3,
   /** How many picks the loadout holds; taking one past this replaces a held one. */
   loadoutCap: 3,
+  /** The run-only picks' values (STO-1152). */
+  picks: {
+    /** Cash In: one point banks per this many chips the hero wins on a hand. */
+    cashInChipsPerPoint: 20,
+    /** Insurance: a lost showdown banks the word score divided by this, rounded down. */
+    insuranceDivisor: 2,
+    /** Stone: what a stone tile adds to the hero's word score. */
+    stonePoints: 10,
+    /** Pocket Bonus: what a showdown win using both private tiles banks on top. */
+    pocketBonus: 8,
+  },
 } as const;
 
 /**
@@ -204,6 +219,10 @@ export interface LongGameHandSetup {
   readonly dealerSeat: number;
   /** At a boss table, the rival's seat plays as the boss. */
   readonly bosses?: Readonly<Record<string, BossId>>;
+  /** Hooked: the rival cannot fold once the flop is out. */
+  readonly noFoldAfterFlop?: readonly string[];
+  /** Stone: the hero may turn a private tile to stone, for these points. */
+  readonly stones?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -226,6 +245,8 @@ export function handSetup(run: LongGameRun): LongGameHandSetup {
     ],
     dealerSeat: run.handsUsed % 2,
     ...(run.boss === null ? {} : { bosses: { [LONG_GAME_RIVAL]: run.boss.id } }),
+    ...(run.loadout.includes("hooked") ? { noFoldAfterFlop: [LONG_GAME_RIVAL] } : {}),
+    ...(run.loadout.includes("stone") ? { stones: { [LONG_GAME_HERO]: LONG_GAME_RULES.picks.stonePoints } } : {}),
   };
 }
 
@@ -238,6 +259,8 @@ export interface LongGameHand {
   readonly score: number;
   /** How many of the hero's private tiles its word used at a showdown; 0 otherwise. */
   readonly privateTilesUsed: number;
+  /** What a stone added to the hero's word score (already in `score`) at a showdown; 0 otherwise. */
+  readonly stonePoints: number;
   readonly heroStack: number;
   readonly rivalStack: number;
 }
@@ -255,10 +278,13 @@ export function handOutcome(state: OfflineState): LongGameHand {
   const rivalStack = stackOf(LONG_GAME_RIVAL);
   if (result.standings.length === 0) {
     const end = result.winner === LONG_GAME_HERO ? "rival-folded" : "hero-folded";
-    return { end, won: end === "rival-folded", score: 0, privateTilesUsed: 0, heroStack, rivalStack };
+    return { end, won: end === "rival-folded", score: 0, privateTilesUsed: 0, stonePoints: 0, heroStack, rivalStack };
   }
   const hero = result.standings.find((standing) => standing.playerId === LONG_GAME_HERO);
-  const privateIds = new Set(state.seats.find((seat) => seat.id === LONG_GAME_HERO)?.privateTiles.map((tile) => tile.id));
+  const heroSeat = state.seats.find((seat) => seat.id === LONG_GAME_HERO);
+  const privateIds = new Set(heroSeat?.privateTiles.map((tile) => tile.id));
+  const stone = state.stones?.[LONG_GAME_HERO];
+  const stoned = stone?.tileId != null && privateIds.has(stone.tileId) && hero?.word != null;
   const slot = state.wordWindow?.slots.find((candidate) => candidate.playerId === LONG_GAME_HERO);
   // A word that scored nothing used no tiles that count.
   const plays = slot?.status === "confirmed" && hero?.word != null ? slot.submission.plays : [];
@@ -268,6 +294,7 @@ export function handOutcome(state: OfflineState): LongGameHand {
     won: hero?.place === 1,
     score: hero?.score ?? 0,
     privateTilesUsed,
+    stonePoints: stoned ? (stone?.points ?? 0) : 0,
     heroStack,
     rivalStack,
   };
@@ -279,17 +306,58 @@ export function keepsBossRule(hand: LongGameHand, rule: LongGameBossRule | null)
   return hand.privateTilesUsed >= 2;
 }
 
+/** One step of what a hand banks: the word, or a held pick that triggered. */
+export type LongGameBankStep =
+  | { readonly kind: "word"; readonly points: number }
+  | { readonly kind: "pick"; readonly pick: RunPickId; readonly points: number };
+
+/** What a hand banks, step by step; the steps add up to `total`. */
+export interface LongGameBanking {
+  readonly steps: readonly LongGameBankStep[];
+  readonly total: number;
+}
+
 /**
- * Only a showdown win banks: the hero's word score, and at a boss table only when the word keeps
- * the boss rule. A rule-breaking win still takes the pot and uses a hand.
+ * What a hand banks, in order: the word score first, then each held pick that triggered, in
+ * loadout order.
+ *
+ * - The word: a showdown win banks its word score, and at a boss table only when the word keeps
+ *   the boss rule; a rule-breaking win still takes the pot and uses a hand. Every other ending
+ *   banks 0 here.
+ * - Stone: the stone's points, which are part of the word score, show as their own step and bank
+ *   only with the word.
+ * - Pocket Bonus: a word that banks and used both private tiles adds `pocketBonus`.
+ * - Insurance: a lost showdown banks the word score over `insuranceDivisor`, rounded down,
+ *   whatever the boss rule.
+ * - Cash In: every `cashInChipsPerPoint` chips the hero's stack grew by on the hand bank a point,
+ *   fold-outs included, whatever the boss rule.
+ *
+ * Hooked banks nothing: it changes the rival's play at the table.
  */
-export function bankedPoints(hand: LongGameHand, rule: LongGameBossRule | null = null): number {
-  return hand.end === "showdown" && hand.won && keepsBossRule(hand, rule) ? hand.score : 0;
+export function handBanking(
+  run: Pick<LongGameRun, "boss" | "loadout" | "heroStack">,
+  hand: LongGameHand,
+): LongGameBanking {
+  const { cashInChipsPerPoint, insuranceDivisor, pocketBonus } = LONG_GAME_RULES.picks;
+  const banks = hand.end === "showdown" && hand.won && keepsBossRule(hand, run.boss?.rule ?? null);
+  const steps: LongGameBankStep[] = [{ kind: "word", points: banks ? hand.score - hand.stonePoints : 0 }];
+  for (const pick of run.loadout) {
+    const points =
+      pick === "stone" ? (banks ? hand.stonePoints : 0)
+      : pick === "pocket_bonus" ? (banks && hand.privateTilesUsed >= 2 ? pocketBonus : 0)
+      : pick === "insurance" ? (hand.end === "showdown" && !hand.won ? Math.floor(hand.score / insuranceDivisor) : 0)
+      : pick === "cash_in" ? Math.floor(Math.max(0, hand.heroStack - run.heroStack) / cashInChipsPerPoint)
+      : 0;
+    if (points > 0) steps.push({ kind: "pick", pick: pick as RunPickId, points });
+  }
+  return { steps, total: steps.reduce((sum, step) => sum + step.points, 0) };
 }
 
 export interface RecordedLongGameHand {
   readonly run: LongGameRun;
   readonly banked: number;
+  /** How `banked` came about, for the app to show: the word, then each pick that triggered. */
+  readonly steps: readonly LongGameBankStep[];
   /** The hand reached the target: the run moves to the draft. */
   readonly cleared: boolean;
   /** This clear was the first boss table's: the run is won from here. */
@@ -297,7 +365,7 @@ export interface RecordedLongGameHand {
 }
 
 /**
- * Records a finished hand: it uses one of the table's hands and banks per `bankedPoints`. The
+ * Records a finished hand: it uses one of the table's hands and banks per `handBanking`. The
  * target reached clears the table, hands left or not. Otherwise a busted hero, or the last hand
  * used below the target, ends the run.
  *
@@ -308,7 +376,7 @@ export interface RecordedLongGameHand {
 export function recordHand(run: LongGameRun, hand: LongGameHand): RecordedLongGameHand {
   if (run.status !== "playing") throw new RangeError(`No hand to record while the run is ${run.status}.`);
   assertNoDraft(run, "a hand");
-  const banked = bankedPoints(hand, run.boss?.rule ?? null);
+  const { steps, total: banked } = handBanking(run, hand);
   const next = {
     ...run,
     banked: run.banked + banked,
@@ -319,7 +387,7 @@ export function recordHand(run: LongGameRun, hand: LongGameHand): RecordedLongGa
   if (next.banked >= next.target) {
     const wonNow = !run.won && run.table === LONG_GAME_RULES.bossEvery;
     const drafting = { ...next, ...openDraft(next), status: "drafting" as const, won: run.won || wonNow };
-    return { run: drafting, banked, cleared: true, wonNow };
+    return { run: drafting, banked, steps, cleared: true, wonNow };
   }
   const reason: LongGameEndReason | null =
     next.heroStack <= 0 ? "busted" : next.handsUsed >= LONG_GAME_RULES.handsPerTable ? "out-of-hands" : null;
@@ -327,6 +395,7 @@ export function recordHand(run: LongGameRun, hand: LongGameHand): RecordedLongGa
   return {
     run: { ...next, status, end: reason === null ? null : { reason, table: run.table } },
     banked,
+    steps,
     cleared: false,
     wonNow: false,
   };

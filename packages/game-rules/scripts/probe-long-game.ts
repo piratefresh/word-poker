@@ -12,6 +12,7 @@ import { decideBotWord, decideOfflineMove } from "../src/bot/bot";
 import type { BossId } from "../src/bot/boss";
 import { topWords, type BotWord } from "../src/bot/bot-word";
 import { bettingBounds } from "../src/money/betting";
+import { LONG_GAME_RULES } from "../src/long-game/run";
 import { loadDictionary } from "../src/words/dictionary";
 import { availableTiles, reduce, startHand } from "../src/table/offline";
 
@@ -24,13 +25,11 @@ const RIVAL = "rival";
 const START = 1000;
 const TARGETS = [15, 20, 25, 30, 36, 40, 45, 50, 60, 70];
 const BUDGET = 3;
-const POCKET_BONUS = 4;
+const { pocketBonus: POCKET_BONUS, stonePoints: STONE, cashInChipsPerPoint } = LONG_GAME_RULES.picks;
 /** Held Back: what each private tile left out of a winning word banks. */
 const HELD_BACK = 3;
-/** Stone: the flat points a private tile banks once it is turned to stone (no letter). */
-const STONE = 5;
-/** Cash In: chips won per table point. */
-const CASH_IN_RATES = [20, 40] as const;
+/** Cash In: chips won per table point, the config's and a stingier one. */
+const CASH_IN_RATES = [cashInChipsPerPoint, 2 * cashInChipsPerPoint] as const;
 
 /** `bot` bets like the stock CPU; `station` only checks and calls, so it never folds a rival out. */
 type Policy = "bot" | "station";
@@ -69,6 +68,7 @@ function playHand(seed: number, { policy, boss, hooked }: Table, stacks: readonl
     seed, players: [HERO, RIVAL], nowMs: 0, dictionary, dealerSeat,
     stacks: [{ playerId: HERO, stack: stacks[0] }, { playerId: RIVAL, stack: stacks[1] }],
     ...(boss ? { bosses: { [RIVAL]: boss } } : {}),
+    ...(hooked ? { noFoldAfterFlop: [RIVAL] } : {}),
   });
   const hero = state.seats[0];
   assert.ok(hero);
@@ -112,10 +112,6 @@ function playHand(seed: number, { policy, boss, hooked }: Table, stacks: readonl
       action = bounds?.canCheck ? { type: "check", playerId: HERO } : { type: "call", playerId: HERO };
     } else {
       action = decideOfflineMove(state, actor.id);
-    }
-    if (hooked && actor.id === RIVAL && action.type === "fold" && state.phase !== "preflop") {
-      const bounds = bettingBounds(state.seats, state.betting, seat, state.stakes.bigBlind);
-      action = bounds?.canCheck ? { type: "check", playerId: RIVAL } : { type: "call", playerId: RIVAL };
     }
     if (actor.id === HERO && action.type === "fold") heroFolded = true;
     state = reduce(state, action, 0);

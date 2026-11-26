@@ -17,7 +17,7 @@ shows a **point target** and gives **3 hands** to reach it.
 
 **Banking.** Only a **showdown win** banks points: the hero's word score is added to the table's
 total. A split pot at showdown counts as a win. At a boss table the win must also keep the boss
-rule (below).
+rule (below). Held run-only picks can bank more, or bank on other endings (see *Banking picks*).
 
 | The hand ends | Chips | Banks |
 | ------------- | ----- | ----- |
@@ -87,7 +87,8 @@ With 3 held, taking a pick names the held one it replaces, which leaves the load
 - **Powers**: every power in the catalog (§44, §46). Held powers are what the hero's Power Draw
   offers each hand, and one may be used per hand, as in Story.
 - **Run-only picks**: passive rules, always on while held. Their names and lines live in
-  `RUN_PICKS` in `packages/contracts/src/powers.ts`; their effects are not built yet.
+  `RUN_PICKS` in `packages/contracts/src/powers.ts`. The banking picks below are built; Devil's
+  Bet, Glass and Blind River are not yet.
 
 | Pick | Effect |
 | ---- | ------ |
@@ -99,6 +100,32 @@ With 3 held, taking a pick names the held one it replaces, which leaves the load
 | Devil's Bet | Showdown wins bank triple; showdown losses cost 10 points. |
 | Glass | One private tile counts triple; playing it may shatter the pick. |
 | Blind River | The hero's river tile stays hidden and unplayable; showdown wins bank double. |
+
+**Banking picks.** Values are config (`LONG_GAME_RULES.picks`).
+
+| Pick | Effect | Value |
+| ---- | ------ | ----- |
+| Hooked | Once the flop is out, the rival cannot fold: its fold plays as a check, or as a call when there is a bet to meet (a short stack calls all in). Pre-flop it may fold. It changes the rival's play only, and banks nothing itself. | n/a |
+| Cash In | The chips the hero's stack grew by on a hand also bank, one point per 20 chips, rounded down. Fold-out wins count; a hand that loses chips banks nothing from it. | 1 point per 20 chips |
+| Insurance | A lost showdown banks part of the hero's word score. | half, rounded down |
+| Stone | Once a hand, before confirming its word, the hero may turn one private tile to stone. A stone has no letter and cannot be played or targeted by a power; a valid word scores +10 on top. Stone changes the word score itself, so it also counts in the showdown and the pot. The next hand deals a fresh tile. | +10 |
+| Pocket Bonus | A showdown win that banks and whose word uses both private tiles banks extra. | +8 |
+
+A stone tile cannot be played, so a hero who uses Stone cannot use both private tiles that hand:
+no Pocket Bonus, and no banking at a boss table.
+
+**The banking order.** When a hand is recorded, what banks is worked out in steps, and the steps
+are kept so the app can show them:
+
+1. **The word**: the word score of a showdown win that keeps the boss rule, without any stone
+   points; 0 for every other ending. At a boss table the boss rule is checked here first.
+2. **Each held pick that triggered**, in loadout order, with what it added. Stone adds its stone
+   points and Pocket Bonus its bonus only when the word banked in step 1, so a rule-breaking win
+   at a boss table banks neither. Cash In and Insurance apply whatever the boss rule. A pick that
+   adds nothing is left out.
+3. **The total**: the sum of the steps, added to the table's total.
+
+Insurance halves the whole word score, stone points included.
 
 **Discovered picks.** The run records every pick a draft has offered, once each, in the order
 first offered.

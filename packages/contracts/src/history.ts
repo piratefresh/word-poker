@@ -136,6 +136,8 @@ function action(value: unknown): value is RecordedHandAction {
     case "usePowerUp":
       return text(value.playerId) && isPowerUpId(value.powerUpId) && text(value.tileId) &&
         (value.targetId === undefined || text(value.targetId));
+    case "stoneTile":
+      return text(value.playerId) && text(value.tileId);
     default:
       return false;
   }

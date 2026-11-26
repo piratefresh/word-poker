@@ -56,11 +56,13 @@ import {
   type Tile,
   type WordRejectionReason,
   type WordCheckResult,
+  type WordScore,
 } from "@wordpoker/contracts";
 
 import {
   DEFAULT_STAKES,
   applyBettingAction,
+  bettingBounds,
   nextActor,
   type BettingRoundState,
   type BettingSeatState,
@@ -236,6 +238,22 @@ export interface OfflineState {
   powers?: HandPowers;
   /** Story mode's boss seats (STO-974): each plays its boss's style. Absent at every other table. */
   bosses?: Readonly<Record<PlayerId, BossId>>;
+  /**
+   * Seats that cannot fold once the flop is out (the Long Game's Hooked, §48): such a seat's fold
+   * from the flop on plays as a check, or a call when there is a bet to meet. Absent elsewhere.
+   */
+  noFoldAfterFlop?: readonly PlayerId[];
+  /**
+   * Seats that may turn one private tile to stone this hand (the Long Game's Stone, §48), by
+   * player id. Absent at every other table.
+   */
+  stones?: Readonly<Record<PlayerId, StoneSeat>>;
+}
+
+/** One seat's Stone for the hand: what a stone adds to its word, and the tile it turned, if any. */
+export interface StoneSeat {
+  readonly points: number;
+  readonly tileId: string | null;
 }
 
 /** What `startHand` needs: a seed, the seats, the caller's clock reading, and the table's rules. */
@@ -294,6 +312,10 @@ export interface StartHandOptions {
   deal?: ReturnType<typeof dealHand>;
   /** Seats that play as story bosses (STO-974), carried into every later hand. */
   bosses?: Readonly<Record<PlayerId, BossId>>;
+  /** Seats that cannot fold once the flop is out (`OfflineState.noFoldAfterFlop`), carried into every later hand. */
+  noFoldAfterFlop?: readonly PlayerId[];
+  /** Seats that may turn a private tile to stone each hand, and the points a stone adds; carried into every later hand. */
+  stones?: Readonly<Record<PlayerId, number>>;
 }
 
 function freshWordChecks(
@@ -335,6 +357,8 @@ export function startHand({
   powerUps,
   deal,
   bosses,
+  noFoldAfterFlop,
+  stones,
 }: StartHandOptions): OfflineState {
   const turnDurationMs = requestedTurnDurationMs ?? OFFLINE_TURN_MS;
   if (!Number.isFinite(turnDurationMs) || turnDurationMs <= 0) {
@@ -410,6 +434,10 @@ export function startHand({
     dictionary,
     result: null,
     ...(bosses === undefined ? {} : { bosses }),
+    ...(noFoldAfterFlop === undefined ? {} : { noFoldAfterFlop }),
+    ...(stones === undefined
+      ? {}
+      : { stones: Object.fromEntries(Object.entries(stones).map(([id, points]) => [id, { points, tileId: null }])) }),
   };
 
   if (powerUps?.deal === "choose3") {
@@ -525,7 +553,7 @@ function applyUsePower(
   if (family === "spotlight") return applySpotlight(state, powers, held, action);
   if (family === "tileLock") return applyTileLock(state, powers, held, action);
 
-  if (!seat.privateTiles.some((tile) => tile.id === action.tileId)) {
+  if (!seat.privateTiles.some((tile) => tile.id === action.tileId) || stoneOf(state, seat)?.tileId === action.tileId) {
     throw new PowerRejectionError("not-your-tile");
   }
   if (family === "multiplier") return applyMultiplier(state, powers, held, seatIndex, action);
@@ -873,6 +901,9 @@ export function reduce(state: OfflineState, action: OfflineAction, nowMs: number
     case "usePowerUp":
       return applyUsePower(state, action, nowMs);
 
+    case "stoneTile":
+      return applyStone(state, action);
+
     case "checkWord":
       return applyWordCheck(state, action);
 
@@ -890,6 +921,8 @@ export function reduce(state: OfflineState, action: OfflineAction, nowMs: number
       return foldTurn(state, nowMs);
 
     case "fold":
+      return applyBetting(state, hookedFold(state, action), nowMs);
+
     case "check":
     case "bet":
     case "call":
@@ -897,6 +930,63 @@ export function reduce(state: OfflineState, action: OfflineAction, nowMs: number
     case "allIn":
       return applyBetting(state, action, nowMs);
   }
+}
+
+/**
+ * A fold by a seat that cannot fold once the flop is out (`noFoldAfterFlop`) plays as a check, or
+ * as a call when there is a bet to meet; every other fold stands.
+ */
+function hookedFold(state: OfflineState, action: Extract<BettingAction, { type: "fold" }>): BettingAction {
+  if (state.phase === "preflop" || state.noFoldAfterFlop?.includes(action.playerId) !== true) return action;
+  const seat = state.seats.findIndex((candidate) => candidate.id === action.playerId);
+  if (seat !== state.toActIndex || state.betting === null) return action;
+  const bounds = bettingBounds(state.seats, state.betting, seat, state.stakes.bigBlind);
+  if (bounds === null) return action;
+  return { type: bounds.canCheck ? "check" : "call", playerId: action.playerId };
+}
+
+/**
+ * Stone (§48): a seat the table lets turns one of its private tiles to stone, once a hand, any
+ * time before it has confirmed its word. The stone leaves the seat's tiles and its draft; a valid
+ * word then scores the stone's points on top.
+ *
+ * @throws {OfflineActionError} When the seat may not turn a tile to stone, already has, is out of
+ *   the hand or has confirmed its word, or names a tile that is not one of its private tiles.
+ */
+function applyStone(state: OfflineState, action: Extract<OfflineAction, { type: "stoneTile" }>): OfflineState {
+  const stone = state.stones?.[action.playerId];
+  if (stone === undefined) throw new OfflineActionError(`${action.playerId} cannot turn a tile to stone`);
+  if (stone.tileId !== null) throw new OfflineActionError(`${action.playerId} has already turned a tile to stone`);
+  const seat = state.seats.find((candidate) => candidate.id === action.playerId);
+  if (state.phase === "payout" || seat === undefined || seat.folded || seat.sittingOut) {
+    throw new OfflineActionError(`${action.playerId} is not in the hand at ${where(state)}`);
+  }
+  const slot = state.wordWindow?.slots.find((candidate) => candidate.playerId === action.playerId);
+  if (slot !== undefined && slot.status !== "drafting") {
+    throw new OfflineActionError(`${action.playerId} has already confirmed its word`);
+  }
+  if (!seat.privateTiles.some((tile) => tile.id === action.tileId)) {
+    throw new OfflineActionError(`${action.tileId} is not one of ${action.playerId}'s private tiles`);
+  }
+  return {
+    ...state,
+    stones: { ...state.stones, [action.playerId]: { ...stone, tileId: action.tileId } },
+    wordWindow: withoutDraftTile(state.wordWindow, action.playerId, action.tileId),
+  };
+}
+
+/** The seat's stone tile while it still holds it, or `null`. */
+function stoneOf(state: OfflineState, seat: OfflineSeat | undefined): Required<StoneSeat> | null {
+  const stone = seat === undefined ? undefined : state.stones?.[seat.id];
+  if (stone?.tileId == null || seat?.privateTiles.some((tile) => tile.id === stone.tileId) !== true) return null;
+  return stone;
+}
+
+/** A seat's valid word scored, its stone's points on top (§48). */
+function seatScore(state: OfflineState, seatIndex: number, tiles: Parameters<typeof scoreWord>[0]): WordScore {
+  const score = scoreWord(tiles);
+  const stone = stoneOf(state, state.seats[seatIndex]);
+  return stone === null ? score : { ...score, stoneBonus: stone.points, total: score.total + stone.points };
 }
 
 /** Applies one betting action to the open round, or refuses it with a named reason. */
@@ -1141,7 +1231,7 @@ function applyWordCheck(
     submission,
     word: evaluation.valid ? evaluation.word : spellSubmission({ available, submission }),
     valid: evaluation.valid,
-    points: evaluation.valid ? scoreWord(evaluation.tiles).total : null,
+    points: evaluation.valid ? seatScore(state, seatIndex, evaluation.tiles).total : null,
   };
 
   return {
@@ -1233,7 +1323,7 @@ function judgeWindow(state: OfflineState, slots: readonly WordSlot[]): WindowSet
       playerId: slot.playerId,
       seat: slot.seat,
       word: evaluation.word,
-      score: scoreWord(evaluation.tiles),
+      score: seatScore(state, slot.seat, evaluation.tiles),
       reason: null,
     };
   });
@@ -1293,7 +1383,8 @@ export function availableTiles(state: OfflineState, seatIndex: number): readonly
   const locked = new Set(
     Object.values(state.powers?.held ?? {}).flatMap((held) => (held.lock?.targetId === seat.id ? [held.lock.tileId] : [])),
   );
-  return [...seat.privateTiles, ...state.community.filter((tile) => !locked.has(tile.id))];
+  const stone = stoneOf(state, seat)?.tileId;
+  return [...seat.privateTiles.filter((tile) => tile.id !== stone), ...state.community.filter((tile) => !locked.has(tile.id))];
 }
 
 /** Where the table is, for a refusal to name: the phase, and §19's window when it is open. */
@@ -1352,6 +1443,10 @@ function nextHand(state: OfflineState, nowMs: number): OfflineState {
     wordWindowMs: state.wordWindowMs,
     ...(state.powers === undefined ? {} : { powerUps: { deal: "choose3" } }),
     ...(state.bosses === undefined ? {} : { bosses: state.bosses }),
+    ...(state.noFoldAfterFlop === undefined ? {} : { noFoldAfterFlop: state.noFoldAfterFlop }),
+    ...(state.stones === undefined
+      ? {}
+      : { stones: Object.fromEntries(Object.entries(state.stones).map(([id, stone]) => [id, stone.points])) }),
   });
 
   return { ...fresh, hand: state.hand + 1 };

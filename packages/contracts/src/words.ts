@@ -136,6 +136,8 @@ export interface WordScore {
   readonly letterScore: number;
   /** §7 step 3: `+10` when all seven physical tiles were used; never multiplied. */
   readonly fullRackBonus: number;
+  /** The Long Game's Stone (§48): flat points a stone tile adds to a valid word; absent elsewhere. */
+  readonly stoneBonus?: number;
   /** What the hand is ranked by. */
   readonly total: number;
 }
