@@ -138,6 +138,8 @@ export interface WordScore {
   readonly fullRackBonus: number;
   /** The Long Game's Stone (§48): flat points a stone tile adds to a valid word; absent elsewhere. */
   readonly stoneBonus?: number;
+  /** The Long Game's Glass (§48): what tripling the glass tile's letter added; already in `letterScore`. */
+  readonly glassBonus?: number;
   /** What the hand is ranked by. */
   readonly total: number;
 }

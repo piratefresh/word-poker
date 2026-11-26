@@ -17,7 +17,8 @@ shows a **point target** and gives **3 hands** to reach it.
 
 **Banking.** Only a **showdown win** banks points: the hero's word score is added to the table's
 total. A split pot at showdown counts as a win. At a boss table the win must also keep the boss
-rule (below). Held run-only picks can bank more, or bank on other endings (see *Banking picks*).
+rule (below). Held run-only picks can bank more, bank on other endings, or cost points (see
+*Banking picks* and *Risk picks*).
 
 | The hand ends | Chips | Banks |
 | ------------- | ----- | ----- |
@@ -87,8 +88,7 @@ With 3 held, taking a pick names the held one it replaces, which leaves the load
 - **Powers**: every power in the catalog (§44, §46). Held powers are what the hero's Power Draw
   offers each hand, and one may be used per hand, as in Story.
 - **Run-only picks**: passive rules, always on while held. Their names and lines live in
-  `RUN_PICKS` in `packages/contracts/src/powers.ts`. The banking picks below are built; Devil's
-  Bet, Glass and Blind River are not yet.
+  `RUN_PICKS` in `packages/contracts/src/powers.ts`: the banking picks and the risk picks below.
 
 | Pick | Effect |
 | ---- | ------ |
@@ -114,18 +114,42 @@ With 3 held, taking a pick names the held one it replaces, which leaves the load
 A stone tile cannot be played, so a hero who uses Stone cannot use both private tiles that hand:
 no Pocket Bonus, and no banking at a boss table.
 
+**Risk picks.** Each trades a cost for a bigger bank. Values are config
+(`LONG_GAME_RULES.picks`), first guesses to tune in the probe.
+
+| Pick | Upside | Cost | Value |
+| ---- | ------ | ---- | ----- |
+| Devil's Bet | A showdown win that banks banks its word times 3. | A lost showdown takes 10 points off the table's total, never below 0. Fold-outs either way cost nothing. | ×3, −10 |
+| Glass | Each hand one of the hero's private tiles is glass: its letter counts triple in the hero's word (a Double or Triple Letter on it becomes Triple Letter). Glass changes the word score itself, so it also counts in the showdown and the pot. | After a hand whose scored showdown word played the glass tile, the pick may shatter and leave the loadout. | ×3, 1 in 4 |
+| Blind River | A showdown win that banks banks its word times 2. | The hero's river tile stays face down for the hero until the showdown and cannot be used in the hero's word. The rival sees and uses it as normal. | ×2 |
+
+- Which private tile is glass is drawn evenly per hand, and the shatter is rolled per hand, each
+  from its own seed mixed from the run seed and the hand, apart from the deal, so the same run
+  seed gives the same glass tile and the same shatter. Glass belongs to the slot: a power that
+  replaces the tile there (a swap, Pickpocket) makes the new tile the glass one, and a tile that
+  leaves the hero is no longer glass.
+- A shattered Glass leaves the loadout as the hand is recorded, before any draft, freeing its
+  slot; a later draft may offer it again.
+- Devil's Bet and Blind River stack: holding both, a banking win banks its word times 6.
+- Devil's Bet and Blind River only change what banks; a rule-breaking win at a boss table is not
+  multiplied, and is not a loss.
+
 **The banking order.** When a hand is recorded, what banks is worked out in steps, and the steps
 are kept so the app can show them:
 
-1. **The word**: the word score of a showdown win that keeps the boss rule, without any stone
-   points; 0 for every other ending. At a boss table the boss rule is checked here first.
-2. **Each held pick that triggered**, in loadout order, with what it added. Stone adds its stone
-   points and Pocket Bonus its bonus only when the word banked in step 1, so a rule-breaking win
-   at a boss table banks neither. Cash In and Insurance apply whatever the boss rule. A pick that
+1. **The word**: the word score of a showdown win that keeps the boss rule, without any stone or
+   glass points; 0 for every other ending. At a boss table the boss rule is checked here first.
+2. **Glass**: what the tripled glass letter added, when the word banked in step 1.
+3. **The multipliers**: Devil's Bet and Blind River, in loadout order, each multiplying the word
+   so far (Glass included) and showing what it added, when the word banked in step 1.
+4. **Each other held pick that triggered**, in loadout order, with what it added. Stone adds its
+   stone points and Pocket Bonus its bonus only when the word banked in step 1, so a
+   rule-breaking win at a boss table banks neither; neither is multiplied. Cash In and Insurance
+   apply whatever the boss rule. Devil's Bet adds its loss (−10) on a lost showdown. A pick that
    adds nothing is left out.
-3. **The total**: the sum of the steps, added to the table's total.
+5. **The total**: the sum of the steps, added to the table's total, which never goes below 0.
 
-Insurance halves the whole word score, stone points included.
+Insurance halves the whole word score, stone and glass points included.
 
 **Discovered picks.** The run records every pick a draft has offered, once each, in the order
 first offered.

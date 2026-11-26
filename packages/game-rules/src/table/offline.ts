@@ -70,7 +70,7 @@ import {
 } from "../money/betting";
 import { evaluateWord, spellSubmission } from "../words/building";
 import { commitChips } from "../money/chips";
-import { dealHand } from "../tiles/deal";
+import { COMMUNITY_TILE_COUNT, dealHand } from "../tiles/deal";
 import type { Dictionary } from "../words/dictionary";
 import type { BossId } from "../bot/boss";
 import {
@@ -137,6 +137,8 @@ export interface OfflineStanding extends ShowdownStanding {
    * both cases 0, so the reveal says which happened.
    */
   readonly reason: WordRejectionReason | null;
+  /** The Long Game's Glass (§48): what the glass tile's tripled letter added to the score; absent elsewhere. */
+  readonly glassBonus?: number;
 }
 
 /** A settled hand: the reveal (§21) and the settlement (§25). */
@@ -248,6 +250,16 @@ export interface OfflineState {
    * player id. Absent at every other table.
    */
   stones?: Readonly<Record<PlayerId, StoneSeat>>;
+  /**
+   * Each seat's glass private tile by slot (the Long Game's Glass, §48): whatever tile sits in
+   * that slot scores its letter triple in the seat's word. Absent elsewhere.
+   */
+  glass?: Readonly<Record<PlayerId, number>>;
+  /**
+   * Seats that cannot build from the river tile (the Long Game's Blind River, §48); every other
+   * seat sees and uses it as normal. Absent elsewhere.
+   */
+  blindRiver?: readonly PlayerId[];
 }
 
 /** One seat's Stone for the hand: what a stone adds to its word, and the tile it turned, if any. */
@@ -316,6 +328,10 @@ export interface StartHandOptions {
   noFoldAfterFlop?: readonly PlayerId[];
   /** Seats that may turn a private tile to stone each hand, and the points a stone adds; carried into every later hand. */
   stones?: Readonly<Record<PlayerId, number>>;
+  /** Each seat's glass private-tile slot (`OfflineState.glass`), carried into every later hand. */
+  glass?: Readonly<Record<PlayerId, number>>;
+  /** Seats that cannot build from the river tile (`OfflineState.blindRiver`), carried into every later hand. */
+  blindRiver?: readonly PlayerId[];
 }
 
 function freshWordChecks(
@@ -359,6 +375,8 @@ export function startHand({
   bosses,
   noFoldAfterFlop,
   stones,
+  glass,
+  blindRiver,
 }: StartHandOptions): OfflineState {
   const turnDurationMs = requestedTurnDurationMs ?? OFFLINE_TURN_MS;
   if (!Number.isFinite(turnDurationMs) || turnDurationMs <= 0) {
@@ -438,6 +456,8 @@ export function startHand({
     ...(stones === undefined
       ? {}
       : { stones: Object.fromEntries(Object.entries(stones).map(([id, points]) => [id, { points, tileId: null }])) }),
+    ...(glass === undefined ? {} : { glass }),
+    ...(blindRiver === undefined ? {} : { blindRiver }),
   };
 
   if (powerUps?.deal === "choose3") {
@@ -982,10 +1002,27 @@ function stoneOf(state: OfflineState, seat: OfflineSeat | undefined): Required<S
   return stone;
 }
 
-/** A seat's valid word scored, its stone's points on top (§48). */
+/** The id of the tile in a seat's glass slot this hand (§48), or `null` without Glass. */
+export function glassTileId(state: OfflineState, playerId: PlayerId): string | null {
+  const slot = state.glass?.[playerId];
+  if (slot === undefined) return null;
+  return state.seats.find((seat) => seat.id === playerId)?.privateTiles[slot]?.id ?? null;
+}
+
+/**
+ * A seat's valid word scored (§48): its glass tile, when played, scores its letter triple, and
+ * its stone's points go on top. Each shows as its own bonus beside the total.
+ */
 function seatScore(state: OfflineState, seatIndex: number, tiles: Parameters<typeof scoreWord>[0]): WordScore {
-  const score = scoreWord(tiles);
-  const stone = stoneOf(state, state.seats[seatIndex]);
+  const seat = state.seats[seatIndex];
+  const glassId = seat === undefined ? null : glassTileId(state, seat.id);
+  const plain = scoreWord(tiles);
+  const glazed = tiles.some((tile) => tile.tileId === glassId)
+    ? scoreWord(tiles.map((tile) => (tile.tileId === glassId ? { ...tile, multiplier: "triple-letter" as const } : tile)))
+    : plain;
+  const glassBonus = glazed.total - plain.total;
+  const score = glassBonus > 0 ? { ...glazed, glassBonus } : plain;
+  const stone = stoneOf(state, seat);
   return stone === null ? score : { ...score, stoneBonus: stone.points, total: score.total + stone.points };
 }
 
@@ -1345,6 +1382,7 @@ function judgeWindow(state: OfflineState, slots: readonly WordSlot[]): WindowSet
       ...standing,
       word: entry?.word ?? null,
       reason: entry?.reason ?? null,
+      ...(entry?.score?.glassBonus === undefined ? {} : { glassBonus: entry.score.glassBonus }),
     } satisfies OfflineStanding;
   });
 
@@ -1370,7 +1408,8 @@ function judgeWindow(state: OfflineState, slots: readonly WordSlot[]): WindowSet
 
 /**
  * Every tile a seat may build from: its private tiles plus the whole community board (§12),
- * less any community tile an opponent's Tile Lock took from it (§46).
+ * less any community tile an opponent's Tile Lock took from it (§46), its stone, and the river
+ * tile for a seat with Blind River (§48).
  * The seat is looked up by index because a slot names the seat it belongs to; `?? []` is
  * unreachable for a seat in the window, and is spelled out rather than cast.
  *
@@ -1383,6 +1422,8 @@ export function availableTiles(state: OfflineState, seatIndex: number): readonly
   const locked = new Set(
     Object.values(state.powers?.held ?? {}).flatMap((held) => (held.lock?.targetId === seat.id ? [held.lock.tileId] : [])),
   );
+  const blindRiver = state.blindRiver?.includes(seat.id) === true ? state.community[COMMUNITY_TILE_COUNT - 1]?.id : undefined;
+  if (blindRiver !== undefined) locked.add(blindRiver);
   const stone = stoneOf(state, seat)?.tileId;
   return [...seat.privateTiles.filter((tile) => tile.id !== stone), ...state.community.filter((tile) => !locked.has(tile.id))];
 }
@@ -1447,6 +1488,8 @@ function nextHand(state: OfflineState, nowMs: number): OfflineState {
     ...(state.stones === undefined
       ? {}
       : { stones: Object.fromEntries(Object.entries(state.stones).map(([id, stone]) => [id, stone.points])) }),
+    ...(state.glass === undefined ? {} : { glass: state.glass }),
+    ...(state.blindRiver === undefined ? {} : { blindRiver: state.blindRiver }),
   });
 
   return { ...fresh, hand: state.hand + 1 };

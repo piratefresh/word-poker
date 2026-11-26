@@ -14,6 +14,10 @@
  * the word score, and `handBanking` returns each step so the app can show them. Hooked and Stone
  * also change the table: `handSetup` hands them to `startHand`.
  *
+ * The risk picks (STO-1153) trade a cost for a bigger bank: Devil's Bet and Blind River multiply
+ * a banked word (Blind River also hides the hero's river tile from its word), and Glass triples
+ * one private tile's letter but may shatter once played.
+ *
  * `LongGameRun` is the whole save: plain data the app stores as JSON and hands back.
  */
 
@@ -23,7 +27,8 @@ import { BOSS_IDS, type BossId } from "../bot/boss";
 import { createRng, mixSeed } from "../core/rng";
 import { weightedSampleWithoutReplacement } from "../core/sample";
 import { keepPick } from "../story/chapter-run";
-import type { OfflineState } from "../table/offline";
+import { glassTileId, type OfflineState } from "../table/offline";
+import { PRIVATE_TILES_PER_PLAYER } from "../tiles/deal";
 
 /** The run's numbers: starting points for playtests, tuned by the probe (STO-1148). */
 export const LONG_GAME_RULES = {
@@ -53,6 +58,14 @@ export const LONG_GAME_RULES = {
     stonePoints: 10,
     /** Pocket Bonus: what a showdown win using both private tiles banks on top. */
     pocketBonus: 8,
+    /** Devil's Bet: a showdown win banks the word times this … */
+    devilsBetMultiplier: 3,
+    /** … and a showdown loss takes this many points off the table's total, never below 0. */
+    devilsBetLoss: 10,
+    /** Glass: the chance a hand that played the glass tile shatters the pick (its letter counts triple). */
+    glassShatterChance: 0.25,
+    /** Blind River: a showdown win banks the word times this. */
+    blindRiverMultiplier: 2,
   },
 } as const;
 
@@ -223,6 +236,31 @@ export interface LongGameHandSetup {
   readonly noFoldAfterFlop?: readonly string[];
   /** Stone: the hero may turn a private tile to stone, for these points. */
   readonly stones?: Readonly<Record<string, number>>;
+  /** Glass: the hero's private-tile slot whose letter counts triple this hand. */
+  readonly glass?: Readonly<Record<string, number>>;
+  /** Blind River: the hero cannot build from the river tile. */
+  readonly blindRiver?: readonly string[];
+}
+
+/** The run's hand number, counted from 0 across tables: what each hand's seeds mix in. */
+function handIndex(run: Pick<LongGameRun, "table" | "handsUsed">): number {
+  return (run.table - 1) * LONG_GAME_RULES.handsPerTable + run.handsUsed;
+}
+
+/**
+ * Glass: which private-tile slot is glass on a hand, drawn evenly from a seed mixed from the run
+ * seed and the hand, apart from the deal.
+ */
+export function glassSlot(seed: number, hand: number): number {
+  return Math.floor(createRng(mixSeed(seed, hand, "long-game-glass"))() * PRIVATE_TILES_PER_PLAYER);
+}
+
+/**
+ * Glass: whether a hand that played the glass tile shatters the pick, rolled from a seed mixed
+ * from the run seed and the hand, apart from the deal and the glass slot.
+ */
+export function glassShatters(seed: number, hand: number): boolean {
+  return createRng(mixSeed(seed, hand, "long-game-glass-shatter"))() < LONG_GAME_RULES.picks.glassShatterChance;
 }
 
 /**
@@ -234,10 +272,10 @@ export interface LongGameHandSetup {
 export function handSetup(run: LongGameRun): LongGameHandSetup {
   if (run.status !== "playing") throw new RangeError(`No hand to deal while the run is ${run.status}.`);
   assertNoDraft(run, "dealing");
-  const handIndex = (run.table - 1) * LONG_GAME_RULES.handsPerTable + run.handsUsed;
+  const hand = handIndex(run);
   const rivalStack = run.rivalStack > 0 ? run.rivalStack : LONG_GAME_RULES.startingStack;
   return {
-    seed: mixSeed(run.seed, handIndex, "long-game"),
+    seed: mixSeed(run.seed, hand, "long-game"),
     players: LONG_GAME_PLAYERS,
     stacks: [
       { playerId: LONG_GAME_HERO, stack: run.heroStack },
@@ -247,6 +285,8 @@ export function handSetup(run: LongGameRun): LongGameHandSetup {
     ...(run.boss === null ? {} : { bosses: { [LONG_GAME_RIVAL]: run.boss.id } }),
     ...(run.loadout.includes("hooked") ? { noFoldAfterFlop: [LONG_GAME_RIVAL] } : {}),
     ...(run.loadout.includes("stone") ? { stones: { [LONG_GAME_HERO]: LONG_GAME_RULES.picks.stonePoints } } : {}),
+    ...(run.loadout.includes("glass") ? { glass: { [LONG_GAME_HERO]: glassSlot(run.seed, hand) } } : {}),
+    ...(run.loadout.includes("blind_river") ? { blindRiver: [LONG_GAME_HERO] } : {}),
   };
 }
 
@@ -261,6 +301,10 @@ export interface LongGameHand {
   readonly privateTilesUsed: number;
   /** What a stone added to the hero's word score (already in `score`) at a showdown; 0 otherwise. */
   readonly stonePoints: number;
+  /** What the glass tile's tripled letter added to the hero's word score (already in `score`) at a showdown; 0 otherwise. */
+  readonly glassPoints: number;
+  /** The hero's scored word played its glass tile at a showdown. */
+  readonly glassPlayed: boolean;
   readonly heroStack: number;
   readonly rivalStack: number;
 }
@@ -278,7 +322,17 @@ export function handOutcome(state: OfflineState): LongGameHand {
   const rivalStack = stackOf(LONG_GAME_RIVAL);
   if (result.standings.length === 0) {
     const end = result.winner === LONG_GAME_HERO ? "rival-folded" : "hero-folded";
-    return { end, won: end === "rival-folded", score: 0, privateTilesUsed: 0, stonePoints: 0, heroStack, rivalStack };
+    return {
+      end,
+      won: end === "rival-folded",
+      score: 0,
+      privateTilesUsed: 0,
+      stonePoints: 0,
+      glassPoints: 0,
+      glassPlayed: false,
+      heroStack,
+      rivalStack,
+    };
   }
   const hero = result.standings.find((standing) => standing.playerId === LONG_GAME_HERO);
   const heroSeat = state.seats.find((seat) => seat.id === LONG_GAME_HERO);
@@ -288,6 +342,7 @@ export function handOutcome(state: OfflineState): LongGameHand {
   const slot = state.wordWindow?.slots.find((candidate) => candidate.playerId === LONG_GAME_HERO);
   // A word that scored nothing used no tiles that count.
   const plays = slot?.status === "confirmed" && hero?.word != null ? slot.submission.plays : [];
+  const glass = glassTileId(state, LONG_GAME_HERO);
   const privateTilesUsed = new Set(plays.map((play) => play.tileId).filter((id) => privateIds.has(id))).size;
   return {
     end: "showdown",
@@ -295,6 +350,8 @@ export function handOutcome(state: OfflineState): LongGameHand {
     score: hero?.score ?? 0,
     privateTilesUsed,
     stonePoints: stoned ? (stone?.points ?? 0) : 0,
+    glassPoints: hero?.glassBonus ?? 0,
+    glassPlayed: glass !== null && plays.some((play) => play.tileId === glass),
     heroStack,
     rivalStack,
   };
@@ -318,43 +375,69 @@ export interface LongGameBanking {
 }
 
 /**
- * What a hand banks, in order: the word score first, then each held pick that triggered, in
- * loadout order.
+ * What a hand banks, in order: the word score first, then the held picks that multiply it, then
+ * each other held pick that triggered, each group in loadout order.
  *
  * - The word: a showdown win banks its word score, and at a boss table only when the word keeps
  *   the boss rule; a rule-breaking win still takes the pot and uses a hand. Every other ending
  *   banks 0 here.
+ * - Glass: what the glass tile's tripled letter added, which is part of the word score, shows as
+ *   its own step right after the word and banks only with it.
+ * - Devil's Bet and Blind River: a word that banks is multiplied (`devilsBetMultiplier`,
+ *   `blindRiverMultiplier`, stacking), Glass included; each step is what its multiplier added.
  * - Stone: the stone's points, which are part of the word score, show as their own step and bank
- *   only with the word.
+ *   only with the word; never multiplied.
  * - Pocket Bonus: a word that banks and used both private tiles adds `pocketBonus`.
  * - Insurance: a lost showdown banks the word score over `insuranceDivisor`, rounded down,
  *   whatever the boss rule.
  * - Cash In: every `cashInChipsPerPoint` chips the hero's stack grew by on the hand bank a point,
  *   fold-outs included, whatever the boss rule.
+ * - Devil's Bet: a lost showdown is a step of minus `devilsBetLoss`.
  *
- * Hooked banks nothing: it changes the rival's play at the table.
+ * Hooked banks nothing: it changes the rival's play at the table. The total may be negative;
+ * `recordHand` keeps the table's total from going below 0.
  */
 export function handBanking(
   run: Pick<LongGameRun, "boss" | "loadout" | "heroStack">,
   hand: LongGameHand,
 ): LongGameBanking {
-  const { cashInChipsPerPoint, insuranceDivisor, pocketBonus } = LONG_GAME_RULES.picks;
+  const picks = LONG_GAME_RULES.picks;
+  const lost = hand.end === "showdown" && !hand.won;
   const banks = hand.end === "showdown" && hand.won && keepsBossRule(hand, run.boss?.rule ?? null);
-  const steps: LongGameBankStep[] = [{ kind: "word", points: banks ? hand.score - hand.stonePoints : 0 }];
+  const word = banks ? hand.score - hand.stonePoints - hand.glassPoints : 0;
+  const steps: LongGameBankStep[] = [{ kind: "word", points: word }];
+  const add = (pick: LongGamePickId, points: number) => {
+    if (points !== 0) steps.push({ kind: "pick", pick: pick as RunPickId, points });
+  };
+  let multiplied = word;
+  if (run.loadout.includes("glass") && banks) {
+    add("glass", hand.glassPoints);
+    multiplied += hand.glassPoints;
+  }
   for (const pick of run.loadout) {
-    const points =
+    const factor =
+      pick === "devils_bet" ? picks.devilsBetMultiplier : pick === "blind_river" ? picks.blindRiverMultiplier : 1;
+    if (!banks || factor === 1) continue;
+    add(pick, multiplied * (factor - 1));
+    multiplied *= factor;
+  }
+  for (const pick of run.loadout) {
+    add(
+      pick,
       pick === "stone" ? (banks ? hand.stonePoints : 0)
-      : pick === "pocket_bonus" ? (banks && hand.privateTilesUsed >= 2 ? pocketBonus : 0)
-      : pick === "insurance" ? (hand.end === "showdown" && !hand.won ? Math.floor(hand.score / insuranceDivisor) : 0)
-      : pick === "cash_in" ? Math.floor(Math.max(0, hand.heroStack - run.heroStack) / cashInChipsPerPoint)
-      : 0;
-    if (points > 0) steps.push({ kind: "pick", pick: pick as RunPickId, points });
+      : pick === "pocket_bonus" ? (banks && hand.privateTilesUsed >= 2 ? picks.pocketBonus : 0)
+      : pick === "insurance" ? (lost ? Math.floor(hand.score / picks.insuranceDivisor) : 0)
+      : pick === "cash_in" ? Math.floor(Math.max(0, hand.heroStack - run.heroStack) / picks.cashInChipsPerPoint)
+      : pick === "devils_bet" ? (lost ? -picks.devilsBetLoss : 0)
+      : 0,
+    );
   }
   return { steps, total: steps.reduce((sum, step) => sum + step.points, 0) };
 }
 
 export interface RecordedLongGameHand {
   readonly run: LongGameRun;
+  /** What the table's total changed by: the steps' sum, less any loss the floor of 0 absorbed. */
   readonly banked: number;
   /** How `banked` came about, for the app to show: the word, then each pick that triggered. */
   readonly steps: readonly LongGameBankStep[];
@@ -362,12 +445,17 @@ export interface RecordedLongGameHand {
   readonly cleared: boolean;
   /** This clear was the first boss table's: the run is won from here. */
   readonly wonNow: boolean;
+  /** Glass shattered on this hand and left the loadout. */
+  readonly shattered: boolean;
 }
 
 /**
  * Records a finished hand: it uses one of the table's hands and banks per `handBanking`. The
  * target reached clears the table, hands left or not. Otherwise a busted hero, or the last hand
  * used below the target, ends the run.
+ *
+ * The table's total never goes below 0. A held Glass whose tile the hand played may shatter
+ * (`glassShatters`), leaving the loadout before any draft opens, so a later draft may offer it again.
  *
  * A clear opens the next draft.
  *
@@ -376,10 +464,13 @@ export interface RecordedLongGameHand {
 export function recordHand(run: LongGameRun, hand: LongGameHand): RecordedLongGameHand {
   if (run.status !== "playing") throw new RangeError(`No hand to record while the run is ${run.status}.`);
   assertNoDraft(run, "a hand");
-  const { steps, total: banked } = handBanking(run, hand);
+  const { steps, total } = handBanking(run, hand);
+  const shattered = run.loadout.includes("glass") && hand.glassPlayed && glassShatters(run.seed, handIndex(run));
+  const banked = Math.max(0, run.banked + total) - run.banked;
   const next = {
     ...run,
     banked: run.banked + banked,
+    loadout: shattered ? run.loadout.filter((pick) => pick !== "glass") : run.loadout,
     handsUsed: run.handsUsed + 1,
     heroStack: hand.heroStack,
     rivalStack: hand.rivalStack,
@@ -387,7 +478,7 @@ export function recordHand(run: LongGameRun, hand: LongGameHand): RecordedLongGa
   if (next.banked >= next.target) {
     const wonNow = !run.won && run.table === LONG_GAME_RULES.bossEvery;
     const drafting = { ...next, ...openDraft(next), status: "drafting" as const, won: run.won || wonNow };
-    return { run: drafting, banked, steps, cleared: true, wonNow };
+    return { run: drafting, banked, steps, cleared: true, wonNow, shattered };
   }
   const reason: LongGameEndReason | null =
     next.heroStack <= 0 ? "busted" : next.handsUsed >= LONG_GAME_RULES.handsPerTable ? "out-of-hands" : null;
@@ -398,6 +489,7 @@ export function recordHand(run: LongGameRun, hand: LongGameHand): RecordedLongGa
     steps,
     cleared: false,
     wonNow: false,
+    shattered,
   };
 }
 

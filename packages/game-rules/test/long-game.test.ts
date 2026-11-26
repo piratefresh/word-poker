@@ -8,6 +8,8 @@ import {
   LONG_GAME_PICK_POOL,
   LONG_GAME_RULES,
   draftOffers,
+  glassShatters,
+  glassSlot,
   handBanking,
   handOutcome,
   handSetup,
@@ -23,7 +25,7 @@ import {
   type LongGameRun,
 } from "../src/long-game/run";
 import { BOSS_IDS, bossTells } from "../src/bot/boss";
-import { availableTiles, reduce, startHand, type OfflineState } from "../src/table/offline";
+import { availableTiles, glassTileId, reduce, startHand, type OfflineState } from "../src/table/offline";
 import { scoreWord } from "../src/words/scoring";
 import { evaluateWord } from "../src/words/building";
 import { loadDictionary } from "../src/words/dictionary";
@@ -35,6 +37,8 @@ const hand = (over: Partial<LongGameHand>): LongGameHand => ({
   score: 0,
   privateTilesUsed: 0,
   stonePoints: 0,
+  glassPoints: 0,
+  glassPlayed: false,
   heroStack: START,
   rivalStack: START,
   ...over,
@@ -623,5 +627,183 @@ describe("Long Game picks at the table", () => {
     assert.deepEqual([state.noFoldAfterFlop, state.stones], [undefined, undefined]);
     const tile = state.seats[0]?.privateTiles[0];
     assert.throws(() => reduce(state, { type: "stoneTile", playerId: "hero", tileId: tile?.id ?? "" }, 0));
+  });
+});
+
+describe("Long Game risk picks", () => {
+  const { devilsBetMultiplier, devilsBetLoss, blindRiverMultiplier, pocketBonus, cashInChipsPerPoint } = LONG_GAME_RULES.picks;
+  const holding = (...loadout: LongGamePickId[]): LongGameRun => ({ ...start(1), loadout });
+
+  it("Devil's Bet multiplies a showdown win and costs points on a showdown loss", () => {
+    const run = holding("devils_bet");
+    assert.deepEqual(handBanking(run, WIN(10)).steps, [
+      { kind: "word", points: 10 },
+      { kind: "pick", pick: "devils_bet", points: 10 * (devilsBetMultiplier - 1) },
+    ]);
+    assert.deepEqual(handBanking(run, LOSS(10)).steps, [
+      { kind: "word", points: 0 },
+      { kind: "pick", pick: "devils_bet", points: -devilsBetLoss },
+    ]);
+    assert.equal(handBanking(run, hand({ end: "rival-folded", heroStack: START + 100 })).total, 0);
+    assert.equal(handBanking(run, hand({ end: "hero-folded", won: false, heroStack: START - 100 })).total, 0);
+  });
+
+  it("Devil's Bet never takes the table's total below 0", () => {
+    let run = recordHand(holding("devils_bet"), WIN(3)).run;
+    assert.equal(run.banked, 3 * devilsBetMultiplier);
+    const lost = recordHand(run, LOSS(5));
+    assert.equal(lost.run.banked, Math.max(0, 3 * devilsBetMultiplier - devilsBetLoss));
+    run = recordHand(holding("devils_bet"), LOSS(5)).run;
+    assert.equal(run.banked, 0);
+    const again = recordHand(run, LOSS(5));
+    assert.deepEqual([again.run.banked, again.banked, again.steps.at(-1)?.points], [0, 0, -devilsBetLoss]);
+  });
+
+  it("Devil's Bet multiplies before a flat banking pick, whatever the loadout order", () => {
+    const run = holding("cash_in", "pocket_bonus", "devils_bet");
+    assert.deepEqual(handBanking(run, WIN(10, START + 200)).steps, [
+      { kind: "word", points: 10 },
+      { kind: "pick", pick: "devils_bet", points: 10 * (devilsBetMultiplier - 1) },
+      { kind: "pick", pick: "cash_in", points: 200 / cashInChipsPerPoint },
+      { kind: "pick", pick: "pocket_bonus", points: pocketBonus },
+    ]);
+    // Insurance pays first in loadout order, and the bet's loss still costs.
+    assert.equal(handBanking(holding("insurance", "devils_bet"), LOSS(20)).total, 10 - devilsBetLoss);
+  });
+
+  it("Blind River multiplies a showdown win, banks nothing else, and stacks with Devil's Bet", () => {
+    const run = holding("pocket_bonus", "blind_river");
+    assert.deepEqual(handBanking(run, WIN(10)).steps, [
+      { kind: "word", points: 10 },
+      { kind: "pick", pick: "blind_river", points: 10 * (blindRiverMultiplier - 1) },
+      { kind: "pick", pick: "pocket_bonus", points: pocketBonus },
+    ]);
+    assert.equal(handBanking(run, LOSS(10)).total, 0);
+    const both = handBanking(holding("devils_bet", "blind_river"), WIN(5));
+    assert.equal(both.total, 5 * devilsBetMultiplier * blindRiverMultiplier);
+  });
+
+  it("Glass shows its tripled letter as its own step, multiplied with the word", () => {
+    const glazed = hand({ score: 20, glassPoints: 8, glassPlayed: true, privateTilesUsed: 2 });
+    assert.deepEqual(handBanking(holding("glass"), glazed).steps, [
+      { kind: "word", points: 12 },
+      { kind: "pick", pick: "glass", points: 8 },
+    ]);
+    assert.equal(handBanking(holding("glass", "devils_bet"), glazed).total, 20 * devilsBetMultiplier);
+    assert.equal(handBanking(holding("glass"), { ...glazed, won: false }).total, 0);
+    assert.equal(handBanking(holding("glass", "insurance"), { ...glazed, won: false }).total, 10);
+  });
+
+  it("checks the boss rule before any multiplier, while Devil's Bet's loss still costs", () => {
+    let run = start(5);
+    while (run.table < 3) run = nextTable(passDraft(recordHand(run, WIN(run.target)).run));
+    const boss = { ...run, loadout: ["devils_bet", "blind_river"] as LongGamePickId[] };
+    assert.equal(handBanking(boss, hand({ score: 12, privateTilesUsed: 1 })).total, 0);
+    assert.equal(handBanking(boss, WIN(4)).total, 4 * devilsBetMultiplier * blindRiverMultiplier);
+    assert.equal(handBanking(boss, LOSS(4)).total, -devilsBetLoss);
+  });
+
+  it("Glass may shatter only after a hand that played its tile, the same way for the same seed", () => {
+    const played = hand({ score: 9, glassPlayed: true, privateTilesUsed: 1 });
+    const results = new Set<boolean>();
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const run = { ...start(seed), loadout: ["cash_in", "glass"] as LongGamePickId[] };
+      const recorded = recordHand(run, played);
+      assert.equal(recorded.shattered, glassShatters(seed, 0));
+      assert.deepEqual(recordHand(run, played), recorded);
+      assert.deepEqual(recorded.run.loadout, recorded.shattered ? ["cash_in"] : ["cash_in", "glass"]);
+      assert.equal(recordHand(run, { ...played, glassPlayed: false }).shattered, false);
+      results.add(recorded.shattered);
+    }
+    assert.deepEqual([...results].sort(), [false, true]);
+  });
+
+  it("frees a shattered Glass's slot for a later draft to offer again", () => {
+    let seed = 1;
+    while (!glassShatters(seed, 0)) seed += 1;
+    const run = { ...start(seed), loadout: ["glass"] as LongGamePickId[] };
+    const cleared = recordHand(run, hand({ score: run.target, glassPlayed: true, privateTilesUsed: 1 }));
+    assert.deepEqual([cleared.shattered, cleared.cleared, cleared.run.loadout], [true, true, []]);
+    const offersGlass = Array.from({ length: 30 }, (_, draft) => draftOffers(seed, draft, cleared.run.loadout));
+    assert.ok(offersGlass.some((offers) => offers.includes("glass")));
+  });
+
+  it("hands Glass's seeded slot and Blind River to the table only while held", () => {
+    const slots = new Set<number>();
+    for (let seed = 1; seed <= 20; seed += 1) {
+      const setup = handSetup({ ...start(seed), loadout: ["glass", "blind_river"] });
+      assert.deepEqual(setup.glass, { hero: glassSlot(seed, 0) });
+      assert.deepEqual(setup.blindRiver, ["hero"]);
+      slots.add(glassSlot(seed, 0));
+    }
+    assert.deepEqual([...slots].sort(), [0, 1]);
+    const plain = handSetup(holding("cash_in"));
+    assert.deepEqual([plain.glass, plain.blindRiver], [undefined, undefined]);
+  });
+});
+
+describe("Long Game risk picks at the table", () => {
+  /** Checks and calls to the showdown, each seat confirming the bot's word. */
+  const playOut = (state: OfflineState): OfflineState => {
+    while (state.phase !== "payout") {
+      if (state.wordWindow?.status === "open") {
+        for (const slot of state.wordWindow.slots) {
+          const submission = state.wordWindow?.status === "open" ? decideBotWord(state, slot.seat) : null;
+          if (submission) state = reduce(state, { type: "confirmWord", playerId: slot.playerId, submission }, 0);
+        }
+        if (state.wordWindow?.status === "open") state = reduce(state, { type: "timeoutWords" }, state.endsAtMs);
+        continue;
+      }
+      const actor = state.seats[state.toActIndex ?? -1];
+      assert.ok(actor && state.betting);
+      state = reduce(state, { type: actor.committedRound === state.betting.currentBet ? "check" : "call", playerId: actor.id }, 0);
+    }
+    return state;
+  };
+
+  it("Blind River keeps the river tile out of the hero's word only", async () => {
+    const dictionary = await loadDictionary();
+    const state = startHand({ ...handSetup({ ...start(4), loadout: ["blind_river"] }), nowMs: 0, dictionary });
+    const river = state.community[4];
+    assert.ok(river);
+    assert.ok(!availableTiles(state, 0).some((tile) => tile.id === river.id));
+    assert.equal(availableTiles(state, 0).length, 6);
+    assert.ok(availableTiles(state, 1).some((tile) => tile.id === river.id));
+    const settled = playOut(state);
+    const slot = settled.wordWindow?.slots.find((candidate) => candidate.playerId === "hero");
+    if (slot?.status === "confirmed") assert.ok(!slot.submission.plays.some((play) => play.tileId === river.id));
+    // The next hand keeps the river blind.
+    assert.deepEqual(reduce(settled, { type: "deal" }, 0).blindRiver, ["hero"]);
+  });
+
+  it("Glass triples its tile's letter in the hero's word at the showdown", async () => {
+    const dictionary = await loadDictionary();
+    let found = 0;
+    for (let seed = 1; seed <= 60 && found < 2; seed += 1) {
+      const setup = handSetup({ ...start(seed), loadout: ["glass"] });
+      const state = playOut(startHand({ ...setup, nowMs: 0, dictionary }));
+      const glassId = glassTileId(state, "hero");
+      assert.equal(glassId, state.seats[0]?.privateTiles[setup.glass?.hero ?? -1]?.id);
+      const outcome = handOutcome(state);
+      const heroStanding = state.result?.standings.find((standing) => standing.playerId === "hero");
+      const slot = state.wordWindow?.slots.find((candidate) => candidate.playerId === "hero");
+      if (heroStanding?.word == null || slot?.status !== "confirmed") continue;
+      const plays = slot.submission.plays.map((play) => play.tileId);
+      assert.equal(outcome.glassPlayed, plays.includes(glassId ?? ""));
+      if (!outcome.glassPlayed) {
+        assert.equal(outcome.glassPoints, 0);
+        continue;
+      }
+      const plain = evaluateWord({ available: availableTiles(state, 0), submission: slot.submission, dictionary });
+      assert.ok(plain.valid);
+      const tripled = plain.tiles.map((tile) => (tile.tileId === glassId ? { ...tile, multiplier: "triple-letter" as const } : tile));
+      assert.equal(heroStanding.score, scoreWord(tripled).total);
+      assert.equal(outcome.glassPoints, scoreWord(tripled).total - scoreWord(plain.tiles).total);
+      // The rival's word never counts the hero's glass.
+      const rival = state.result?.standings.find((standing) => standing.playerId === "rival");
+      assert.equal(rival?.glassBonus, undefined);
+      found += 1;
+    }
+    assert.ok(found > 0);
   });
 });
