@@ -163,7 +163,14 @@ function LongGameTable({ dictionary, onLeave, start }: { dictionary: Dictionary;
       {ending !== null ? (
         <LongGameResultsCard onLeave={onLeave} onNewRun={() => newRun()} results={ending} />
       ) : paused ? (
-        <LongGamePauseCard onLeave={onLeave} onNewRun={() => newRun()} onResume={() => setPaused(false)} run={run} />
+        <LongGamePauseCard
+          // The table stays paused under the results, so the hand in play never settles into an ended run.
+          onEndRun={endRun}
+          onLeave={onLeave}
+          onNewRun={() => newRun()}
+          onResume={() => setPaused(false)}
+          run={run}
+        />
       ) : verdict !== null ? (
         <LongGameVerdictCard
           handsLeft={handsLeft}

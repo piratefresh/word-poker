@@ -172,7 +172,8 @@ inside an envelope with a version number: a save written under another version i
 never read. Reopening the mode offers to continue the saved run or start a new one (confirmed
 while a run is in progress). A hand that was in progress when the app closed is dealt again from
 the save, with the same tiles, and an open draft shows the same offers. A run that ends, or a won
-run the player ends, leaves no save and shows its results: the table reached, why it ended, the
+run the player ends (from the verdict that wins it, or from the pause menu at any point after),
+leaves no save and shows its results: the table reached, why it ended, the
 run's best showdown word and its score, the final loadout, the seed, and any new best. The mode
 also keeps, on the device: the furthest table reached, the best word and its score, the number of
 run wins, and every pick any run has offered (the rest are shown as undiscovered). The same seed,

@@ -96,9 +96,23 @@ export function LongGameResultsCard({ results, onNewRun, onLeave }: { results: L
 
 /**
  * The pause menu over a held table: the seed, back to the table, a new run (confirmed, since this
- * one is still going), or leave; the run is saved as it stands either way.
+ * one is still going), ending a won run for its results, or leave; the run is saved as it stands
+ * either way.
  */
-export function LongGamePauseCard({ run, onResume, onNewRun, onLeave }: { run: LongGameRun; onResume: () => void; onNewRun: () => void; onLeave: () => void }): ReactElement {
+export function LongGamePauseCard({
+  run,
+  onResume,
+  onNewRun,
+  onEndRun,
+  onLeave,
+}: {
+  run: LongGameRun;
+  onResume: () => void;
+  onNewRun: () => void;
+  /** Ends a won run for its results. */
+  onEndRun: () => void;
+  onLeave: () => void;
+}): ReactElement {
   const [confirming, setConfirming] = useState(false);
   if (confirming) {
     return (
@@ -113,6 +127,7 @@ export function LongGamePauseCard({ run, onResume, onNewRun, onLeave }: { run: L
       <SeedLine seed={run.seed} />
       <View style={styles.rule} />
       <GameButton label="RESUME" onPress={onResume} testID="long-game-resume" variant="gold" />
+      {run.won ? <GameButton label="END RUN" onPress={onEndRun} testID="long-game-end-run" variant="dark" /> : null}
       <GameButton label="NEW RUN" onPress={() => setConfirming(true)} testID="long-game-new-run" variant="dark" />
       <GameButton label="LEAVE" onPress={onLeave} variant="dark" />
     </LongGameCard>
