@@ -38,9 +38,10 @@ hands left. The run then moves to the draft before the next table.
 **The run ends** when the hero's stack reaches 0, or when the table's last hand is used with the
 total still below the target. The run records which, and at which table.
 
-**Targets.** Tables 1, 2 and 3 have targets of **20**, **25** and **30**. Past table 3 each table
-rises by 4 on the one before it, and the step grows by 1 every three tables: 34, 38, 42, 47, 52,
-57, 63 and so on.
+**Targets.** Tables 1, 2 and 3 have targets of **15**, **20** and **24**. Past table 3 each table
+rises by 3 on the one before it, and the step grows by 3 every three tables, so the curve starts
+gently and turns harsh: 27, 30, 33, then 39, 45, 51, then 60, 69, 78, then 90 and so on. The
+numbers come from the probe (below).
 
 **Boss tables.** Every third table (3, 6, 9 and so on) is a boss table. Regular tables seat the
 stock rival.
@@ -96,32 +97,32 @@ With 3 held, taking a pick names the held one it replaces, which leaves the load
 | Cash In | Chips the hero wins also bank as points, fold-outs too. |
 | Insurance | A lost showdown still banks half the hero's word. |
 | Stone | Once a hand, one private tile turns to stone: no letter, +10 to the hero's word. |
-| Pocket Bonus | A showdown win using both private tiles banks +8. |
+| Pocket Bonus | A showdown win using both private tiles banks +10. |
 | Devil's Bet | Showdown wins bank triple; showdown losses cost 10 points. |
 | Glass | One private tile counts triple; playing it may shatter the pick. |
-| Blind River | The hero's river tile stays hidden and unplayable; showdown wins bank double. |
+| Blind River | The hero's river tile stays hidden and unplayable; showdown wins bank four times over. |
 
 **Banking picks.** Values are config (`LONG_GAME_RULES.picks`).
 
 | Pick | Effect | Value |
 | ---- | ------ | ----- |
 | Hooked | Once the flop is out, the rival cannot fold: its fold plays as a check, or as a call when there is a bet to meet (a short stack calls all in). Pre-flop it may fold. It changes the rival's play only, and banks nothing itself. | n/a |
-| Cash In | The chips the hero's stack grew by on a hand also bank, one point per 20 chips, rounded down. Fold-out wins count; a hand that loses chips banks nothing from it. | 1 point per 20 chips |
+| Cash In | The chips the hero's stack grew by on a hand also bank, one point per 10 chips, rounded down. Fold-out wins count; a hand that loses chips banks nothing from it. | 1 point per 10 chips |
 | Insurance | A lost showdown banks part of the hero's word score. | half, rounded down |
 | Stone | Once a hand, before confirming its word, the hero may turn one private tile to stone. A stone has no letter and cannot be played or targeted by a power; a valid word scores +10 on top. Stone changes the word score itself, so it also counts in the showdown and the pot. The next hand deals a fresh tile. | +10 |
-| Pocket Bonus | A showdown win that banks and whose word uses both private tiles banks extra. | +8 |
+| Pocket Bonus | A showdown win that banks and whose word uses both private tiles banks extra. | +10 |
 
 A stone tile cannot be played, so a hero who uses Stone cannot use both private tiles that hand:
 no Pocket Bonus, and no banking at a boss table.
 
 **Risk picks.** Each trades a cost for a bigger bank. Values are config
-(`LONG_GAME_RULES.picks`), first guesses to tune in the probe.
+(`LONG_GAME_RULES.picks`), set from the probe (below).
 
 | Pick | Upside | Cost | Value |
 | ---- | ------ | ---- | ----- |
 | Devil's Bet | A showdown win that banks banks its word times 3. | A lost showdown takes 10 points off the table's total, never below 0. Fold-outs either way cost nothing. | ×3, −10 |
 | Glass | Each hand one of the hero's private tiles is glass: its letter counts triple in the hero's word (a Double or Triple Letter on it becomes Triple Letter). Glass changes the word score itself, so it also counts in the showdown and the pot. | After a hand whose scored showdown word played the glass tile, the pick may shatter and leave the loadout. | ×3, 1 in 4 |
-| Blind River | A showdown win that banks banks its word times 2. | The hero's river tile stays face down for the hero until the showdown and cannot be used in the hero's word. The rival sees and uses it as normal. | ×2 |
+| Blind River | A showdown win that banks banks its word times 4. | The hero's river tile stays face down for the hero until the showdown and cannot be used in the hero's word. The rival sees and uses it as normal. | ×4 |
 
 - Which private tile is glass is drawn evenly per hand, and the shatter is rolled per hand, each
   from its own seed mixed from the run seed and the hand, apart from the deal, so the same run
@@ -130,7 +131,7 @@ no Pocket Bonus, and no banking at a boss table.
   leaves the hero is no longer glass.
 - A shattered Glass leaves the loadout as the hand is recorded, before any draft, freeing its
   slot; a later draft may offer it again.
-- Devil's Bet and Blind River stack: holding both, a banking win banks its word times 6.
+- Devil's Bet and Blind River stack: holding both, a banking win banks its word times 12.
 - Devil's Bet and Blind River only change what banks; a rule-breaking win at a boss table is not
   multiplied, and is not a loss.
 
@@ -150,6 +151,14 @@ are kept so the app can show them:
 5. **The total**: the sum of the steps, added to the table's total, which never goes below 0.
 
 Insurance halves the whole word score, stone and glass points included.
+
+**Tuning.** `packages/game-rules/scripts/probe-long-game.ts` plays whole runs through this engine
+for every loadout of up to 3 run-only picks (powers are not modelled), with a hero that bets like
+the stock CPU and always finds its best-banking word, and reports each build's clear rate per
+table, where its runs end and how many builds reach tables 6 and 9. The targets and pick values
+above are set from it: with no pick the bot clears table 1 about 60% of the time (real players
+less), most single picks lift it to 60–95% (Blind River, which costs the river, lowers it), and the endless curve ends even the strongest builds
+around table 12. Rerun it after changing any number here.
 
 **Discovered picks.** The run records every pick a draft has offered, once each, in the order
 first offered.

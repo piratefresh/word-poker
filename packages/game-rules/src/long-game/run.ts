@@ -37,11 +37,11 @@ export const LONG_GAME_RULES = {
   /** Both stacks at the start of every table, and a busted rival's refill. */
   startingStack: 1000,
   /** The targets of tables 1, 2, 3 …; past the list the endless curve takes over. */
-  targets: [20, 25, 30],
+  targets: [15, 20, 24],
   /** The first table past the list rises by this much on the table before it … */
-  endlessStep: 4,
+  endlessStep: 3,
   /** … and the step grows by this much every `bossEvery` tables after that. */
-  endlessStepGrowth: 1,
+  endlessStepGrowth: 3,
   /** Every this-many tables is a boss table; clearing the first one is the run win. */
   bossEvery: 3,
   /** How many picks a draft offers. */
@@ -51,13 +51,13 @@ export const LONG_GAME_RULES = {
   /** The run-only picks' values (STO-1152). */
   picks: {
     /** Cash In: one point banks per this many chips the hero wins on a hand. */
-    cashInChipsPerPoint: 20,
+    cashInChipsPerPoint: 10,
     /** Insurance: a lost showdown banks the word score divided by this, rounded down. */
     insuranceDivisor: 2,
     /** Stone: what a stone tile adds to the hero's word score. */
     stonePoints: 10,
     /** Pocket Bonus: what a showdown win using both private tiles banks on top. */
-    pocketBonus: 8,
+    pocketBonus: 10,
     /** Devil's Bet: a showdown win banks the word times this … */
     devilsBetMultiplier: 3,
     /** … and a showdown loss takes this many points off the table's total, never below 0. */
@@ -65,7 +65,7 @@ export const LONG_GAME_RULES = {
     /** Glass: the chance a hand that played the glass tile shatters the pick (its letter counts triple). */
     glassShatterChance: 0.25,
     /** Blind River: a showdown win banks the word times this. */
-    blindRiverMultiplier: 2,
+    blindRiverMultiplier: 4,
   },
 } as const;
 

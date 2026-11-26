@@ -230,10 +230,10 @@ export const RUN_PICKS: { readonly [Id in RunPickId]: RunPickDefinition<Id> } = 
   cash_in: { id: "cash_in", title: "Cash In", description: "Chips you win also bank as points, fold-outs too." },
   insurance: { id: "insurance", title: "Insurance", description: "A lost showdown still banks half your word." },
   stone: { id: "stone", title: "Stone", description: "Turn one private tile to stone each hand: no letter, +10 to your word." },
-  pocket_bonus: { id: "pocket_bonus", title: "Pocket Bonus", description: "A showdown win using both private tiles banks +8." },
+  pocket_bonus: { id: "pocket_bonus", title: "Pocket Bonus", description: "A showdown win using both private tiles banks +10." },
   devils_bet: { id: "devils_bet", title: "Devil's Bet", description: "Showdown wins bank triple. Showdown losses cost 10 points." },
   glass: { id: "glass", title: "Glass", description: "One private tile counts triple. Play it and it may shatter." },
-  blind_river: { id: "blind_river", title: "Blind River", description: "Your river tile stays hidden and unplayable. Showdown wins bank double." },
+  blind_river: { id: "blind_river", title: "Blind River", description: "Your river tile stays hidden and unplayable. Showdown wins bank four times over." },
 };
 
 /** Whether an untrusted value names a run-only pick. */

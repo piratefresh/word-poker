@@ -87,14 +87,14 @@ describe("Long Game tables", () => {
     const run = start(42);
     assert.deepEqual(
       [run.table, run.target, run.banked, run.handsUsed, run.heroStack, run.rivalStack, run.status, run.won],
-      [1, 20, 0, 0, START, START, "playing", false],
+      [1, 15, 0, 0, START, START, "playing", false],
     );
   });
 
   it("follows the config targets, then a rising curve", () => {
-    assert.deepEqual([1, 2, 3].map(tableTarget), [20, 25, 30]);
+    assert.deepEqual([1, 2, 3].map(tableTarget), [15, 20, 24]);
     const endless = [4, 5, 6, 7, 8, 9, 10].map(tableTarget);
-    const steps = endless.map((target, i) => target - (endless[i - 1] ?? 30));
+    const steps = endless.map((target, i) => target - (endless[i - 1] ?? 24));
     assert.ok(steps.every((step, i) => step > 0 && step >= (steps[i - 1] ?? 0)), `steps ${steps}`);
     assert.throws(() => tableTarget(0), RangeError);
   });
@@ -129,8 +129,8 @@ describe("Long Game tables", () => {
 
   it("ends the run when the hands run out below the target", () => {
     let run = start(1);
-    for (let i = 0; i < LONG_GAME_RULES.handsPerTable; i += 1) run = recordHand(run, WIN(6)).run;
-    assert.equal(run.banked, 18);
+    for (let i = 0; i < LONG_GAME_RULES.handsPerTable; i += 1) run = recordHand(run, WIN(4)).run;
+    assert.equal(run.banked, 12);
     assert.deepEqual([run.status, run.end], ["ended", { reason: "out-of-hands", table: 1 }]);
   });
 
@@ -393,9 +393,9 @@ describe("Long Game boss tables and endless play", () => {
   });
 
   it("follows the endless curve past table 3", () => {
-    assert.deepEqual([4, 5, 6, 7, 8, 9, 10].map(tableTarget), [34, 38, 42, 47, 52, 57, 63]);
+    assert.deepEqual([4, 5, 6, 7, 8, 9, 10].map(tableTarget), [27, 30, 33, 39, 45, 51, 60]);
     const run = reach(3, 7);
-    assert.deepEqual([run.target, run.won, run.status], [47, true, "playing"]);
+    assert.deepEqual([run.target, run.won, run.status], [39, true, "playing"]);
   });
 
   it("counts the private tiles the hero's word used at a real showdown, and plays the boss", async () => {
@@ -440,7 +440,7 @@ describe("Long Game banking picks", () => {
   const holding = (...loadout: LongGamePickId[]): LongGameRun => ({ ...start(1), loadout });
   const sum = (steps: readonly { points: number }[]) => steps.reduce((total, step) => total + step.points, 0);
 
-  it("Cash In banks a point per 20 chips won, fold-outs included, and nothing on a loss", () => {
+  it("Cash In banks a point per 10 chips won, fold-outs included, and nothing on a loss", () => {
     const run = holding("cash_in");
     const foldOut = hand({ end: "rival-folded", heroStack: START + 70, rivalStack: START - 70 });
     assert.deepEqual(handBanking(run, foldOut).steps, [
@@ -451,11 +451,11 @@ describe("Long Game banking picks", () => {
       { kind: "word", points: 9 },
       { kind: "pick", pick: "cash_in", points: 400 / cashInChipsPerPoint },
     ]);
-    assert.equal(handBanking(run, hand({ end: "rival-folded", heroStack: START + 19 })).total, 0);
+    assert.equal(handBanking(run, hand({ end: "rival-folded", heroStack: START + cashInChipsPerPoint - 1 })).total, 0);
     assert.equal(handBanking(run, LOSS(20)).total, 0);
     assert.equal(handBanking(holding(), foldOut).total, 0);
     // Chips are counted from the stack the hero brought to the hand.
-    assert.equal(handBanking({ ...run, heroStack: 600 }, hand({ end: "rival-folded", heroStack: 700 })).total, 5);
+    assert.equal(handBanking({ ...run, heroStack: 600 }, hand({ end: "rival-folded", heroStack: 700 })).total, 100 / cashInChipsPerPoint);
   });
 
   it("Insurance banks half a lost showdown's word, rounded down, and nothing otherwise", () => {
@@ -497,10 +497,10 @@ describe("Long Game banking picks", () => {
     assert.deepEqual(recorded.steps, [
       { kind: "word", points: 11 },
       { kind: "pick", pick: "pocket_bonus", points: pocketBonus },
-      { kind: "pick", pick: "cash_in", points: 10 },
+      { kind: "pick", pick: "cash_in", points: 200 / cashInChipsPerPoint },
     ]);
     assert.equal(sum(recorded.steps), recorded.banked);
-    assert.equal(recorded.run.banked, 11 + pocketBonus + 10);
+    assert.equal(recorded.run.banked, 11 + pocketBonus + 200 / cashInChipsPerPoint);
     const swapped = recordHand({ ...run, loadout: ["cash_in", "pocket_bonus"] }, WIN(11, START + 200));
     assert.deepEqual(swapped.steps.map((step) => step.kind === "pick" && step.pick), [false, "cash_in", "pocket_bonus"]);
     // Insurance and Stone together: a lost showdown insures the whole word, stone and all.
@@ -515,12 +515,12 @@ describe("Long Game banking picks", () => {
     const breaking = hand({ score: 9 + stonePoints, privateTilesUsed: 1, stonePoints, heroStack: START + 100 });
     assert.deepEqual(handBanking(boss, breaking).steps, [
       { kind: "word", points: 0 },
-      { kind: "pick", pick: "cash_in", points: 5 },
+      { kind: "pick", pick: "cash_in", points: 100 / cashInChipsPerPoint },
     ]);
     assert.deepEqual(handBanking(boss, WIN(9, START + 100)).steps, [
       { kind: "word", points: 9 },
       { kind: "pick", pick: "pocket_bonus", points: pocketBonus },
-      { kind: "pick", pick: "cash_in", points: 5 },
+      { kind: "pick", pick: "cash_in", points: 100 / cashInChipsPerPoint },
     ]);
     assert.equal(handBanking({ ...boss, loadout: ["insurance"] }, LOSS(12)).total, 6);
   });

@@ -1,100 +1,126 @@
 /**
- * Samples The Long Game's proposed table (STO-1142): heads-up, three hands, a point target. Prints
- * the score distribution and the clear rate per target under each banking rule, for a hero that
- * bets like the stock bot and one that only checks and calls, then against each boss.
+ * Plays whole Long Game runs (§48) through the real engine (`src/long-game/run.ts`): every hand is
+ * dealt by `handSetup`, played at the ordinary offline table, read by `handOutcome` and banked by
+ * `recordHand`, so the probe and the game cannot disagree on the rules or the numbers in
+ * `LONG_GAME_RULES`.
  *
- * Run: pnpm --filter @wordpoker/game-rules exec tsx scripts/probe-long-game.ts [firstSeed] [tables]
+ * Each build is a loadout of up to three run-only picks held from table 1 (Glass may shatter out
+ * of it, as in a real run); drafts are passed. Every build plays the same run seeds, so builds
+ * meet the same deals. The hero bets like the stock CPU and always finds the word that banks the
+ * most under its loadout (Stone, Glass, Pocket Bonus, the boss rule), so real players score lower.
+ * Powers are not modelled. Prints, per build: the clear rate at each table (of the runs that got
+ * there), where runs end, and the share reaching tables 6 and 9; then how many builds reach them.
+ *
+ * Run: pnpm --filter @wordpoker/game-rules exec tsx scripts/probe-long-game.ts [runs] [builds] [firstSeed] [maxTable]
+ *   runs      runs per build (default 100)
+ *   builds    `all` (every loadout of 0–3 picks, 93 builds, the default), `singles` (none and each
+ *             pick alone), or a `;`-separated list of `+`-joined picks, e.g. `stone;devils_bet+glass`
+ *   firstSeed the first run seed (default 50000)
+ *   maxTable  a run that clears this table stops there (default 12)
+ * The default takes a few minutes; `singles` with 200 runs is the sharper check on one pick.
  */
 import assert from "node:assert/strict";
 
-import type { OfflineAction } from "@wordpoker/contracts";
+import { RUN_PICK_IDS, type OfflineAction, type RunPickId } from "@wordpoker/contracts";
 import { decideBotWord, decideOfflineMove } from "../src/bot/bot";
-import type { BossId } from "../src/bot/boss";
-import { topWords, type BotWord } from "../src/bot/bot-word";
-import { bettingBounds } from "../src/money/betting";
-import { LONG_GAME_RULES } from "../src/long-game/run";
+import { topWords } from "../src/bot/bot-word";
+import {
+  LONG_GAME_HERO,
+  LONG_GAME_RULES,
+  handOutcome,
+  handSetup,
+  nextTable,
+  passDraft,
+  recordHand,
+  startRun,
+  tableTarget,
+  type LongGameEndReason,
+  type LongGameRun,
+} from "../src/long-game/run";
+import { availableTiles, glassTileId, reduce, startHand, type OfflineState } from "../src/table/offline";
+import { resolveSubmission } from "../src/words/building";
 import { loadDictionary } from "../src/words/dictionary";
-import { availableTiles, reduce, startHand } from "../src/table/offline";
+import { scoreWord } from "../src/words/scoring";
 
-const firstSeed = Number(process.argv[2] ?? 50_000);
-const tables = Number(process.argv[3] ?? 2000);
-assert.ok(Number.isSafeInteger(firstSeed) && Number.isSafeInteger(tables) && tables > 0);
+const runs = Number(process.argv[2] ?? 100);
+const buildsArg = process.argv[3] ?? "all";
+const firstSeed = Number(process.argv[4] ?? 50_000);
+const maxTable = Number(process.argv[5] ?? 12);
+assert.ok(Number.isSafeInteger(runs) && runs > 0 && Number.isSafeInteger(firstSeed) && Number.isSafeInteger(maxTable));
 const dictionary = await loadDictionary();
-const HERO = "hero";
-const RIVAL = "rival";
-const START = 1000;
-const TARGETS = [15, 20, 25, 30, 36, 40, 45, 50, 60, 70];
-const BUDGET = 3;
-const { pocketBonus: POCKET_BONUS, stonePoints: STONE, cashInChipsPerPoint } = LONG_GAME_RULES.picks;
-/** Held Back: what each private tile left out of a winning word banks. */
-const HELD_BACK = 3;
-/** Cash In: chips won per table point, the config's and a stingier one. */
-const CASH_IN_RATES = [cashInChipsPerPoint, 2 * cashInChipsPerPoint] as const;
+const { picks: PICKS } = LONG_GAME_RULES;
 
-/** `bot` bets like the stock CPU; `station` only checks and calls, so it never folds a rival out. */
-type Policy = "bot" | "station";
+type Build = readonly RunPickId[];
 
-interface Hand {
-  kind: "hero-folded" | "rival-folded" | "showdown";
-  won: boolean;
-  /** The hero's showdown word score; 0 with no showdown. */
-  score: number;
-  /** Private tiles in the hero's showdown word. */
-  priv: number;
-  /** The best word on the full seven tiles, whatever the hand came to. */
-  potential: number;
-  potentialPriv: number;
-  /** The best word using exactly 0, 1 and 2 private tiles; 0 when there is none. */
-  bestByPriv: readonly [number, number, number];
-  /** The best word with each private tile left out of the rack: what is left once it turns to stone. */
-  bestWithout: readonly [number, number];
-  /** The rival's showdown word score; 0 with no showdown. */
-  rivalScore: number;
-  /** Chips the hero won (or lost) on the hand. */
-  net: number;
-  heroStack: number;
-  rivalStack: number;
-}
-
-interface Table {
-  policy: Policy;
-  boss?: BossId;
-  /** Hooked: the rival cannot fold once the flop is out. */
-  hooked?: boolean;
-}
-
-function playHand(seed: number, { policy, boss, hooked }: Table, stacks: readonly [number, number], dealerSeat: number): Hand {
-  let state = startHand({
-    seed, players: [HERO, RIVAL], nowMs: 0, dictionary, dealerSeat,
-    stacks: [{ playerId: HERO, stack: stacks[0] }, { playerId: RIVAL, stack: stacks[1] }],
-    ...(boss ? { bosses: { [RIVAL]: boss } } : {}),
-    ...(hooked ? { noFoldAfterFlop: [RIVAL] } : {}),
+function allBuilds(): Build[] {
+  const builds: Build[] = [[]];
+  const ids = RUN_PICK_IDS;
+  ids.forEach((a, i) => {
+    builds.push([a]);
+    ids.slice(i + 1).forEach((b, j) => {
+      builds.push([a, b]);
+      ids.slice(i + j + 2).forEach((c) => builds.push([a, b, c]));
+    });
   });
-  const hero = state.seats[0];
-  assert.ok(hero);
-  const privIds = new Set(hero.privateTiles.map((tile) => tile.id));
-  const privCount = (word: BotWord) => word.submission.plays.filter((play) => privIds.has(play.tileId)).length;
-  const all = topWords({ available: [...hero.privateTiles, ...state.community], dictionary }, Number.MAX_SAFE_INTEGER);
-  const potential = all[0]?.score ?? 0;
-  const potentialPriv = Math.max(0, ...all.filter((word) => word.score === potential).map(privCount));
-  const bestWith = (k: number) => all.find((word) => privCount(word) === k)?.score ?? 0;
-  const bestLeaving = (index: number) => {
-    const out = hero.privateTiles[index]?.id;
-    return all.find((word) => word.submission.plays.every((play) => play.tileId !== out))?.score ?? 0;
-  };
+  return builds;
+}
 
-  let heroFolded = false;
-  let heroWord: BotWord | null = null;
+const builds: Build[] =
+  buildsArg === "all" ? allBuilds()
+  : buildsArg === "singles" ? [[], ...RUN_PICK_IDS.map((id) => [id])]
+  : buildsArg.split(";").map((build) => (build === "none" ? [] : (build.split("+") as RunPickId[])));
+for (const build of builds) for (const id of build) assert.ok(RUN_PICK_IDS.includes(id), `no pick ${id}`);
+
+/**
+ * The hero's word: of every word it can build (with each private tile turned to stone, too, when
+ * it holds Stone), the one that banks the most under the loadout if it wins. A word that cannot
+ * bank (a boss rule broken) is only played when nothing banks, and then the best-scoring one.
+ */
+function heroPlay(state: OfflineState, run: LongGameRun): { stone: string | null; plays: OfflineAction[] } {
+  const seatIndex = state.seats.findIndex((seat) => seat.id === LONG_GAME_HERO);
+  const seat = state.seats[seatIndex];
+  assert.ok(seat);
+  const privateIds = new Set(seat.privateTiles.map((tile) => tile.id));
+  const glass = glassTileId(state, LONG_GAME_HERO);
+  const canStone = state.stones?.[LONG_GAME_HERO]?.tileId === null;
+  const factor =
+    (run.loadout.includes("devils_bet") ? PICKS.devilsBetMultiplier : 1) *
+    (run.loadout.includes("blind_river") ? PICKS.blindRiverMultiplier : 1);
+  let best: { value: number; stone: string | null; submission: OfflineAction | null } = {
+    value: -Infinity, stone: null, submission: null,
+  };
+  for (const stone of [null, ...(canStone ? seat.privateTiles.map((tile) => tile.id) : [])]) {
+    const available = availableTiles(state, seatIndex).filter((tile) => tile.id !== stone);
+    for (const word of topWords({ available, dictionary }, Number.MAX_SAFE_INTEGER)) {
+      const resolved = resolveSubmission({ available, submission: word.submission });
+      if (!resolved.ok) continue;
+      const glazed = scoreWord(resolved.tiles.map((tile) =>
+        tile.tileId === glass ? { ...tile, multiplier: "triple-letter" as const } : tile)).total;
+      const stonePoints = stone === null ? 0 : (LONG_GAME_RULES.picks.stonePoints);
+      const priv = word.submission.plays.filter((play) => privateIds.has(play.tileId)).length;
+      const banks = run.boss === null || priv >= 2;
+      const pocket = run.loadout.includes("pocket_bonus") && priv >= 2 ? PICKS.pocketBonus : 0;
+      const value = banks ? glazed * factor + stonePoints + pocket : (glazed + stonePoints) / 1000;
+      if (value > best.value) {
+        best = { value, stone, submission: { type: "confirmWord", playerId: LONG_GAME_HERO, submission: word.submission } };
+      }
+    }
+  }
+  const plays: OfflineAction[] = [];
+  if (best.stone !== null) plays.push({ type: "stoneTile", playerId: LONG_GAME_HERO, tileId: best.stone });
+  if (best.submission !== null) plays.push(best.submission);
+  return { stone: best.stone, plays };
+}
+
+function playHand(run: LongGameRun): OfflineState {
+  let state = startHand({ ...handSetup(run), nowMs: 0, dictionary });
   for (let step = 0; state.phase !== "payout"; step += 1) {
-    assert.ok(step < 300, `seed ${seed} did not terminate`);
+    assert.ok(step < 300, `run ${run.seed} table ${run.table} did not terminate`);
     if (state.wordWindow?.status === "open") {
       for (const slot of state.wordWindow.slots) {
         if (state.wordWindow?.status !== "open") break;
-        if (slot.playerId === HERO) {
-          // The hero plays for the target: among its best-scoring words, the one using more private tiles.
-          const words = topWords({ available: availableTiles(state, slot.seat), dictionary }, Number.MAX_SAFE_INTEGER);
-          heroWord = words.filter((word) => word.score === words[0]?.score).sort((a, b) => privCount(b) - privCount(a))[0] ?? null;
-          if (heroWord) state = reduce(state, { type: "confirmWord", playerId: HERO, submission: heroWord.submission }, 0);
+        if (slot.playerId === LONG_GAME_HERO) {
+          for (const action of heroPlay(state, run).plays) state = reduce(state, action, 0);
         } else {
           const submission = decideBotWord(state, slot.seat);
           if (submission) state = reduce(state, { type: "confirmWord", playerId: slot.playerId, submission }, 0);
@@ -103,133 +129,66 @@ function playHand(seed: number, { policy, boss, hooked }: Table, stacks: readonl
       if (state.wordWindow?.status === "open") state = reduce(state, { type: "timeoutWords" }, state.endsAtMs);
       continue;
     }
-    const seat = state.toActIndex;
-    const actor = seat === null ? undefined : state.seats[seat];
-    assert.ok(seat !== null && actor && state.betting);
-    let action: OfflineAction;
-    if (actor.id === HERO && policy === "station") {
-      const bounds = bettingBounds(state.seats, state.betting, seat, state.stakes.bigBlind);
-      action = bounds?.canCheck ? { type: "check", playerId: HERO } : { type: "call", playerId: HERO };
-    } else {
-      action = decideOfflineMove(state, actor.id);
+    const actor = state.toActIndex === null ? undefined : state.seats[state.toActIndex];
+    assert.ok(actor && state.betting);
+    state = reduce(state, decideOfflineMove(state, actor.id), 0);
+  }
+  return state;
+}
+
+interface RunEnd {
+  /** The last table played: where the run ended, or `maxTable` when it cleared it. */
+  table: number;
+  reason: LongGameEndReason | "cap";
+}
+
+function playRun(seed: number, build: Build): RunEnd {
+  let run: LongGameRun = { ...passDraft(startRun(seed)), loadout: build };
+  for (;;) {
+    const recorded = recordHand(run, handOutcome(playHand(run)));
+    run = recorded.run;
+    if (run.status === "ended") return { table: run.table, reason: run.end?.reason ?? "out-of-hands" };
+    if (run.status === "drafting") {
+      if (run.table >= maxTable) return { table: run.table, reason: "cap" };
+      run = nextTable(passDraft(run));
     }
-    if (actor.id === HERO && action.type === "fold") heroFolded = true;
-    state = reduce(state, action, 0);
-  }
-  const result = state.result;
-  assert.ok(result);
-  const showdown = result.standings.length > 0;
-  const standing = result.standings.find((entry) => entry.playerId === HERO);
-  const score = showdown ? (standing?.score ?? 0) : 0;
-  return {
-    kind: heroFolded ? "hero-folded" : showdown ? "showdown" : "rival-folded",
-    won: showdown ? standing?.place === 1 : result.winner === HERO,
-    score,
-    priv: heroWord !== null && score > 0 ? privCount(heroWord) : 0,
-    potential, potentialPriv,
-    bestByPriv: [bestWith(0), bestWith(1), bestWith(2)],
-    bestWithout: [bestLeaving(0), bestLeaving(1)],
-    rivalScore: showdown ? (result.standings.find((entry) => entry.playerId === RIVAL)?.score ?? 0) : 0,
-    net: (state.seats[0]?.stack ?? 0) - stacks[0],
-    heroStack: state.seats[0]?.stack ?? 0,
-    rivalStack: state.seats[1]?.stack ?? 0,
-  };
-}
-
-/**
- * What a showdown banks when the hero plays a word worth `value` instead of its best one: the pick
- * that pays for a weaker word can also lose the showdown. The chips that loss would cost are not
- * replayed.
- */
-function banks(hand: Hand, value: number, bonus: number): number {
-  if (hand.kind !== "showdown" || value === 0) return 0;
-  const wins = value === hand.score ? hand.won : value > hand.rivalScore;
-  return wins ? value + bonus : 0;
-}
-
-/** The best of the hero's options under a pick that pays `bonus(k)` for a word using `k` private tiles. */
-function byPrivateTiles(hand: Hand, bonus: (k: number) => number): number {
-  const options = hand.bestByPriv.map((value, k) => ({ value, bonus: bonus(k) })).filter((option) => option.value > 0);
-  const pick = options.sort((a, b) => b.value + b.bonus - (a.value + a.bonus))[0];
-  return pick === undefined ? 0 : banks(hand, pick.value, pick.bonus);
-}
-
-/** What each banking rule adds to the table's target for one hand. */
-const RULES = {
-  /** The ticket's rule: a showdown win banks its score. */
-  winsOnly: (hand: Hand) => banks(hand, hand.score, 0),
-  /** The alternative: any valid showdown word banks its score. */
-  anyWord: (hand: Hand) => hand.score,
-  /** The proposed boss rule: only wins using at least one private tile count. */
-  bossRule: (hand: Hand) => (hand.priv >= 1 ? banks(hand, hand.score, 0) : 0),
-  /** Pocket Bonus: a winning word using both private tiles banks extra. */
-  pocketBonus: (hand: Hand) => byPrivateTiles(hand, (k) => (k === 2 ? POCKET_BONUS : 0)),
-  /** Held Back: each private tile left out of a winning word banks extra. */
-  heldBack: (hand: Hand) => byPrivateTiles(hand, (k) => (2 - k) * HELD_BACK),
-  /** Insurance: a lost showdown still banks half the word (the chip fee is not charged here). */
-  insurance: (hand: Hand) => (hand.kind !== "showdown" ? 0 : hand.won ? hand.score : Math.floor(hand.score / 2)),
-  /** Stone: one private tile may turn to stone, with the whole board in view (so an upper bound). */
-  stone: (hand: Hand) => Math.max(banks(hand, hand.score, 0), ...hand.bestWithout.map((value) => banks(hand, value, STONE))),
-  /** Cash In: chips won, fold-outs included, bank as points on top of wins-only. */
-  cashIn20: (hand: Hand) => banks(hand, hand.score, 0) + Math.floor(Math.max(0, hand.net) / CASH_IN_RATES[0]),
-  cashIn40: (hand: Hand) => banks(hand, hand.score, 0) + Math.floor(Math.max(0, hand.net) / CASH_IN_RATES[1]),
-} as const;
-type Rule = keyof typeof RULES;
-const RULE_NAMES = Object.keys(RULES) as Rule[];
-
-const pct = (n: number, d: number) => `${((100 * n) / Math.max(1, d)).toFixed(1)}%`;
-const quant = (values: readonly number[], p: number) =>
-  [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * p))] ?? 0;
-const mean = (values: readonly number[]) => values.reduce((a, b) => a + b, 0) / Math.max(1, values.length);
-const dist = (values: readonly number[]) =>
-  `mean ${mean(values).toFixed(1)} | p10 ${quant(values, 0.1)} p25 ${quant(values, 0.25)} p50 ${quant(values, 0.5)} p75 ${quant(values, 0.75)} p90 ${quant(values, 0.9)} max ${quant(values, 1)}`;
-
-function run(label: string, table: Table, n = tables): void {
-  const hands: Hand[] = [];
-  /** Per rule, per table: the running total after each hand of the budget. */
-  const running = new Map<Rule, number[][]>(RULE_NAMES.map((rule) => [rule, []]));
-  let busts = 0;
-  for (let t = 0; t < n; t += 1) {
-    let stacks: readonly [number, number] = [START, START];
-    const totals = new Map<Rule, number>(RULE_NAMES.map((rule) => [rule, 0]));
-    const track = new Map<Rule, number[]>(RULE_NAMES.map((rule) => [rule, []]));
-    let bust = false;
-    for (let h = 0; h < BUDGET; h += 1) {
-      if (!bust) {
-        const hand = playHand(firstSeed + t * 7 + h, table, stacks, h % 2);
-        hands.push(hand);
-        for (const rule of RULE_NAMES) totals.set(rule, (totals.get(rule) ?? 0) + RULES[rule](hand));
-        // A busted rival is refilled for the next hand; a busted hero ends the run.
-        stacks = [hand.heroStack, hand.rivalStack || START];
-        bust = hand.heroStack <= 0;
-      }
-      for (const rule of RULE_NAMES) track.get(rule)?.push(totals.get(rule) ?? 0);
-    }
-    if (bust) busts += 1;
-    for (const rule of RULE_NAMES) running.get(rule)?.push(track.get(rule) ?? []);
-  }
-  const count = (kind: Hand["kind"]) => hands.filter((hand) => hand.kind === kind).length;
-  const showdowns = hands.filter((hand) => hand.kind === "showdown");
-  const wins = showdowns.filter((hand) => hand.won);
-  const privShare = (k: number) => pct(hands.filter((hand) => hand.potentialPriv === k).length, hands.length);
-  console.log(`\n=== ${label} (${n} tables, ${hands.length} hands) ===`);
-  console.log(`hand ends: hero folds ${pct(count("hero-folded"), hands.length)} | rival folds ${pct(count("rival-folded"), hands.length)} | showdown ${pct(showdowns.length, hands.length)} (hero wins ${pct(wins.length, showdowns.length)} of them)`);
-  console.log(`hands that bank points (wins-only): ${pct(wins.length, hands.length)}; hero busts within the table: ${pct(busts, n)}`);
-  console.log(`best word on full 7 tiles:   ${dist(hands.map((hand) => hand.potential))}`);
-  console.log(`score at showdown (all):     ${dist(showdowns.map((hand) => hand.score))}`);
-  console.log(`score at showdown (wins):    ${dist(wins.map((hand) => hand.score))}`);
-  console.log(`best word uses private tiles: 0 → ${privShare(0)}, 1 → ${privShare(1)}, 2 → ${privShare(2)}`);
-  console.log(`chips won on a winning hand: ${dist(hands.filter((hand) => hand.net > 0).map((hand) => hand.net))}`);
-  for (const rule of RULE_NAMES) {
-    const banked = (running.get(rule) ?? []).map((row) => row[BUDGET - 1] ?? 0);
-    console.log(`banked after ${BUDGET} hands [${rule}]: ${dist(banked)}`);
-    console.log(`  clear rate by target: ${TARGETS.map((target) => `${target}:${pct(banked.filter((b) => b >= target).length, n)}`).join("  ")}`);
   }
 }
 
-run("regular rival, hero = stock bot policy", { policy: "bot" });
-run("regular rival, hero = stock bot policy, Hooked", { policy: "bot", hooked: true });
-run("regular rival, hero = never folds (check/call)", { policy: "station" });
-for (const boss of ["professor", "vowel-vinny", "hustler", "lady-q"] as const) {
-  run(`boss ${boss}, hero = never folds`, { policy: "station", boss }, Math.round(tables / 2));
+const SHOWN_TABLES = Math.min(maxTable, 10);
+const pct = (n: number, d: number) => (d === 0 ? "   -" : `${Math.round((100 * n) / d)}`.padStart(4));
+const name = (build: Build) => (build.length === 0 ? "(none)" : build.join("+"));
+
+console.log(`Long Game probe: ${runs} runs per build, seeds ${firstSeed}…, cap table ${maxTable}`);
+console.log(`targets: ${Array.from({ length: SHOWN_TABLES }, (_, i) => `T${i + 1}=${tableTarget(i + 1)}`).join(" ")} (boss every ${LONG_GAME_RULES.bossEvery})`);
+console.log(`picks: ${JSON.stringify(PICKS)}`);
+
+interface Row { build: Build; ends: RunEnd[]; mean: number }
+const rows: Row[] = [];
+const started = performance.now();
+for (const build of builds) {
+  const ends = Array.from({ length: runs }, (_, i) => playRun(firstSeed + i, build));
+  // Tables cleared: the cap counts the capped table as cleared.
+  const mean = ends.reduce((sum, end) => sum + end.table - (end.reason === "cap" ? 0 : 1), 0) / runs;
+  rows.push({ build, ends, mean });
 }
+const seconds = ((performance.now() - started) / 1000).toFixed(0);
+
+const header =
+  `${"build".padEnd(36)} ${Array.from({ length: SHOWN_TABLES }, (_, i) => `T${i + 1}`.padStart(4)).join("")}` +
+  `  clr  ≥T6  ≥T9  bust  end@1 end@2 end@3 end@4+`;
+console.log(`\nclear % at each table (of the runs that reached it); clr = mean tables cleared; ≥T6/≥T9 = % of runs reaching it`);
+console.log(header);
+for (const { build, ends, mean } of [...rows].sort((a, b) => b.mean - a.mean)) {
+  const reached = (t: number) => ends.filter((end) => end.table >= t).length;
+  const cleared = (t: number) => ends.filter((end) => end.table > t || (end.table === t && end.reason === "cap")).length;
+  const endedAt = (t: number) => ends.filter((end) => end.table === t && end.reason !== "cap").length;
+  const later = ends.filter((end) => end.table >= 4 || end.reason === "cap").length;
+  console.log(
+    `${name(build).padEnd(36)} ${Array.from({ length: SHOWN_TABLES }, (_, i) => pct(cleared(i + 1), reached(i + 1))).join("")}` +
+      `  ${mean.toFixed(1).padStart(4)} ${pct(reached(6), runs)} ${pct(reached(9), runs)}  ${pct(ends.filter((end) => end.reason === "busted").length, runs)} ` +
+      `  ${pct(endedAt(1), runs)}  ${pct(endedAt(2), runs)}  ${pct(endedAt(3), runs)}   ${pct(later, runs)}`,
+  );
+}
+const reaching = (t: number, share: number) => rows.filter((row) => row.ends.filter((end) => end.table >= t).length >= share * runs).length;
+console.log(`\nbuilds: ${rows.length} | reach T6 in any run: ${reaching(6, 1 / runs)}, in ≥10% of runs: ${reaching(6, 0.1)} | reach T9 in any run: ${reaching(9, 1 / runs)}, in ≥10%: ${reaching(9, 0.1)} | ${seconds}s`);
