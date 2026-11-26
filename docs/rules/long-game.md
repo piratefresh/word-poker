@@ -133,3 +133,14 @@ first offered.
 **The save.** The run is plain data: the seed, the table, its target, the points banked, the hands
 used, both stacks, the table's boss and boss rule (none at a regular table), the loadout, the open draft's offers, the picks offered so far, the status
 (playing, drafting or ended), whether the run is won, and how it ended.
+
+**On the device.** The app keeps the save on the device after every hand and every draft choice,
+inside an envelope with a version number: a save written under another version is discarded,
+never read. Reopening the mode offers to continue the saved run or start a new one (confirmed
+while a run is in progress). A hand that was in progress when the app closed is dealt again from
+the save, with the same tiles, and an open draft shows the same offers. A run that ends, or a won
+run the player ends, leaves no save and shows its results: the table reached, why it ended, the
+run's best showdown word and its score, the final loadout, the seed, and any new best. The mode
+also keeps, on the device: the furthest table reached, the best word and its score, the number of
+run wins, and every pick any run has offered (the rest are shown as undiscovered). The same seed,
+typed in on the entry, plays the same run.

@@ -1,41 +1,62 @@
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import type { Dictionary } from "@wordpoker/game-rules";
+import { startRun, type Dictionary } from "@wordpoker/game-rules";
 
 import { FREE_PLAY, PHASE_LABEL } from "@/components/hud";
 import { GameScreen } from "@/components/screens/game/game-screen";
 import { WordBuilder, WordCheckButton, WordHand, WordShuffleButton } from "@/components/word-builder";
 import { palette, type } from "@/constants/theme";
+import { freshLongGame, loadLongGame, useLongGameRecords, type SavedLongGame } from "@/features/long-game/long-game-save";
 import { useLongGame } from "@/features/long-game/use-long-game";
+import { randomSeed } from "@/features/offline/offline-seed";
 import { useDictionary } from "@/features/table/use-dictionary";
 
+import { LongGameEntry } from "./components/long-game-entry";
 import { LongGameHud } from "./components/long-game-hud";
-import { LongGameTableStep, LongGameVerdictCard } from "./components/long-game-verdict";
+import { LongGamePauseCard, LongGameResultsCard, LongGameTableStep, LongGameVerdictCard } from "./components/long-game-verdict";
 
 /**
  * The Long Game (STO-1151, §48): a run of heads-up tables against the rival on the offline
  * table, with the run's numbers under the rack and its verdict over the felt after every hand.
  * Every rule is game-rules' `long-game/run.ts`, driven by `useLongGame`. No Wallet: the chips are
  * the run's, and the header reads free play.
+ *
+ * It opens on the entry (STO-1155): the device's records, and continue or a new run. The run is
+ * saved on the device as it goes, so leaving and coming back picks it up where it stood.
  */
 export function LongGameScreen({ onLeave }: { onLeave: () => void }): ReactElement {
   const dictionary = useDictionary();
+  const records = useLongGameRecords();
+  // The run the table plays, once the entry has chosen one; `null` shows the entry.
+  const [start, setStart] = useState<SavedLongGame | null>(null);
+  const [saved] = useState(loadLongGame);
   return (
     <View style={styles.screen}>
-      {dictionary === null ? (
+      {start === null ? (
+        <LongGameEntry
+          onContinue={() => setStart(saved)}
+          onLeave={onLeave}
+          onNewRun={(seed) => setStart(freshLongGame(startRun(seed ?? randomSeed())))}
+          records={records}
+          saved={saved}
+        />
+      ) : dictionary === null ? (
         <View style={styles.center}>
           <Text style={type.bodyDim}>Setting the table…</Text>
         </View>
       ) : (
-        <LongGameTable dictionary={dictionary} onLeave={onLeave} />
+        <LongGameTable dictionary={dictionary} onLeave={onLeave} start={start} />
       )}
     </View>
   );
 }
 
-function LongGameTable({ dictionary, onLeave }: { dictionary: Dictionary; onLeave: () => void }): ReactElement {
-  const { offline, run, handsLeft, verdict, nextHand, toDraft, passDraft, newRun } = useLongGame({ dictionary });
+function LongGameTable({ dictionary, onLeave, start }: { dictionary: Dictionary; onLeave: () => void; start: SavedLongGame }): ReactElement {
+  const { offline, run, handsLeft, verdict, nextHand, toDraft, passDraft, newRun, results: ending, endRun, paused, setPaused } = useLongGame({
+    dictionary,
+    resume: start,
+  });
   const { game, words, results } = offline;
   const word = results?.seats.find((seat) => seat.isYou)?.word ?? null;
 
@@ -59,7 +80,7 @@ function LongGameTable({ dictionary, onLeave }: { dictionary: Dictionary; onLeav
           balance={FREE_PLAY}
           lesson={{ stamp: `${PHASE_LABEL[game.phase]} · TABLE ${run.table}` }}
           game={game}
-          onBack={onLeave}
+          onBack={() => setPaused(true)}
           onAllIn={offline.allIn}
           onBet={offline.wager}
           onCheckOrCall={offline.primary}
@@ -79,11 +100,14 @@ function LongGameTable({ dictionary, onLeave }: { dictionary: Dictionary; onLeav
           }
         />
       </View>
-      {verdict !== null ? (
+      {ending !== null ? (
+        <LongGameResultsCard onLeave={onLeave} onNewRun={() => newRun()} results={ending} />
+      ) : paused ? (
+        <LongGamePauseCard onLeave={onLeave} onNewRun={() => newRun()} onResume={() => setPaused(false)} run={run} />
+      ) : verdict !== null ? (
         <LongGameVerdictCard
           handsLeft={handsLeft}
-          onLeave={onLeave}
-          onNewRun={newRun}
+          onEndRun={endRun}
           onNextHand={nextHand}
           onToDraft={toDraft}
           run={run}

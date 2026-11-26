@@ -5,7 +5,15 @@ import { LONG_GAME_RULES, handOutcome } from "@wordpoker/game-rules";
 import { duration } from "@/constants/theme";
 import { testDictionary } from "@/test-support/dictionary-fixtures";
 
+import { loadLongGame, longGameRecords, resetLongGameRecordsCache } from "./long-game-save";
 import { useLongGame, type LongGame } from "./use-long-game";
+
+// The device's slot, as a map the test can empty.
+const mockStore = new Map<string, string>();
+jest.mock("@/lib/storage/claim-store", () => ({
+  readItem: (key: string) => mockStore.get(key) ?? null,
+  writeItem: (key: string, value: string) => mockStore.set(key, value),
+}));
 
 // The HUD's loop gate asks the router whether its screen is on top; nothing here runs one.
 jest.mock("expo-router", () => ({ useFocusEffect: () => undefined }));
@@ -59,6 +67,8 @@ function showdownWins(score: number) {
 }
 
 beforeEach(() => {
+  mockStore.clear();
+  resetLongGameRecordsCache();
   jest.useFakeTimers();
   outcome.mockImplementation(realOutcome);
 });
@@ -166,5 +176,75 @@ describe("useLongGame", () => {
     // The run keeps going past the win.
     await act(async () => result.current.passDraft());
     expect(result.current.run).toMatchObject({ table: 4, won: true, status: "playing" });
+  });
+
+  test("saves the run after every hand and draft choice, and an ended run leaves no save", async () => {
+    const result = await longGame();
+    expect(loadLongGame()?.run).toEqual(result.current.run);
+    for (let hand = 0; hand < LONG_GAME_RULES.handsPerTable; hand += 1) {
+      if (hand > 0) await act(async () => result.current.nextHand());
+      await foldHand(result);
+      if (result.current.run.status !== "ended") expect(loadLongGame()?.run).toEqual(result.current.run);
+    }
+    expect(result.current.run.status).toBe("ended");
+    expect(loadLongGame()).toBeNull();
+    expect(result.current.results).toMatchObject({ seed: SEED, table: 1, reason: "out-of-hands", won: false, newBestTable: true });
+    expect(longGameRecords()).toMatchObject({ furthestTable: 1, runWins: 0 });
+    expect(longGameRecords().discovered).toEqual(result.current.run.offered);
+  });
+
+  test("a resumed run deals the hand in progress again, with the same tiles", async () => {
+    const result = await longGame();
+    await foldHand(result);
+    await act(async () => result.current.nextHand());
+    const dealt = result.current.offline.game.privateTiles;
+
+    const saved = loadLongGame();
+    expect(saved).not.toBeNull();
+    const { result: resumed } = await renderHook(() => useLongGame({ dictionary: testDictionary(), resume: saved! }));
+    expect(resumed.current.run).toEqual(result.current.run);
+    expect(resumed.current.offline.game.privateTiles).toEqual(dealt);
+  });
+
+  test("a resumed run mid-draft offers the same picks", async () => {
+    const { result } = await renderHook(() => useLongGame({ dictionary: testDictionary(), seed: SEED }));
+    const offers = result.current.run.draft;
+    const { result: resumed } = await renderHook(() => useLongGame({ dictionary: testDictionary(), resume: loadLongGame()! }));
+    expect(resumed.current.run.draft).toEqual(offers);
+  });
+
+  test("the same seed deals the same hands and offers", async () => {
+    const first = await longGame();
+    const second = await longGame();
+    expect(second.current.run.offered).toEqual(first.current.run.offered);
+    expect(second.current.offline.game.privateTiles).toEqual(first.current.offline.game.privateTiles);
+  });
+
+  test("a run win counts once, and ending the won run shows its results", async () => {
+    showdownWins(100);
+    const result = await longGame();
+    for (let table = 1; table <= 3; table += 1) {
+      await foldHand(result);
+      if (table < 3) await act(async () => result.current.passDraft());
+    }
+    expect(result.current.verdict).toMatchObject({ wonNow: true });
+    expect(longGameRecords().runWins).toBe(1);
+
+    await act(async () => result.current.endRun());
+    expect(result.current.results).toMatchObject({ table: 3, reason: "ended", won: true, newBestTable: true });
+    expect(loadLongGame()).toBeNull();
+    expect(longGameRecords()).toMatchObject({ furthestTable: 3, runWins: 1 });
+  });
+
+  test("a pause holds the table: nobody moves until it closes", async () => {
+    const result = await longGame();
+    await act(async () => result.current.setPaused(true));
+    const dealt = result.current.offline.game;
+    await act(async () => {
+      jest.advanceTimersByTime(duration.cpuBeat * 5);
+    });
+    expect(result.current.offline.game.pot).toBe(dealt.pot);
+    await act(async () => result.current.setPaused(false));
+    expect(result.current.paused).toBe(false);
   });
 });
