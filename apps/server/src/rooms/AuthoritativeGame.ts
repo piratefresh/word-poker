@@ -82,9 +82,20 @@ export class AuthoritativeGame {
     return this.current;
   }
 
-  start(players: readonly AuthoritativePlayer[], nowMs: number, dealerSeat = 0): void {
+  /**
+   * Deals a fresh hand 1 to `players`. `seed` defaults to the table's; a room that restarts with a
+   * changed lineup passes the next one so the new hand is not the first hand dealt again.
+   * `sitOut` keeps those seats at the table, out of the hand (STO-1110).
+   */
+  start(
+    players: readonly AuthoritativePlayer[],
+    nowMs: number,
+    dealerSeat = 0,
+    seed = this.options.seed,
+    sitOut: readonly string[] = [],
+  ): void {
     this.current = startHand({
-      seed: this.options.seed,
+      seed,
       players: players.map((player) => player.playerId),
       nowMs,
       dictionary: this.options.dictionary,
@@ -94,6 +105,7 @@ export class AuthoritativeGame {
       turnDurationMs: this.options.turnDurationMs,
       // Online, every seat is a person: nobody is left out of the draw as a bot.
       powerUps: { deal: this.options.powerUps.deal },
+      ...(sitOut.length === 0 ? {} : { sitOut }),
     });
     this.beginHand(nowMs);
   }
@@ -138,8 +150,9 @@ export class AuthoritativeGame {
     this.dispatch({ type: "timeoutTurn" }, nowMs, "timeout");
   }
 
-  dealNext(nowMs: number): void {
-    this.dispatch({ type: "deal" }, nowMs);
+  /** The next hand to the same lineup; `sitOut` seats keep their place out of it (STO-1110). */
+  dealNext(nowMs: number, sitOut: readonly string[] = []): void {
+    this.dispatch(sitOut.length === 0 ? { type: "deal" } : { type: "deal", sitOut }, nowMs);
   }
 
   clear(): void {
@@ -195,6 +208,8 @@ export class AuthoritativeGame {
           userId,
           name: `Seat ${index + 1}`,
           initialStack: seat.stack + seat.committedHand,
+          // A seat that sat the hand out with chips (STO-1110) must sit it out on replay too.
+          ...(seat.sittingOut && seat.stack > 0 ? { sittingOut: true as const } : {}),
         };
       }),
       actions: settled.log.map((entry, sequence): HandRecordAction => ({

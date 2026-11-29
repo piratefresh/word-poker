@@ -57,6 +57,23 @@ export {
   startHand,
 } from "./table/offline";
 export {
+  IDLE_TIMEOUTS_TO_SIT_OUT,
+  NEXT_HAND_COUNTDOWN_MS,
+  RESULTS_HOLD_MS,
+  SAT_OUT_HANDS_TO_REMOVE,
+  SEATED,
+  afterDeal,
+  afterOwnAction,
+  afterTurnTimeout,
+  chooseSitOut,
+  dealtInNext,
+  lineupOf,
+  nextHandAt,
+  nextHandCountdown,
+  removedBeforeDeal,
+} from "./table/continuous-play";
+export type { SeatPresence } from "./table/continuous-play";
+export {
   TUTORIAL_HERO,
   TUTORIAL_MAX_RAISE_TO,
   TUTORIAL_PLAYERS,

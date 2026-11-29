@@ -44,6 +44,7 @@ export const SeatState = schema({
   actedThisRound: t.boolean().default(false),
   ready: t.boolean().default(false),
   seenResults: t.boolean().default(false),
+  sitOutNext: t.boolean().default(false),
   present: t.boolean().default(true),
 }, "SeatState");
 export type SeatState = SchemaType<typeof SeatState>;
@@ -148,6 +149,7 @@ export const GameRoomState = schema({
   dealerSeat: t.int8().default(-1),
   toActSeat: t.int8().default(-1),
   turnDeadline: t.number().default(0),
+  nextHandAt: t.number().default(0),
   seats: t.map(SeatState),
   community: t.array(TileState),
   betting: BettingState,

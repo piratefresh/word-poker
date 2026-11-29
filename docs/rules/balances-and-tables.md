@@ -190,17 +190,45 @@ have sat down, around an empty felt. Where the betting controls will be, the pla
 control: **I'M READY** (tapping again takes it back, **NOT READY**).
 
 - Each seat's nameplate shows **READY** once that player has said so.
-- Each hand is dealt when **every** seated player is ready and at least **2** are seated.
-  The table does not wait to fill its seat cap.
-- One seat that is not ready holds the deal. So does a seat that has disconnected.
-- If the table goes back to waiting (a player leaves between hands, or the session ends),
-  every player says ready again before the next deal.
+- The first hand is dealt when **every** seated player who will be dealt in is ready and at
+  least **2** are. The table does not wait to fill its seat cap.
+- One seat that is not ready holds the first deal. So does a seat that has disconnected.
+- A seat sitting out, or with no chips, is not asked.
 
-Online results stay open until that player clicks **PLAY ANOTHER** or leaves the table.
-The button shows how many seated players chose to continue (for example, **PLAY ANOTHER 1/4**).
-Clicking it takes that player to **I'M READY**, while others may keep reading their scores.
-The next hand waits until every remaining player has left results and explicitly said ready.
-A player may ready up while others are still reading; that readiness is retained.
+The ready check is asked once, before the first hand. After that the table deals on its own
+(Continuous Play, below). If the table goes back to waiting because fewer than two seats can be
+dealt in, the players still seated stay ready, and the next deal waits only on the newcomer.
+
+## Continuous Play
+
+There is no stopping point between hands. Players stay seated and the next hand deals on its own.
+Leaving takes a tap; staying does not.
+
+- **Auto-deal:** when a hand pays out, its results show for **4 seconds**, then a **3-second**
+  countdown (**NEXT HAND IN 3 … 2 … 1**) runs, then the next hand is dealt to every seat still
+  seated. Online, the hand deals sooner if every seat has put its results away (the results'
+  primary, which reads the countdown). Offline, the clock starts when the results screen is
+  shown, so a win celebration that waits for its Continue is not cut short.
+- **Sit out next hand:** a player may toggle **SIT OUT NEXT HAND** at any time. The seat keeps
+  its place and its Table Stack, but is not dealt into the next hand: no blind, no tiles, no
+  turn, no word. **I'M BACK** deals it in again from the next hand.
+- **Idle players:** a seat whose betting clock runs out on **2** turns in a row (§15) is sat out
+  of the next hand automatically, connected or not. A betting action of its own resets the count.
+- **Removal:** a seat that has sat out **3** hands in a row is removed from the table before the
+  next deal instead of sitting out a fourth (§28: its Table Stack goes back to its Wallet). It is
+  told why.
+- **Out of chips:** a seat whose Table Stack is empty cannot cover the next hand. It is not
+  removed; it sits out and is offered coins (the Coin Store) instead. It counts as sitting out,
+  so the removal above still applies.
+- **Joining between hands:** a player may sit down while a paid-out hand's results show; they are
+  dealt into the next hand.
+- **Fewer than two:** if fewer than two seats can be dealt in, the table goes back to waiting.
+- A changed lineup (a seat joined or left) starts a fresh run of hands for the hand history; the
+  dealer button moves on from where it was.
+
+The four numbers are named constants in `packages/game-rules` (`RESULTS_HOLD_MS`,
+`NEXT_HAND_COUNTDOWN_MS`, `IDLE_TIMEOUTS_TO_SIT_OUT`, `SAT_OUT_HANDS_TO_REMOVE`). Continuous play
+is the offline and online tables'; the tutorial and story hands keep their own pacing.
 
 ## Blinds
 

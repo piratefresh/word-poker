@@ -23,6 +23,7 @@ import {
   isPowerUpSettings,
   PowerUpSettings,
   RoomPhase,
+  SAT_OUT_REMOVED_CODE,
   TABLE_STARTED_MESSAGE,
   WALLET_REFUSED_CODE,
 } from "@wordpoker/contracts";
@@ -30,6 +31,7 @@ import { useSyncExternalStore } from "react";
 
 import { authenticateTableClient, tableClient } from "./game-client";
 import {
+  SAT_OUT_REMOVED,
   SEAT_LOST,
   SEATED_ELSEWHERE,
   SIGN_IN_REQUIRED,
@@ -214,12 +216,14 @@ function hold(room: Room, taken: number): boolean {
     publish({ status: "seated", roomId: room.roomId, table: tableOf(state) });
   });
 
-  room.onLeave(() => {
+  room.onLeave((code?: number) => {
     if (heldRooms.get(room.roomId) !== room) return;
     heldRooms.delete(room.roomId);
     if (activeRoomId !== room.roomId) return;
     activeRoomId = null;
-    publish({ status: "lost", roomId: room.roomId, error: SEAT_LOST });
+    // STO-1110: the table gave the seat up after it sat out too many hands in a row.
+    const error = code === SAT_OUT_REMOVED_CODE ? SAT_OUT_REMOVED : SEAT_LOST;
+    publish({ status: "lost", roomId: room.roomId, error });
   });
 
   room.onError((code, message) => {

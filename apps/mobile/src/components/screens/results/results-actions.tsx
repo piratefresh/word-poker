@@ -30,6 +30,7 @@ import {
   resultsEntrance,
   spacing,
 } from "@/constants/theme";
+import { countdownLabel, SitOutToggle, useNextHandCountdown } from "@/components/screens/game/continuous-play";
 import { beatProgress } from "./use-results-entrance";
 
 export interface ResultsActionsProps {
@@ -38,55 +39,76 @@ export interface ResultsActionsProps {
   /** Whether the sequence has settled — the primary's own gate. */
   readonly ready: boolean;
   readonly replay?: { readonly requested: number; readonly total: number };
+  /**
+   * Continuous play (STO-1110): the table deals on its own at `at` (this device's clock), and the
+   * seat may sit the next hand out. The primary then reads the countdown and deals sooner.
+   */
+  readonly nextHand?: NextHandProps;
   readonly onDeal: () => void;
   readonly onExit: () => void;
 }
 
-export function ResultsActions({ clock, ready, replay, onDeal, onExit }: ResultsActionsProps): ReactElement {
+export interface NextHandProps {
+  readonly at: number | null;
+  readonly sitOutNext: boolean;
+  readonly onSitOut: (sitOut: boolean) => void;
+}
+
+export function ResultsActions({ clock, ready, replay, nextHand, onDeal, onExit }: ResultsActionsProps): ReactElement {
+  const countdown = countdownLabel(useNextHandCountdown(nextHand?.at ?? null));
   const enter = useAnimatedStyle(() => ({
     opacity: beatProgress(clock, resultsEntrance.cta, resultsEntrance.ctaIn),
   }));
 
   return (
-    <Animated.View style={[styles.row, enter]}>
-      <Host colorScheme="dark" matchContents seedColor={colors.gold} style={styles.host}>
-        <Button
-          label="Main menu"
-          onPress={onExit}
-          testID="results-main-menu"
-          variant="outlined"
-        />
-      </Host>
+    <Animated.View style={[styles.column, enter]}>
+      <View style={styles.row}>
+        <Host colorScheme="dark" matchContents seedColor={colors.gold} style={styles.host}>
+          <Button
+            label="Main menu"
+            onPress={onExit}
+            testID="results-main-menu"
+            variant="outlined"
+          />
+        </Host>
 
-      <Pressable
-        accessibilityLabel={replay ? `Play another hand, ${replay.requested} of ${replay.total} players want to play again` : "Deal another hand"}
-        accessibilityRole="button"
-        // A disabled control is a fact about the screen, not only about its paint: the state
-        // goes to the accessibility tree as well as to the fill.
-        accessibilityState={{ disabled: !ready }}
-        disabled={!ready}
-        onPress={onDeal}
-        style={({ pressed }) => [
-          styles.primary,
-          !ready && styles.primaryDisabled,
-          // The press is a scale, so the tap has a physical answer even while it is refused.
-          pressed && ready && styles.primaryPressed,
-        ]}
-        testID="results-deal">
-        <LinearGradient
-          {...gradients.goldButton}
-          end={{ x: 0.5, y: 1 }}
-          start={{ x: 0.5, y: 0 }}
-          style={styles.primaryFill}>
-          <View pointerEvents="none" style={styles.primaryInset} />
-          <Text style={styles.primaryLabel}>{replay ? "PLAY ANOTHER" : "DEAL ANOTHER"}{replay ? ` ${replay.requested}/${replay.total}` : ""}</Text>
-        </LinearGradient>
-      </Pressable>
+        <Pressable
+          accessibilityLabel={countdown !== null ? `${countdown}. Deal now` : replay ? `Play another hand, ${replay.requested} of ${replay.total} players want to play again` : "Deal another hand"}
+          accessibilityRole="button"
+          // A disabled control is a fact about the screen, not only about its paint: the state
+          // goes to the accessibility tree as well as to the fill.
+          accessibilityState={{ disabled: !ready }}
+          disabled={!ready}
+          onPress={onDeal}
+          style={({ pressed }) => [
+            styles.primary,
+            !ready && styles.primaryDisabled,
+            // The press is a scale, so the tap has a physical answer even while it is refused.
+            pressed && ready && styles.primaryPressed,
+          ]}
+          testID="results-deal">
+          <LinearGradient
+            {...gradients.goldButton}
+            end={{ x: 0.5, y: 1 }}
+            start={{ x: 0.5, y: 0 }}
+            style={styles.primaryFill}>
+            <View pointerEvents="none" style={styles.primaryInset} />
+            <Text style={styles.primaryLabel}>
+              {countdown ?? (replay ? "PLAY ANOTHER" : "DEAL ANOTHER")}
+              {countdown === null && replay ? ` ${replay.requested}/${replay.total}` : ""}
+            </Text>
+          </LinearGradient>
+        </Pressable>
+      </View>
+      {nextHand === undefined ? null : (
+        <SitOutToggle onChange={nextHand.onSitOut} sitOutNext={nextHand.sitOutNext} />
+      )}
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
+  column: { gap: spacing.sm },
   row: {
     alignItems: "center",
     flexDirection: "row",

@@ -17,7 +17,7 @@
  */
 
 import { QUEST_CATALOG } from "@wordpoker/game-rules";
-import { useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -35,7 +35,7 @@ import { useQuests } from "@/lib/quests/quests-provider";
 import { useResultsEntrance } from "./use-results-entrance";
 
 import { RatingCard } from "./rating-card";
-import { ResultsActions } from "./results-actions";
+import { ResultsActions, type NextHandProps } from "./results-actions";
 import { ResultsHeader } from "./results-header";
 import { ResultsTable } from "./results-table";
 import { RiverReview, type RiverReviewProps } from "./river-review";
@@ -48,12 +48,20 @@ export interface ResultsScreenProps {
   readonly replay?: { readonly requested: number; readonly total: number };
   /** River Review (§44), for the seat that holds it: drawn under the scoreboard. */
   readonly review?: RiverReviewProps;
+  /** Continuous play (STO-1110): the countdown to the table's own deal, and the sit-out toggle. */
+  readonly nextHand?: NextHandProps;
+  /** The surface is up (once, on mount): offline starts the next hand's clock here (STO-1110). */
+  readonly onShown?: () => void;
   readonly onDeal: () => void;
   /** Leaves the table for the home tabs — what the back control shares. */
   readonly onExit: () => void;
 }
 
-export function ResultsScreen({ snapshot, replay, review, onDeal, onExit }: ResultsScreenProps): ReactElement {
+export function ResultsScreen({ snapshot, replay, review, nextHand, onShown, onDeal, onExit }: ResultsScreenProps): ReactElement {
+  const shown = useRef(onShown);
+  useEffect(() => {
+    shown.current?.();
+  }, []);
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const landscape = width > height;
@@ -100,6 +108,7 @@ export function ResultsScreen({ snapshot, replay, review, onDeal, onExit }: Resu
               <View style={[styles.actions, landscape && styles.actionsRow]}>
                 <ResultsActions
                   clock={clock}
+                  nextHand={nextHand}
                   onDeal={onDeal}
                   onExit={onExit}
                   ready={ready}

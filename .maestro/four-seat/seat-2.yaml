@@ -39,7 +39,7 @@ tags:
     file: _results.yaml
     env: { HAND: "1", WORD: JAY }
 - runFlow:
-    file: _ready.yaml
+    file: _next-hand.yaml
     env: { SEATS: "4" }
 
 # Hand 2: the button limps, calls the shove and P1's flop bet, checks it down, spells HEIDI.
@@ -76,7 +76,7 @@ tags:
     file: _results.yaml
     env: { HAND: "2", WORD: HEIDI }
 - runFlow:
-    file: _ready.yaml
+    file: _next-hand.yaml
     env: { SEATS: "4" }
 
 # Hand 3: the big blind checks its option and every street, spells XL.
@@ -105,7 +105,7 @@ tags:
     env: { HAND: "3", WORD: DZ }
 
 - runFlow:
-    file: _ready.yaml
+    file: _next-hand.yaml
     env: { SEATS: "3" }
 - tapOn:
     id: "hud-leave-button"

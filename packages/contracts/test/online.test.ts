@@ -26,6 +26,7 @@ describe("online message vocabulary", () => {
       draftWord: "draftWord",
       confirmWord: "confirmWord",
       ready: "ready",
+      sitOut: "sitOut",
       resultsSeen: "resultsSeen",
       pickPower: "pickPower",
       usePowerUp: "usePowerUp",
@@ -59,6 +60,10 @@ describe("online message vocabulary", () => {
     assert.ok(!isOnlineWordAction({ submission: { plays: [] }, playerId: "forged" }));
     assert.ok(!isOnlineWordAction({ submission: { plays: [{ tileId: "" }] } }));
 
+    assert.ok(isGameMessagePayload("sitOut", { sitOut: true }));
+    assert.ok(isGameMessagePayload("sitOut", { sitOut: false }));
+    assert.ok(!isGameMessagePayload("sitOut", { sitOut: "yes" }));
+    assert.ok(!isGameMessagePayload("sitOut", undefined));
     assert.ok(isGameMessagePayload("resultsSeen", undefined));
     assert.ok(!isGameMessagePayload("resultsSeen", { playerId: "forged" }));
     assert.ok(isGameMessagePayload("betting", { type: "check" }));
@@ -115,6 +120,7 @@ describe("online state and rejection shapes", () => {
   it("carries a server clock with every deadline", () => {
     const snapshot: GameTableState = {
       now: 1_000,
+      nextHandAt: 0,
       table: {
         name: "Test",
         buyIn: 500,

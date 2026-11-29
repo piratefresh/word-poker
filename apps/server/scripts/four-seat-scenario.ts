@@ -34,6 +34,9 @@ export const FOUR_SEAT_ROOM = {
   // Long enough for four browsers to read the results before the next deal.
   // A slow machine running four Chromes must not time a seat out of its scripted turn.
   turnDuration: 120_000,
+  // Continuous play (STO-1110) deals on its own after the results; four browsers read them far
+  // slower than a person, so the smoke's table deals only once every seat has put them away.
+  resultsHoldMs: 600_000,
 } as const;
 
 export const FOUR_SEAT_BUY_IN = 500;

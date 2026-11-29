@@ -16,7 +16,11 @@ import type { PowerUpId } from "./powers";
 import type { WordSubmission } from "./words";
 
 export type OfflineAction =
-  | { type: "deal" }
+  /**
+   * Deals the next hand. `sitOut` names seats that keep their place and their Table Stack but
+   * are not dealt in: "Sit out next hand", or a seat the table sat out for being idle (STO-1110).
+   */
+  | { type: "deal"; sitOut?: readonly PlayerId[] }
   | BettingAction
   | { type: "checkWord"; playerId: PlayerId; submission: WordSubmission }
   | { type: "draftWord"; playerId: PlayerId; submission: WordSubmission }

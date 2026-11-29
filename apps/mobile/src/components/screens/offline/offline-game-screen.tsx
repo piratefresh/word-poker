@@ -19,6 +19,7 @@ import { HELPER_TOUR } from "@/components/onboarding/tours";
 import { GameScreen } from "@/components/screens/game/game-screen";
 import { reviewOf } from "@/components/screens/results/river-review";
 import { ResultsScreen } from "@/components/screens/results/results-screen";
+import { SitOutBanner } from "@/components/screens/game/continuous-play";
 import { SimpleWinResultOverlay } from "@/components/screens/results/simple-win-result-overlay";
 import { useSimpleWinCelebration } from "@/components/screens/results/use-simple-win-celebration";
 import { useXpResultOverlay } from "@/components/screens/results/use-xp-result-overlay";
@@ -131,6 +132,11 @@ function OfflineTable({
     wordCheck,
     results,
     deal,
+    nextHandAt,
+    armNextHand,
+    sitOutNext,
+    sittingOut,
+    setSitOut,
     fold,
     primary,
     allIn,
@@ -299,10 +305,15 @@ function OfflineTable({
         <ResultsScreen
           onDeal={sessionOver ? restart : deal}
           onExit={leaveTable}
+          // Continuous play (STO-1110): the next hand deals on its own; a session that is over waits.
+          nextHand={sessionOver ? undefined : { at: nextHandAt, sitOutNext, onSitOut: setSitOut }}
+          onShown={armNextHand}
           review={reviewOf(powers?.review, game)}
           snapshot={results}
         />
-      ) : null}
+      ) : (
+        <SitOutBanner onSitOut={setSitOut} outOfChips={false} sitOutNext={sitOutNext} sittingOut={sittingOut} />
+      )}
       {historyError ? (
         <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent visible>
           <ScrollView contentContainerStyle={styles.overlayBackdrop}>

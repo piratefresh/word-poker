@@ -294,6 +294,11 @@ export interface StartHandOptions {
   deal?: ReturnType<typeof dealHand>;
   /** Seats that play as story bosses (STO-974), carried into every later hand. */
   bosses?: Readonly<Record<PlayerId, BossId>>;
+  /**
+   * Seats that keep their place and their Table Stack but sit this hand out (STO-1110): no blind,
+   * no turn, no word. Absent sits out only the seats with no chips.
+   */
+  sitOut?: readonly PlayerId[];
 }
 
 function freshWordChecks(
@@ -335,6 +340,7 @@ export function startHand({
   powerUps,
   deal,
   bosses,
+  sitOut,
 }: StartHandOptions): OfflineState {
   const turnDurationMs = requestedTurnDurationMs ?? OFFLINE_TURN_MS;
   if (!Number.isFinite(turnDurationMs) || turnDurationMs <= 0) {
@@ -343,6 +349,7 @@ export function startHand({
   const dealt = deal ?? dealHand({ seed, playerCount: players.length });
   const startingStack = stakes?.startingStack ?? DEFAULT_STAKES.startingStack;
   const carried = new Map((stacks ?? []).map((entry) => [entry.playerId, entry.stack]));
+  const sittingOutByChoice = new Set(sitOut ?? []);
 
   const seats: OfflineSeat[] = players.map((id, seat) => {
     const stack = carried.get(id) ?? startingStack;
@@ -355,7 +362,9 @@ export function startHand({
       allIn: false,
       // A seat with no chips left sits the session out (ADR 0002); it is dealt in only in
       // the sense that the table has a place for it.
-      sittingOut: stack <= 0,
+      // A seat that chose to sit this hand out (or was sat out for idling) is the same: it keeps
+      // its place and its chips, and the hand is played around it (STO-1110).
+      sittingOut: stack <= 0 || sittingOutByChoice.has(id),
       actedThisRound: false,
       // `?? []` is unreachable — the deal gives every seat a hand — but the seat index is
       // optional under `noUncheckedIndexedAccess`, so it is spelled out rather than cast.
@@ -861,7 +870,7 @@ export function reduce(state: OfflineState, action: OfflineAction, nowMs: number
           `deal is only legal once the hand has paid out; the table is at ${where(state)}`,
         );
       }
-      return nextHand(state, nowMs);
+      return nextHand(state, nowMs, action.sitOut);
     }
 
     case "pickPower":
@@ -1324,7 +1333,7 @@ function nextPhase(phase: RoundPhase): RoundPhase {
  * pay a hand, no hand is dealt: the state is returned with `sessionOver` set, which is the
  * session's end-state (ADR 0002).
  */
-function nextHand(state: OfflineState, nowMs: number): OfflineState {
+function nextHand(state: OfflineState, nowMs: number, sitOut?: readonly PlayerId[]): OfflineState {
   if (state.sessionOver) {
     throw new OfflineActionError("the session is over: no seat can be dealt another hand");
   }
@@ -1352,6 +1361,7 @@ function nextHand(state: OfflineState, nowMs: number): OfflineState {
     wordWindowMs: state.wordWindowMs,
     ...(state.powers === undefined ? {} : { powerUps: { deal: "choose3" } }),
     ...(state.bosses === undefined ? {} : { bosses: state.bosses }),
+    ...(sitOut === undefined || sitOut.length === 0 ? {} : { sitOut }),
   });
 
   return { ...fresh, hand: state.hand + 1 };

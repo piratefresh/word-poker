@@ -61,6 +61,14 @@ describe("hand record boundary", () => {
     assert.ok(isHandRecord(online));
   });
 
+  it("accepts a seat that sat the hand out only as `sittingOut: true` (STO-1110)", () => {
+    const value = record();
+    const mark = (sittingOut: unknown) => ({ ...value, seats: value.seats.map((seat, index) => index === 1 ? { ...seat, sittingOut } : seat) });
+    assert.ok(isHandRecord(mark(true)));
+    const wrong = mark(false);
+    assert.ok(!isHandRecord(wrong));
+  });
+
   it("records every reducer action, including drafts, checks, bots, powers and clock/disconnect actions", () => {
     const actions: RecordedHandAction[] = [
       { type: "check", playerId: "hero" }, { type: "call", playerId: "hero" },

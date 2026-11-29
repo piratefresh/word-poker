@@ -1,0 +1,125 @@
+/**
+ * continuous-play.tsx — the between-hands surfaces of continuous play (STO-1110).
+ *
+ * The table deals the next hand on its own: the results show, a short countdown runs, and the
+ * seat is dealt in without a tap. What is left for the seat to say is the opposite — "Sit out next
+ * hand" — and, while it sits out, "I'm back". A seat with no chips is offered coins instead of
+ * being removed. Online and offline both render these; the countdown's numbers are the engine's
+ * (`nextHandCountdown`), so the two tables cannot disagree about when the deal lands.
+ */
+
+import { nextHandCountdown } from "@wordpoker/game-rules";
+import { router } from "expo-router";
+import { useEffect, useState, type ReactElement } from "react";
+import { StyleSheet, Text, View } from "react-native";
+
+import { GameButton } from "@/components/ui/game-button";
+import { colors, fonts, fontSize, radius, spacing } from "@/constants/theme";
+import { coinStoreEnabled } from "@/lib/wallet/coin-store";
+
+/** How often the countdown re-reads the clock: often enough that a second never reads late. */
+const COUNTDOWN_TICK_MS = 250;
+
+/**
+ * The countdown's whole seconds left (3, 2, 1, 0) to a deal at `nextHandAt` on this device's
+ * clock, or null while the results still hold or no deal is scheduled.
+ */
+export function useNextHandCountdown(nextHandAt: number | null, now: () => number = Date.now): number | null {
+  // The reading is keyed to the deal it is for, so a new deal never shows the last one's count.
+  const [reading, setReading] = useState<{ at: number; count: number | null } | null>(null);
+  useEffect(() => {
+    if (nextHandAt === null) return;
+    const read = () => setReading({ at: nextHandAt, count: nextHandCountdown(now(), nextHandAt) });
+    const first = setTimeout(read, 0);
+    const timer = setInterval(read, COUNTDOWN_TICK_MS);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [nextHandAt, now]);
+  return nextHandAt !== null && reading?.at === nextHandAt ? reading.count : null;
+}
+
+/** "Next hand in 3": the label a countdown reads, or null when none is running. */
+export function countdownLabel(count: number | null): string | null {
+  if (count === null) return null;
+  return count > 0 ? `NEXT HAND IN ${count}` : "DEALING…";
+}
+
+/** The seat's "Sit out next hand" toggle; reads as what a tap will do. */
+export function SitOutToggle({
+  sitOutNext,
+  onChange,
+}: {
+  sitOutNext: boolean;
+  onChange: (sitOut: boolean) => void;
+}): ReactElement {
+  return (
+    <GameButton
+      compact
+      label={sitOutNext ? "I'M BACK — DEAL ME IN" : "SIT OUT NEXT HAND"}
+      onPress={() => onChange(!sitOutNext)}
+      testID="action-sit-out"
+      variant={sitOutNext ? "gold" : "dark"}
+    />
+  );
+}
+
+/**
+ * Over the felt while the seat is not in the hand: sitting it out, about to, or out of chips.
+ * Out of chips offers the Coin Store (the coin offer) instead of removing the seat; while the
+ * store is behind its flag, the line says so and the seat sits out until the table removes it.
+ */
+export function SitOutBanner({
+  sittingOut,
+  sitOutNext,
+  outOfChips,
+  onSitOut,
+}: {
+  sittingOut: boolean;
+  sitOutNext: boolean;
+  outOfChips: boolean;
+  onSitOut: (sitOut: boolean) => void;
+}): ReactElement | null {
+  if (outOfChips) {
+    const store = coinStoreEnabled();
+    return (
+      <View style={styles.banner} testID="sit-out-banner">
+        <Text style={styles.text}>{store ? "OUT OF CHIPS — GET COINS TO KEEP PLAYING" : "OUT OF CHIPS — SITTING OUT"}</Text>
+        {store ? (
+          <GameButton compact label="GET COINS" onPress={() => router.push("/store")} testID="action-get-coins" variant="gold" />
+        ) : null}
+      </View>
+    );
+  }
+  if (!sittingOut && !sitOutNext) return null;
+  return (
+    <View style={styles.banner} testID="sit-out-banner">
+      <Text style={styles.text}>{sittingOut ? "SITTING OUT THIS HAND" : "SITTING OUT NEXT HAND"}</Text>
+      <GameButton compact label="I'M BACK" onPress={() => onSitOut(false)} testID="action-im-back" variant="gold" />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  banner: {
+    alignItems: "center",
+    alignSelf: "center",
+    backgroundColor: colors.surfaceStrong,
+    borderColor: colors.goldDeep,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    position: "absolute",
+    top: spacing.xxxl,
+  },
+  text: {
+    color: colors.goldHi,
+    fontFamily: fonts.monoBold,
+    fontSize: fontSize.small,
+    letterSpacing: 1.4,
+  },
+});
