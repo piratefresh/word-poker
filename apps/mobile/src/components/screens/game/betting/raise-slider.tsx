@@ -6,8 +6,9 @@ import {
   type GestureResponderEvent,
 } from "react-native";
 import Animated, { SlideInRight, SlideOutRight } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 
-import { CoachTarget } from "@/components/ui/coach";
+import { CoachTarget, useCoachMoved } from "@/components/ui/coach";
 import { webTestID } from "@/lib/ui/web-id";
 import { fonts, palette, radius } from "@/constants/theme";
 
@@ -42,6 +43,9 @@ export function RaiseSlider({
   /** The tube's height: shorter where the screen is (a phone on its side). */
   tubeHeight?: number;
 }) {
+  // The coach measures its marks on layout, and a slide-in is no layout: once the panel lands,
+  // say so, or a step pointing at the slider spotlights where it started — off the screen.
+  const coachMoved = useCoachMoved();
   if (!open) return null;
 
   const { minRaise, maxRaise } = state;
@@ -89,7 +93,10 @@ export function RaiseSlider({
 
   return (
     <Animated.View
-      entering={SlideInRight.duration(320)}
+      entering={SlideInRight.duration(320).withCallback((finished) => {
+        "worklet";
+        if (finished) scheduleOnRN(coachMoved);
+      })}
       exiting={SlideOutRight.duration(200)}
       pointerEvents="box-none"
       style={[styles.panel, { height }]}

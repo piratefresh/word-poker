@@ -237,6 +237,17 @@ export function CoachProvider({
 }
 
 /**
+ * Tells the coach a target has moved without a layout: a target that animates into place (a
+ * slide-in) calls this once it lands, so the spotlight follows it there. Outside a
+ * `CoachProvider` it does nothing.
+ */
+export function useCoachMoved(): () => void {
+  return useContext(CoachContext)?.moved ?? NOOP;
+}
+
+const NOOP = () => {};
+
+/**
  * Marks a control a tour can point at. Renders a plain `View` with the style it is given, so it
  * can take the place of a container that is already there; outside a `CoachProvider` it is just
  * that view.
