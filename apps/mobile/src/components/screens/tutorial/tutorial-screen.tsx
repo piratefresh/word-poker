@@ -78,7 +78,7 @@ function TutorialTable({ dictionary }: { dictionary: Dictionary }) {
     >
       <CoachProvider style={styles.table} tour={help.tour ?? lesson.coach}>
         <GameScreen
-          actionsLocked={lesson.actionsLocked}
+          liveControl={lesson.liveControl}
           // Free play: the tutorial's chips are part of the lesson, not the player's Wallet.
           balance={FREE_PLAY}
           clockHeld={lesson.held}
@@ -100,6 +100,7 @@ function TutorialTable({ dictionary }: { dictionary: Dictionary }) {
           onHelp={help.open}
           onRaise={lesson.wager}
           onRaiseAmountChange={lesson.changeRaise}
+          onRaiseOpenChange={lesson.changeRaiseOpen}
           rack={
             <>
               <WordHand

@@ -44,6 +44,10 @@ async function press(fn: () => void) {
   await act(async () => fn());
 }
 
+function stepId(lesson: Lesson) {
+  return lesson.current.coach?.steps[lesson.current.coach.index]?.id;
+}
+
 function seat(lesson: Lesson, name: string) {
   return lesson.current.game.players.find((player) => player?.name === name);
 }
@@ -125,28 +129,49 @@ describe("useTutorialGame (STO-507)", () => {
     await press(() => result.current.coach?.onNext?.());
 
     await playUntilCard(result); // lesson-call
+    expect(result.current.liveControl).toBe("check");
     await press(() => result.current.primary());
     await playUntilCard(result); // lesson-flop, once Jay has bet
     expect(result.current.game.phase).toBe("flop");
-    await press(() => result.current.setDraft(CLOTH));
-    await nextUntil(result, "lesson-raise-amount");
-    // The slider stops at the coached raise, and standing on it hands the card to RAISE.
+    // A card that only explains leaves nothing live: the player reads it and taps Next.
+    expect(result.current.liveControl).toBeNull();
+    await press(() => result.current.coach?.onNext?.());
+    // The raise, one control at a time: RAISE opens the slider, the slider stands on 60, CONFIRM.
+    expect(stepId(result)).toBe("lesson-raise-open");
+    expect(result.current.liveControl).toBe("raise-button");
+    await press(() => result.current.changeRaiseOpen(true));
+    expect(stepId(result)).toBe("lesson-raise-amount");
+    expect(result.current.liveControl).toBe("raise-slider");
+    // The slider stops at the coached raise, and standing on it hands the card to the button.
     expect(result.current.game.betting.maxRaise).toBe(60);
     await press(() => result.current.changeRaise(60));
-    expect(result.current.coach?.steps[result.current.coach.index]?.id).toBe("lesson-raise");
+    expect(stepId(result)).toBe("lesson-raise");
+    expect(result.current.liveControl).toBe("raise-button");
     expect(result.current.game.betting.maxRaise).toBe(60);
     await press(() => result.current.wager(60));
+    await press(() => result.current.changeRaiseOpen(false));
+    // While the bots play on, no card is up and nothing is live.
+    expect(result.current.coach).toBeNull();
+    expect(result.current.liveControl).toBeNull();
     await playUntilCard(result); // lesson-turn
     expect(result.current.game.phase).toBe("turn");
+    expect(result.current.liveControl).toBe("check");
     // Past the raise the slider spans the stack again.
     expect(result.current.game.betting.maxRaise).toBeGreaterThan(60);
     await press(() => result.current.primary());
     await playUntilCard(result); // lesson-river
+    expect(result.current.liveControl).toBe("check");
     await press(() => result.current.primary());
-    await playUntilCard(result); // lesson-word, in §19's window
+    await playUntilCard(result); // lesson-word-build, in §19's window
+    expect(stepId(result)).toBe("lesson-word-build");
+    expect(result.current.liveControl).toBe("rack");
+    await press(() => result.current.setDraft(CLOTH));
+    expect(stepId(result)).toBe("lesson-word");
+    expect(result.current.liveControl).toBe("check");
     expect(result.current.words?.confirmable).toBe(true);
     await press(() => result.current.primary());
-    expect(result.current.coach?.steps[result.current.coach.index]?.id).toBe("lesson-showdown");
+    expect(stepId(result)).toBe("lesson-showdown");
+    expect(result.current.liveControl).toBeNull();
     await press(() => result.current.coach?.onNext?.());
     await wait(BEAT);
 

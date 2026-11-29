@@ -35,10 +35,13 @@ describe("coach tours", () => {
     LESSON_TOUR.forEach((step, index) => {
       if (step.prep === undefined) return;
       expect(step.advance).toBe("action");
-      const press = LESSON_TOUR[index + 1];
-      expect(press?.prep).toBeUndefined();
-      expect(press?.advance).toBe("action");
-      expect(press?.checkpoint).toBe(step.checkpoint);
+      // The next step is on the same move: another set-up, or at the end of the chain the press.
+      const after = LESSON_TOUR.slice(index + 1);
+      const press = after.find((next) => next.prep === undefined);
+      for (const next of after.slice(0, after.indexOf(press!) + 1)) {
+        expect(next.advance).toBe("action");
+        expect(next.checkpoint).toBe(step.checkpoint);
+      }
     });
   });
 

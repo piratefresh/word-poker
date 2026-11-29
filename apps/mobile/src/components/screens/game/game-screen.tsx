@@ -1,6 +1,6 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -38,6 +38,7 @@ import {
   useTableLayout,
   type NormPoint,
 } from "@/components/table";
+import type { LessonControl } from "@/components/onboarding/tours";
 import { CoachTarget } from "@/components/ui/coach";
 
 import { TableBackdrop } from "./backdrop";
@@ -151,10 +152,13 @@ export interface GameScreenProps {
    */
   clockHeld?: boolean;
   /**
-   * A lesson's step that wants the rack alone: fold, check, the wager, all in and the slider are
-   * drawn disabled until it lets them go. The mode's own controls in the row stay live.
+   * A lesson's one live control: the coached move. Every other action, the slider and the rack
+   * (its own controls included) are locked; with `null` all of them are. Omitted, the felt is the
+   * table's own.
    */
-  actionsLocked?: boolean;
+  liveControl?: LessonControl | null;
+  /** The wager slider opened or closed, for a lesson that coaches it. */
+  onRaiseOpenChange?: (open: boolean) => void;
   /**
    * What stands behind the felt in place of the tabletop room: a story hand lays its table in the
    * room of its map node.
@@ -204,7 +208,8 @@ function GameScreenBody({
   onSeatPress,
   waiting,
   clockHeld = false,
-  actionsLocked = false,
+  liveControl,
+  onRaiseOpenChange,
   backdrop,
   lesson,
 }: GameScreenProps) {
@@ -262,6 +267,11 @@ function GameScreenBody({
   // Keyed to the turn, so every new turn starts collapsed.
   const [raiseOpenFor, setRaiseOpenFor] = useState<string | null>(null);
   const raiseOpen = raiseOpenFor === game.id;
+  useEffect(() => onRaiseOpenChange?.(raiseOpen), [raiseOpen, onRaiseOpenChange]);
+  // A lesson locks what it is not coaching: the rack and the slider take no touch unless the
+  // card is on them.
+  const rackLocked = liveControl !== undefined && liveControl !== "rack";
+  const sliderLocked = liveControl !== undefined && liveControl !== "raise-slider";
   const [raiseAnchor, setRaiseAnchor] = useState<{
     x: number;
     y: number;
@@ -372,7 +382,11 @@ function GameScreenBody({
         word={game.bestWord}
       />
       {/* The rack is as wide as its row: its empty space must not swallow the hero's power chip under it. */}
-      <CoachTarget id="rack" pointerEvents="box-none" testID="game-rack">
+      <CoachTarget
+        id="rack"
+        pointerEvents={rackLocked ? "none" : "box-none"}
+        testID="game-rack"
+      >
         {rack ?? (
           <PlayerRack
             community={game.community}
@@ -427,7 +441,7 @@ function GameScreenBody({
       ) : (
         <BettingControls
           amount={raiseAmount}
-          locked={actionsLocked}
+          live={liveControl}
           quiet={lesson !== undefined}
           waitingOn={
             rowIsHeros
@@ -661,7 +675,7 @@ function GameScreenBody({
           />
           {waiting ? null : (
             <View
-              pointerEvents="box-none"
+              pointerEvents={sliderLocked ? "none" : "box-none"}
               style={{
                 // The tube stands on the raise button, centred over it; the pills hang to its right.
                 bottom: raiseAnchor
