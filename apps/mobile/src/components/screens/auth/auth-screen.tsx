@@ -29,7 +29,7 @@ import { APPLE_FOOTER_LINK, signInWithSocial, SOCIAL_PROVIDERS, type SocialProvi
 import { handleCandidates, MAX_HANDLE_LENGTH } from "@/auth/handle";
 import { pendingHistory } from "@/lib/history/history-store";
 import { syncHistory } from "@/lib/history/history-sync";
-import { pendingReferral } from "@/lib/navigation/pending-destination";
+import { pendingReferral, rememberDestination, takeDestination } from "@/lib/navigation/pending-destination";
 import { posthog } from "@/lib/analytics/posthog";
 
 const SUGGESTIONS_SHOWN = 3;
@@ -153,6 +153,10 @@ function AuthScreen({ mode }: { mode: AuthMode }) {
         else setError(authError.message ?? "Something went wrong. Please try again.");
         return;
       }
+      // A brand-new player is dropped into the lesson once (STO-1205): the root layout lands the
+      // held destination when the session arrives. A guest turning into an account has already
+      // played, and a link that was waiting for this sign-up still wins.
+      if (mode === "sign-up" && !guestId) rememberDestination(takeDestination() ?? { pathname: "/tutorial" });
       posthog?.capture(mode === "sign-up" ? "account_signed_up" : "account_signed_in", {
         authentication_method: "credentials",
       });
