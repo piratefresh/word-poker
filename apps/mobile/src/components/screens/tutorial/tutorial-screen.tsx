@@ -76,7 +76,11 @@ function TutorialTable({ dictionary }: { dictionary: Dictionary }) {
       score={words?.score ?? null}
       word={words?.word ?? ""}
     >
-      <CoachProvider style={styles.table} tour={help.tour ?? lesson.coach}>
+      <CoachProvider
+        style={styles.table}
+        // Skip leaves without writing `tutorial-done`, so Home's Tutorial slab keeps glowing.
+        tour={help.tour ?? (lesson.coach && { ...lesson.coach, onClose: leave })}
+      >
         <GameScreen
           liveControl={lesson.liveControl}
           // Free play: the tutorial's chips are part of the lesson, not the player's Wallet.

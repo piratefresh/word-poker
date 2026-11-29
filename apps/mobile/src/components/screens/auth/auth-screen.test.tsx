@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 
+import { rememberDestination, takeDestination } from "@/lib/navigation/pending-destination";
+
 import { SignInScreen, SignUpScreen } from "./auth-screen";
 import { ForgotPasswordScreen } from "./password-reset-screen";
 
@@ -49,10 +51,14 @@ jest.mock("@/auth/client/session-coordinator", () => ({
 
 jest.mock("@/lib/history/history-store", () => ({ pendingHistory: jest.fn() }));
 jest.mock("@/lib/history/history-sync", () => ({ syncHistory: jest.fn() }));
-jest.mock("@/lib/navigation/pending-destination", () => ({ pendingReferral: () => null }));
+jest.mock("@/lib/navigation/pending-destination", () => ({
+  ...jest.requireActual<object>("@/lib/navigation/pending-destination"),
+  pendingReferral: () => null,
+}));
 
 beforeEach(() => {
   jest.clearAllMocks();
+  takeDestination();
   mockLastLogin.mockReturnValue(null);
 });
 
@@ -207,6 +213,34 @@ describe("create account", () => {
     await waitFor(() => expect(mockSignUpEmail).toHaveBeenCalledWith(
       expect.objectContaining({ name: "ACE", username: "ACE", displayUsername: "ACE", email: "a@b.co" }),
     ));
+  });
+
+  async function submitFreshAccount() {
+    mockSignUpEmail.mockResolvedValue({ error: null });
+    await render(<SignUpScreen />);
+    await typeInto("Handle", "ace");
+    await typeInto("Email", "a@b.co");
+    await typeInto("Password", "wordpoker");
+    await fireEvent.press(screen.getByText("CREATE ACCOUNT"));
+    await waitFor(() => expect(mockSignUpEmail).toHaveBeenCalled());
+  }
+
+  it("lands a new account in the tutorial (STO-1205)", async () => {
+    await submitFreshAccount();
+    await waitFor(() => expect(takeDestination()).toEqual({ pathname: "/tutorial" }));
+  });
+
+  it("lets a link that was waiting for the sign-up win over the tutorial", async () => {
+    rememberDestination({ pathname: "/friends", params: { add: "ABC123" } });
+    await submitFreshAccount();
+    await waitFor(() => expect(takeDestination()).toEqual({ pathname: "/friends", params: { add: "ABC123" } }));
+  });
+
+  it("holds no tutorial when the sign-up is refused", async () => {
+    mockIsUsernameAvailable.mockResolvedValue({ data: { available: false } });
+    await submitTakenHandle();
+    expect(await screen.findByText("ACE is taken.")).toBeTruthy();
+    expect(takeDestination()).toBeNull();
   });
 
   it("suggests three free handles and fills the field from a chip", async () => {

@@ -3,7 +3,8 @@
  * tour's progress and its controls. Carried over from the MVP's onboarding card
  * (four-in-a-row `OnboardingCard`): cream on the felt, a gold heel, mono stamps.
  *
- * Every card offers Previous (Close on the first step, when the caller can close) and Next —
+ * Every card offers Previous (Close on the first step, when the caller can close — Skip on a
+ * lesson's card) and Next —
  * Finish on the last — except on a step that waits for the player to do the thing it teaches,
  * where Next is withheld and the caller advances it. A **coach** card is a step of the lesson
  * and also counts `n/N` and draws the progress bar; a **helper** card is the felt's "How to play"
@@ -117,7 +118,7 @@ export function CoachCard({
         {index > 0 && onPrevious ? (
           <CoachButton label="Previous" onPress={onPrevious} testID="coach-previous" tone="quiet" />
         ) : onClose ? (
-          <CoachButton label="Close" onPress={onClose} testID="coach-close" tone="quiet" />
+          <CoachButton label={coach ? "Skip" : "Close"} onPress={onClose} testID="coach-close" tone="quiet" />
         ) : (
           <View style={styles.slot} />
         )}
