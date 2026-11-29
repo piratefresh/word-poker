@@ -664,7 +664,8 @@ export function useOnlineGame({
         })),
         winner: view.result.winner,
         foldedPlayerIds: view.seats.filter((seat) => seat.folded).map((seat) => seat.playerId),
-        bustedPlayerIds: view.seats.filter((seat) => seat.sittingOut).map((seat) => seat.playerId),
+        bustedPlayerIds: view.seats.filter((seat) => seat.sittingOut && seat.tableStack <= 0).map((seat) => seat.playerId),
+        satOutPlayerIds: view.seats.filter((seat) => seat.sittingOut && seat.tableStack > 0).map((seat) => seat.playerId),
         table: {
           players: view.seats.filter((seat) => !seat.sittingOut).length,
           folded: view.seats.filter((seat) => seat.folded).length,

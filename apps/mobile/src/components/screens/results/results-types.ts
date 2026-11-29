@@ -66,7 +66,7 @@ export interface ResultsSeat {
 }
 
 /** What a seat's card calls its hand. BLUFF joins these with the bet trail (STO-960). */
-export type ResultsSeatTag = "best-word" | "called" | "all-in" | "folded" | "busted";
+export type ResultsSeatTag = "best-word" | "called" | "all-in" | "folded" | "busted" | "sat-out";
 
 /** One pot's plate in the middle of the table. */
 export interface ResultsPotPlate {

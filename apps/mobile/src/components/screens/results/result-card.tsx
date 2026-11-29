@@ -118,7 +118,7 @@ export function ResultCard({
 
   // A fold-out has no ladder (§26): its winner has no `decidedBy`, and so no place to print.
   const placed = !seat.folded && seat.decidedBy !== null ? placeCopy(seat.place) : null;
-  const busted = seat.tag === "busted";
+  const busted = seat.tag === "busted" || seat.tag === "sat-out";
   const cap = busted
     ? "OUT"
     : seat.folded
@@ -134,7 +134,7 @@ export function ResultCard({
   const label = [
     seat.isYou ? `${seat.name} (you)` : seat.name,
     ...(seat.folded
-      ? [busted ? "busted" : "folded"]
+      ? [seat.tag === "sat-out" ? "sat out" : busted ? "busted" : "folded"]
       : [
           seat.word ?? "no word",
           `${seat.total} points`,

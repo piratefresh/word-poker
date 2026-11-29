@@ -64,6 +64,8 @@ export interface SettledHand {
   readonly foldedPlayerIds: readonly PlayerId[];
   /** Seats with no chips left, sitting the session out (ADR 0002): at the table, not in the hand. */
   readonly bustedPlayerIds: readonly PlayerId[];
+  /** Seats that kept their chips but sat this hand out (STO-1110); absent reads as none. */
+  readonly satOutPlayerIds?: readonly PlayerId[];
   /** The ladder, best first; empty for a fold-out (§26), which has no reveal. */
   readonly standings: readonly SettledStanding[];
 }
@@ -112,7 +114,8 @@ export function buildResultsSnapshot({
       })),
       winner: result.winner,
       foldedPlayerIds: state.seats.filter((seat) => seat.folded).map((seat) => seat.id),
-      bustedPlayerIds: state.seats.filter((seat) => seat.sittingOut).map((seat) => seat.id),
+      bustedPlayerIds: state.seats.filter((seat) => seat.sittingOut && seat.stack <= 0).map((seat) => seat.id),
+      satOutPlayerIds: state.seats.filter((seat) => seat.sittingOut && seat.stack > 0).map((seat) => seat.id),
       table: {
         players: state.seats.length,
         folded: state.seats.filter((seat) => seat.folded).length,
@@ -162,6 +165,17 @@ export function buildSettledSnapshot(
       place: 0,
       takesPot: false,
       tag: "busted",
+      capped: null,
+    });
+  }
+  // A seat that sat the hand out keeps its card too, read as SAT OUT rather than BUSTED.
+  for (const playerId of settled.satOutPlayerIds ?? []) {
+    seats.push({
+      ...foldOutResult(playerId, chips, players),
+      folded: true,
+      place: 0,
+      takesPot: false,
+      tag: "sat-out",
       capped: null,
     });
   }

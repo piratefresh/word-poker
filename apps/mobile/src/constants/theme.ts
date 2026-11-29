@@ -221,6 +221,7 @@ export const resultsTable = {
     "all-in": { background: "#e6893e", ink: ledger.ink },
     folded: { background: "#3a4a42", ink: "#c9d2c6" },
     busted: { background: "#3a4a42", ink: "#c9d2c6" },
+    "sat-out": { background: "#3a4a42", ink: "#c9d2c6" },
   },
 } as const;
 

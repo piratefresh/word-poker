@@ -37,6 +37,7 @@ export const SEAT_TAG_COPY: Record<ResultsSeatTag, string> = {
   "all-in": "ALL-IN",
   folded: "FOLDED",
   busted: "BUSTED",
+  "sat-out": "SAT OUT",
 };
 
 /** `+$500`, `−$240`, `$0`: the true minus sign, since it sits beside other figures on the card. */

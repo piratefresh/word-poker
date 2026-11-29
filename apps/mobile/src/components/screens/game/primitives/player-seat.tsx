@@ -57,6 +57,7 @@ const STATUS_LABEL: Record<PlayerStatus, string> = {
   fold: "FOLD",
   "all-in": "ALL-IN",
   busted: "BUSTED",
+  "sitting-out": "SITTING OUT",
   winner: "WINNER",
   ready: "READY",
 };
@@ -269,10 +270,10 @@ export function PlayerSeat({
   const turn =
     active ||
     seat.status === "thinking" ||
-    (timed && seat.status !== "fold" && seat.status !== "busted");
+    (timed && seat.status !== "fold" && seat.status !== "busted" && seat.status !== "sitting-out");
   const statusColor = tabletop ? "#ffce00" : winner ? colors.goldHi : colors.gold;
   // A busted seat is dimmed like a folded one: it is at the table, and it is not playing.
-  const out = seat.status === "fold" || seat.status === "busted";
+  const out = seat.status === "fold" || seat.status === "busted" || seat.status === "sitting-out";
   // Opponent tiles stay hidden entirely — no rack art, nothing to count or infer from.
   const rack = false;
   const statusLabel =

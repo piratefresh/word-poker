@@ -93,6 +93,14 @@ export function SitOutBanner({
     );
   }
   if (!sittingOut && !sitOutNext) return null;
+  if (sittingOut && !sitOutNext) {
+    // Already said I'm back: this hand plays on without the seat, the next deals it in.
+    return (
+      <View pointerEvents="none" style={styles.banner} testID="sit-out-banner">
+        <Text style={styles.text}>SITTING OUT · BACK IN NEXT HAND</Text>
+      </View>
+    );
+  }
   return (
     <View style={styles.banner} testID="sit-out-banner">
       <Text style={styles.text}>{sittingOut ? "SITTING OUT THIS HAND" : "SITTING OUT NEXT HAND"}</Text>
@@ -114,7 +122,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     position: "absolute",
-    top: spacing.xxxl,
+    // Between the board and the rack: clear of every seat around the felt.
+    top: "56%",
   },
   text: {
     color: colors.goldHi,
