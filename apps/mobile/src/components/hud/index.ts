@@ -47,5 +47,7 @@ export type {
   TurnUrgency,
 } from "./turn-clock";
 
+export { BEEP_FROM_MS, inFinalSeconds } from "./turn-alerts";
+export { useTurnAlerts } from "./use-turn-alerts";
 export { TurnClockProvider, useTurnAnnouncement, useTurnClock, useTurnTimer } from "./use-turn-clock";
 export type { MonotonicNow, TurnClockProviderProps } from "./use-turn-clock";

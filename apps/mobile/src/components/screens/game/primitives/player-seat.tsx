@@ -188,6 +188,7 @@ export function PlayerSeat({
   tabletop = false,
   level,
   turnProgress,
+  turnUrgent = false,
   timed = false,
   onPress,
   direction: directionOverride,
@@ -203,6 +204,8 @@ export function PlayerSeat({
   level?: number;
   /** Elapsed share of the same turn timer displayed by the HUD. */
   turnProgress?: number;
+  /** The turn's last seconds, when the ring turns red and the hero's clock beeps (STO-1111). */
+  turnUrgent?: boolean;
   /** The shared final-word window is open: every seat still in the hand runs the clock. */
   timed?: boolean;
   onPress?: (player: GamePlayer) => void;
@@ -292,6 +295,7 @@ export function PlayerSeat({
         <SeatBeam
           active={turn}
           progress={turnProgress}
+          urgent={turnUrgent}
           borderWidth={metrics.avatarBorderLit}
           size={metrics.avatar}
         >
