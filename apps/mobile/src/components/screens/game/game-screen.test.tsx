@@ -356,7 +356,7 @@ test("leaves a disabled control inert", async () => {
   expect(view.queryByTestId("all-in-sheet")).toBeNull();
 });
 
-test("holds every action in the row while a lesson locks it, and keeps the mode's own control", async () => {
+test("holds every action, the slider and the rack while a lesson leaves nothing live", async () => {
   const onFold = jest.fn();
   const onCheckOrCall = jest.fn();
   const onRaise = jest.fn();
@@ -364,7 +364,7 @@ test("holds every action in the row while a lesson locks it, and keeps the mode'
   const onLeading = jest.fn();
   const { Pressable, Text } = jest.requireActual<typeof import("react-native")>("react-native");
   const view = await renderScreen({
-    actionsLocked: true,
+    liveControl: null,
     rackActions: (
       <Pressable onPress={onLeading} testID="mode-control">
         <Text>MINE</Text>
@@ -376,15 +376,72 @@ test("holds every action in the row while a lesson locks it, and keeps the mode'
     onRaise,
   });
 
-  for (const id of ["action-fold", "action-check-call", "action-raise"]) {
+  for (const id of ["action-fold", "action-check-call", "action-raise", "mode-control"]) {
     await fireEvent.press(view.getByTestId(id));
   }
-  await fireEvent.press(view.getByTestId("mode-control"));
 
   expect(onFold).not.toHaveBeenCalled();
   expect(onCheckOrCall).not.toHaveBeenCalled();
-  expect(onRaise).not.toHaveBeenCalled();
+  expect(view.queryByTestId("wager-slider")).toBeNull();
   expect(view.queryByTestId("all-in-sheet")).toBeNull();
+  expect(onLeading).not.toHaveBeenCalled();
+});
+
+test("walks a lesson's raise one live control at a time (STO-1108)", async () => {
+  const onFold = jest.fn();
+  const onCheckOrCall = jest.fn();
+  const onRaise = jest.fn();
+  const onRaiseOpenChange = jest.fn();
+  // The tutorial's flop: Jay bet 20, the slider stops at 60, and the hero's 980 stack is not all in.
+  const game = {
+    ...FOUR_PLAYER_FLOP_FIXTURE,
+    betting: { ...FOUR_PLAYER_FLOP_FIXTURE.betting, maxRaise: 60 },
+  };
+  const props = { onFold, onCheckOrCall, onRaise, onRaiseOpenChange, game };
+  const view = await renderScreen({ ...props, liveControl: "raise-button" });
+
+  // RAISE alone is live.
+  await fireEvent.press(view.getByTestId("action-fold"));
+  await fireEvent.press(view.getByTestId("action-check-call"));
+  expect(onFold).not.toHaveBeenCalled();
+  expect(onCheckOrCall).not.toHaveBeenCalled();
+  await fireEvent.press(view.getByTestId("action-raise"));
+  expect(onRaiseOpenChange).toHaveBeenLastCalledWith(true);
+
+  // The slider alone: its top stop is the lesson's cap, so it reads MAX, not ALL IN.
+  const rerender = (liveControl: "raise-button" | "raise-slider") =>
+    view.rerender(<GameScreen balance={LOADING_BALANCE} liveControl={liveControl} {...props} />);
+  await rerender("raise-slider");
+  expect(view.queryByRole("button", { name: /^All in/ })).toBeNull();
+  expect(view.getByTestId("action-raise")).toBeDisabled();
+  await fireEvent.press(view.getByRole("button", { name: "Maximum raise to $60" }));
+
+  // CONFIRM $60 alone, and it raises — no all-in sheet, the stack is far from spent.
+  await rerender("raise-button");
+  expect(view.queryByTestId("all-in-button")).toBeNull();
+  expect(view.getByTestId("action-wager")).toHaveTextContent(/CONFIRM/);
+  await fireEvent.press(view.getByTestId("action-wager"));
+  expect(onRaise).toHaveBeenCalledWith(60);
+  expect(view.queryByTestId("all-in-sheet")).toBeNull();
+});
+
+test("leaves the rack live, and the betting row locked, while a lesson coaches the word", async () => {
+  const onCheckOrCall = jest.fn();
+  const onLeading = jest.fn();
+  const { Pressable, Text } = jest.requireActual<typeof import("react-native")>("react-native");
+  const view = await renderScreen({
+    liveControl: "rack",
+    onCheckOrCall,
+    rackActions: (
+      <Pressable onPress={onLeading} testID="mode-control">
+        <Text>MINE</Text>
+      </Pressable>
+    ),
+  });
+
+  await fireEvent.press(view.getByTestId("action-check-call"));
+  await fireEvent.press(view.getByTestId("mode-control"));
+  expect(onCheckOrCall).not.toHaveBeenCalled();
   expect(onLeading).toHaveBeenCalledTimes(1);
 });
 

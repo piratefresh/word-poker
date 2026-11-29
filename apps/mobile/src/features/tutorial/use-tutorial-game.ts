@@ -33,9 +33,9 @@ import {
   type TutorialRun,
 } from "@wordpoker/game-rules";
 
-import { LESSON_TOUR } from "@/components/onboarding/tours";
+import { LESSON_TOUR, type LessonControl } from "@/components/onboarding/tours";
 import type { CoachTour } from "@/components/ui/coach";
-import { lessonCoach, type LessonPrepReady } from "./lesson-coach";
+import { lessonCoach, lessonLiveControl, type LessonPrepReady } from "./lesson-coach";
 import { useOfflineGame, type OfflineGame, type OfflineSession } from "@/features/offline/use-offline-game";
 
 /**
@@ -74,8 +74,13 @@ export interface TutorialGame extends OfflineGame {
   restart: () => void;
   /** The felt's slider moved: the coach hands the raise to its button once it stands on 60. */
   changeRaise: (amount: number) => void;
-  /** A step that holds the player is up: the felt's actions are disabled until it is done. */
-  actionsLocked: boolean;
+  /** The felt's slider opened or closed: the coach hands RAISE's card to the slider's. */
+  changeRaiseOpen: (open: boolean) => void;
+  /**
+   * The one control the felt leaves live — the coached move — or `null` for none: every other
+   * action, the slider and the rack stay locked, so the player can only do what the card says.
+   */
+  liveControl: LessonControl | null;
 }
 
 export function useTutorialGame({
@@ -93,6 +98,7 @@ export function useTutorialGame({
   // felt re-seeds the slider when they move without reporting it, so an amount from another
   // street is no amount at all.
   const [raise, setRaise] = useState<{ bounds: string; amount: number } | null>(null);
+  const [raiseOpen, setRaiseOpen] = useState(false);
   // Whether a card is up does not hang on the seat's preps — a prep step hands off to the press
   // that waits on the same checkpoint — so the clock is held from the script alone, before the
   // table (which the preps are read off) exists.
@@ -160,6 +166,7 @@ export function useTutorialGame({
   );
   const raiseAmount = raise?.bounds === bounds ? raise.amount : null;
   const ready: LessonPrepReady = {
+    slider: runStep === RAISE_CHECKPOINT && raiseOpen,
     raise: raiseAmount !== null && raiseAmount >= TUTORIAL_RAISE_TO && raiseAmount <= TUTORIAL_MAX_RAISE_TO,
     word: game.words?.word === TUTORIAL_TARGET_WORD,
   };
@@ -170,6 +177,7 @@ export function useTutorialGame({
     setRunStep(0);
     setDivergence(null);
     setRaise(null);
+    setRaiseOpen(false);
     offline.newGame();
   }, [offline]);
 
@@ -189,9 +197,18 @@ export function useTutorialGame({
           },
     [view.index, view.step],
   );
-  const actionsLocked = view.step?.holds === true;
+  const liveControl = lessonLiveControl(view.step);
 
-  return { ...game, coach, held, divergence, restart, changeRaise, actionsLocked };
+  return {
+    ...game,
+    coach,
+    held,
+    divergence,
+    restart,
+    changeRaise,
+    changeRaiseOpen: setRaiseOpen,
+    liveControl,
+  };
 }
 
 /**

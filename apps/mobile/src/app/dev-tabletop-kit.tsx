@@ -226,7 +226,7 @@ function BettingPreview() {
     <View style={{ alignItems: "flex-end" }}>
       <RaiseSlider amount={amount} onAmountChange={changeAmount} open={open} pot={120} state={state} />
     </View>
-    <BettingControls state={state} amount={amount} locked={false} raiseOpen={open} onRaiseOpenChange={setOpen} />
+    <BettingControls state={state} amount={amount} raiseOpen={open} onRaiseOpenChange={setOpen} />
   </View>;
 }
 

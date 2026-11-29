@@ -6,8 +6,9 @@ import {
   type GestureResponderEvent,
 } from "react-native";
 import Animated, { SlideInRight, SlideOutRight } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 
-import { CoachTarget } from "@/components/ui/coach";
+import { CoachTarget, useCoachMoved } from "@/components/ui/coach";
 import { webTestID } from "@/lib/ui/web-id";
 import { fonts, palette, radius } from "@/constants/theme";
 
@@ -42,6 +43,9 @@ export function RaiseSlider({
   /** The tube's height: shorter where the screen is (a phone on its side). */
   tubeHeight?: number;
 }) {
+  // The coach measures its marks on layout, and a slide-in is no layout: once the panel lands,
+  // say so, or a step pointing at the slider spotlights where it started — off the screen.
+  const coachMoved = useCoachMoved();
   if (!open) return null;
 
   const { minRaise, maxRaise } = state;
@@ -50,6 +54,10 @@ export function RaiseSlider({
   const progress = amount === 0 ? 0 : Math.max(0, Math.min(1, (amount - minRaise) / span));
   const offset = (fraction: number) => TRACK_INSET + fraction * usable;
   const potAfterCall = pot + (state.callAmount ?? 0);
+  // The top stop is all in only when it takes the whole stack: a slider capped short of it (the
+  // tutorial's 60) tops out at MAX instead.
+  const committed = state.currentBet - (state.callAmount ?? 0);
+  const topIsAllIn = maxRaise - committed >= state.allInAmount;
   const wagerPhrase = state.wager === "bet" ? "bet" : "raise to";
 
   const amounts = [
@@ -62,7 +70,9 @@ export function RaiseSlider({
       // current round total.
       amount: state.currentBet + potAfterCall * preset.multiplier,
     })),
-    { id: "all-in", label: "ALL IN", name: "All in", amount: maxRaise },
+    topIsAllIn
+      ? { id: "all-in", label: "ALL IN", name: "All in", amount: maxRaise }
+      : { id: "maximum", label: "MAX", name: "Maximum", amount: maxRaise },
   ].map((preset) => {
     const stepped = Math.round(preset.amount / state.raiseStep) * state.raiseStep;
     const clamped = Math.max(minRaise, Math.min(maxRaise, stepped));
@@ -83,12 +93,16 @@ export function RaiseSlider({
 
   return (
     <Animated.View
-      entering={SlideInRight.duration(320)}
+      entering={SlideInRight.duration(320).withCallback((finished) => {
+        "worklet";
+        if (finished) scheduleOnRN(coachMoved);
+      })}
       exiting={SlideOutRight.duration(200)}
       pointerEvents="box-none"
       style={[styles.panel, { height }]}
     >
       <CoachTarget id="raise" style={{ height }}>
+      <CoachTarget id="raise-slider" style={{ height }}>
         <View style={[styles.tag, { bottom: height + 6 }]}>
           <Text style={styles.tagText}>{formatCompactAmount(amount === 0 ? minRaise : amount)}</Text>
         </View>
@@ -106,7 +120,12 @@ export function RaiseSlider({
             min: 0,
             max: maxRaise,
             now: amount,
-            text: amount === 0 ? "No wager" : amount >= maxRaise ? `All in, $${amount}` : `$${amount}`,
+            text:
+              amount === 0
+                ? "No wager"
+                : amount >= maxRaise && topIsAllIn
+                  ? `All in, $${amount}`
+                  : `$${amount}`,
           }}
           onAccessibilityAction={(event) =>
             onAmountChange(
@@ -151,6 +170,7 @@ export function RaiseSlider({
             </Text>
           </Pressable>
         ))}
+      </CoachTarget>
       </CoachTarget>
     </Animated.View>
   );

@@ -2,7 +2,7 @@ import { TUTORIAL_SCRIPT } from "@wordpoker/game-rules";
 
 import { LESSON_TOUR } from "@/components/onboarding/tours";
 
-import { lessonCoach } from "./lesson-coach";
+import { lessonCoach, lessonLiveControl } from "./lesson-coach";
 
 const at = (id: string) => TUTORIAL_SCRIPT.findIndex((step) => step.id === id);
 
@@ -25,19 +25,27 @@ describe("lessonCoach", () => {
     expect(lessonCoach(LESSON_TOUR, 2, at("flop-hero-raise")).step?.id).toBe("lesson-flop");
   });
 
-  it("hands the raise from the slider to its button once the amount is set, and back if it is not", () => {
+  it("walks the raise one control at a time: RAISE, then the slider, then CONFIRM", () => {
     const flop = LESSON_TOUR.findIndex((step) => step.id === "lesson-flop");
     const runStep = at("flop-hero-raise");
-    const slider = lessonCoach(LESSON_TOUR, flop + 1, runStep);
-    expect(slider.step?.id).toBe("lesson-raise-amount");
-    expect(slider.step?.target).toBe("raise");
+    const ready = (slider: boolean, raise: boolean) => ({ slider, raise, word: false });
 
-    const press = lessonCoach(LESSON_TOUR, flop + 1, runStep, { raise: true, word: false });
+    const open = lessonCoach(LESSON_TOUR, flop + 1, runStep);
+    expect(open.step?.id).toBe("lesson-raise-open");
+    expect(open.step?.target).toBe("raise-button");
+
+    const slide = lessonCoach(LESSON_TOUR, flop + 1, runStep, ready(true, false));
+    expect(slide.step?.id).toBe("lesson-raise-amount");
+    expect(slide.step?.target).toBe("raise-slider");
+
+    // STO-1108: the press is the raise button (now CONFIRM $60), not the slider over it.
+    const press = lessonCoach(LESSON_TOUR, flop + 1, runStep, ready(true, true));
     expect(press.step?.id).toBe("lesson-raise");
-    expect(press.step?.target).toBe("raise");
+    expect(press.step?.target).toBe("raise-button");
+    expect(String(press.step?.body)).toContain("CONFIRM");
 
     // Sliding off the amount puts the coach back on the slider: nothing was requested past it.
-    expect(lessonCoach(LESSON_TOUR, flop + 1, runStep, { raise: false, word: false }).step?.id).toBe(
+    expect(lessonCoach(LESSON_TOUR, flop + 1, runStep, ready(true, false)).step?.id).toBe(
       "lesson-raise-amount",
     );
   });
@@ -46,7 +54,7 @@ describe("lessonCoach", () => {
     const build = LESSON_TOUR.findIndex((step) => step.id === "lesson-word-build");
     const runStep = at("window-hero-word");
     expect(lessonCoach(LESSON_TOUR, build, runStep).step?.target).toBe("rack");
-    const lock = lessonCoach(LESSON_TOUR, build, runStep, { raise: false, word: true });
+    const lock = lessonCoach(LESSON_TOUR, build, runStep, { slider: false, raise: false, word: true });
     expect(lock.step?.id).toBe("lesson-word");
     expect(lock.step?.target).toBe("check");
   });
@@ -54,6 +62,23 @@ describe("lessonCoach", () => {
   it("holds the player on the spelling step, and on no step before it", () => {
     const holding = LESSON_TOUR.filter((step) => step.holds === true).map((step) => step.id);
     expect(holding).toEqual(["lesson-word-build"]);
+  });
+
+  it("leaves only the coached control live, and nothing while a card only explains", () => {
+    for (const step of LESSON_TOUR) {
+      const live = lessonLiveControl(step);
+      if (step.advance === "action") expect(live).toBe(step.target);
+      else expect(live).toBeNull();
+    }
+    expect(lessonLiveControl(null)).toBeNull();
+  });
+
+  it("names the control it leaves live in the card's own words", () => {
+    const words = { check: /CALL|CHECK|SUBMIT WORD/, "raise-button": /RAISE|CONFIRM/, "raise-slider": /[Ss]lide/, rack: /[Tt]ap C, L, O, T and H/ };
+    for (const step of LESSON_TOUR) {
+      const live = lessonLiveControl(step);
+      if (live !== null) expect(String(step.body)).toMatch(words[live]);
+    }
   });
 
   it("is over once every step is behind it", () => {

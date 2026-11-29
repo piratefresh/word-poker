@@ -7,8 +7,12 @@
  * different deal (STRONG, a server-held showdown); this is rewritten against seed 999's hand.
  *
  * Targets are the `CoachTarget` ids `GameScreen` marks: `community`, `table`, `rack`, `raise`
- * (the RAISE button, or its slider while that is open), `actions` (the whole action row), and `check` and `wager` (one button each,
- * for a step that asks for that one press).
+ * (the RAISE button, or its slider while that is open), `actions` (the whole action row), and
+ * `check`, `wager`, `raise-button` and `raise-slider` (one control each, for a step that asks for
+ * that one press).
+ *
+ * A lesson step that waits on an action leaves only its target live: every other control on the
+ * felt is locked (`lessonLiveControl`), so the one thing the player can do is what the card says.
  */
 
 import type { CoachStep } from "@/components/ui/coach";
@@ -22,7 +26,12 @@ export const FELT_TARGETS = [
   "actions",
   "check",
   "wager",
+  "raise-button",
+  "raise-slider",
 ] as const;
+
+/** The controls a lesson step can leave live — one at a time. */
+export type LessonControl = "check" | "raise-button" | "raise-slider" | "rack";
 
 /** The felt's "How to play": every control, one at a time. */
 export const HELPER_TOUR: readonly CoachStep[] = [
@@ -88,20 +97,21 @@ export const HELPER_TOUR: readonly CoachStep[] = [
  * What the seat sets up before a move, which the script never sees: the slider standing on an
  * amount the lesson accepts, and the rack spelling the coached word.
  */
-export type LessonPrep = "raise" | "word";
+export type LessonPrep = "slider" | "raise" | "word";
 
 /**
  * One step of the lesson. `checkpoint` names the scripted move (`TUTORIAL_SCRIPT`'s step id) the
  * step waits for: an `action` step is done when the player has made it, and a `next` step with
  * one is shown when the lesson reaches it. An `action` step with `prep` is the set-up for that
  * move — it is done as soon as the seat has it ready, so the coach moves on to the press itself.
+ * An `action` step's `target` is the one control the felt leaves live while it is up.
  */
 export interface LessonCoachStep extends CoachStep {
   checkpoint?: string;
   prep?: LessonPrep;
   /**
-   * The step holds the player on it until it is done: the felt's actions are disabled and the
-   * card offers no way back, so the only thing left to do is what it asks.
+   * The step holds the player on it until it is done: the card offers no way back, so the only
+   * thing left to do is what it asks.
    */
   holds?: boolean;
 }
@@ -146,21 +156,31 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
     icon: "D",
     title: "The flop",
     body:
-      "Three shared letters: O, C and T. With your H and L that spells CLOTH. Tap tiles to put " +
-      "them in your word and drag them into order — you can build all hand long.",
-    target: "rack",
-    side: "top",
+      "Three shared letters: O, C and T. With your H and L they spell CLOTH — a strong word. " +
+      "You'll lay it out once the betting is done.",
+    target: "community",
+    side: "bottom",
     advance: "next",
     checkpoint: "flop-hero-raise",
   },
   {
-    id: "lesson-raise-amount",
+    id: "lesson-raise-open",
     icon: "E",
     title: "Raise",
+    body: "Jay bet 20. With a word that strong, raise: tap RAISE to open the slider.",
+    target: "raise-button",
+    side: "top",
+    advance: "action",
+    checkpoint: "flop-hero-raise",
+    prep: "slider",
+  },
+  {
+    id: "lesson-raise-amount",
+    icon: "F",
+    title: "Pick the amount",
     body:
-      "Jay bet 20. You have a strong word, so raise: tap RAISE and slide to 60. That's your total for the " +
-      "round, not what you add on top.",
-    target: "raise",
+      "Slide up to 60, or tap MAX. That's your total for the round, not what you add on top.",
+    target: "raise-slider",
     side: "top",
     advance: "action",
     checkpoint: "flop-hero-raise",
@@ -168,17 +188,17 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
   },
   {
     id: "lesson-raise",
-    icon: "F",
+    icon: "G",
     title: "Make the raise",
-    body: "Now tap CONFIRM to put your 60 in.",
-    target: "raise",
+    body: "Now tap CONFIRM $60 to put your 60 in.",
+    target: "raise-button",
     side: "top",
     advance: "action",
     checkpoint: "flop-hero-raise",
   },
   {
     id: "lesson-turn",
-    icon: "G",
+    icon: "H",
     title: "The turn",
     body:
       "Ellis folded and Jay called. Nothing is owed now, so tap CHECK to see the next letter " +
@@ -190,7 +210,7 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
   },
   {
     id: "lesson-river",
-    icon: "H",
+    icon: "I",
     title: "The river",
     body: "The last shared letter is out. Jay checked again — tap CHECK to close the betting.",
     target: "check",
@@ -200,11 +220,11 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
   },
   {
     id: "lesson-word-build",
-    icon: "I",
+    icon: "J",
     title: "Spell your word",
     body:
       "The Word Window is open. Tap C, L, O, T and H to put them in your word, and drag them " +
-      "into that order: it reads left to right. CHECK unlocks once your rack spells CLOTH.",
+      "into that order: it reads left to right. SUBMIT WORD unlocks once your rack spells CLOTH.",
     target: "rack",
     side: "top",
     advance: "action",
@@ -222,7 +242,7 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
   },
   {
     id: "lesson-word",
-    icon: "J",
+    icon: "K",
     title: "Lock in your word",
     body:
       "Betting is complete. Your rack spells CLOTH. Tap SUBMIT WORD to lock it in. A locked word is final — even if it " +
@@ -234,7 +254,7 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
   },
   {
     id: "lesson-showdown",
-    icon: "K",
+    icon: "L",
     title: "Showdown",
     body:
       "CLOTH scores 19: C 4, L 2, O 1, T 2, H 5×2. When Jay locks in, the best word takes " +

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 
 import type { TurnTimerView } from "@/components/hud/turn-clock";
+import type { LessonControl } from "@/components/onboarding/tours";
 import { CoachTarget } from "@/components/ui/coach";
 import { rackFor } from "@/components/word-builder/strip";
 import { GameButton } from "@/components/ui/game-button";
@@ -16,7 +17,7 @@ import { WordSubmissionControls } from "./word-submission-controls";
 export function BettingControls({
   state,
   amount,
-  locked,
+  live,
   quiet = false,
   waitingOn,
   submission,
@@ -31,8 +32,11 @@ export function BettingControls({
 }: {
   state: BettingState;
   amount: number;
-  /** The row's own actions and the slider are held disabled (`actionsLocked`). */
-  locked: boolean;
+  /**
+   * A lesson's one live control (`liveControl`): every other action in the row is held disabled,
+   * and with `null` all of them are. Omitted, the row is the table's own.
+   */
+  live?: LessonControl | null;
   /** A lesson: FOLD and the wager are drawn quiet beside the big CHECK/CALL. */
   quiet?: boolean;
   submission?: GameScreenState["wordSubmission"];
@@ -72,11 +76,13 @@ export function BettingControls({
   // opens the slider and, once an amount is picked, commits it. Positive amounts are round totals.
   const wagerLabel =
     state.primary === "confirm" ? "SUBMIT WORD" : state.primary === "call" ? "CALL" : "CHECK";
-  const canFold = !locked && state.canFold;
+  const free = live === undefined;
+  const canFold = free && state.canFold;
   const canCheckOrCall =
-    !locked && (state.canCheck || state.callAmount != null);
-  const canWager = !locked && (state.canRaise || state.canBet);
-  const canAllIn = !locked && state.canAllIn;
+    (free || live === "check") && (state.canCheck || state.callAmount != null);
+  const legalWager = state.canRaise || state.canBet;
+  const canWager = (free || live === "raise-button") && legalWager;
+  const canAllIn = (free || live === "raise-button") && state.canAllIn;
   const dirty = amount > 0;
   // All in only when the amount takes the whole stack: a slider capped short of it (the
   // tutorial's 60) still commits a raise at its top.
@@ -89,7 +95,8 @@ export function BettingControls({
     raiseRef.current?.measureInWindow((x, y, width) => onRaiseAnchor?.({ x, y, width }));
 
   // A turn that ends under the slider — the clock, a fold elsewhere — takes the slider with it.
-  const overUnderSlider = raiseOpen && (!canWager || waitingOn !== undefined);
+  // A lesson's lock leaves it open: the slider can be the very control it coaches.
+  const overUnderSlider = raiseOpen && (!legalWager || waitingOn !== undefined);
   useEffect(() => {
     if (overUnderSlider) onRaiseOpenChange(false);
   }, [overUnderSlider, onRaiseOpenChange]);
@@ -129,7 +136,7 @@ export function BettingControls({
         {/* The tutorial's hold keeps the disabled look: a lesson that wants the rack
             alone must not dress its controls up as a live wait. */}
         <WagerButton
-          waitingOn={locked ? undefined : waitingOn}
+          waitingOn={live != null && live !== "check" ? undefined : waitingOn}
           disabled={!canCheckOrCall}
           amount={state.primary === "call" ? formatCompactAmount(state.callAmount ?? 0) : undefined}
           label={wagerLabel}
@@ -171,6 +178,7 @@ export function BettingControls({
         // button grows to its label rather than eliding it.
         style={landscapeButton ? { height: landscapeButton.height, minWidth: landscapeButton.width } : styles.action}
       >
+      <CoachTarget id="raise-button">
       <View ref={raiseRef} onLayout={measureRaise}>
       <GameButton
         amount={raise.amount}
@@ -185,6 +193,7 @@ export function BettingControls({
         variant={raise.variant}
       />
       </View>
+      </CoachTarget>
       </CoachTarget>
     </CoachTarget>
   );

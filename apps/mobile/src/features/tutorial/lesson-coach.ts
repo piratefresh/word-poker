@@ -11,12 +11,12 @@
 
 import { TUTORIAL_SCRIPT } from "@wordpoker/game-rules";
 
-import type { LessonCoachStep, LessonPrep } from "@/components/onboarding/tours";
+import type { LessonCoachStep, LessonControl, LessonPrep } from "@/components/onboarding/tours";
 
 /** Which of the seat's preps are ready right now. */
 export type LessonPrepReady = Readonly<Record<LessonPrep, boolean>>;
 
-const NOTHING_READY: LessonPrepReady = { raise: false, word: false };
+const NOTHING_READY: LessonPrepReady = { slider: false, raise: false, word: false };
 
 export interface LessonCoachView {
   /** The step the coach is on: the requested one, past any action steps already done. */
@@ -51,4 +51,19 @@ export function lessonCoach(
     if (step.prep !== undefined && ready[step.prep]) continue;
     return { index, step: runStep >= at ? step : null };
   }
+}
+
+const LIVE_CONTROLS: readonly string[] = ["check", "raise-button", "raise-slider", "rack"] satisfies LessonControl[];
+
+/**
+ * The one control the felt leaves live under the coach's step: an `action` step's target, and
+ * nothing at all while a card only explains (the player presses its Next) or while the table plays
+ * on toward the next card. The lesson never leaves the player a move it is not coaching.
+ */
+export function lessonLiveControl(step: LessonCoachStep | null): LessonControl | null {
+  if (step === null || step.advance !== "action" || step.target === undefined) return null;
+  if (!LIVE_CONTROLS.includes(step.target)) {
+    throw new Error(`the lesson's step ${step.id} waits on a control the felt cannot leave live: ${step.target}`);
+  }
+  return step.target as LessonControl;
 }
