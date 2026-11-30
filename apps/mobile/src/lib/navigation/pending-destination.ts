@@ -28,8 +28,8 @@ export type Destination =
   | { readonly pathname: "/" }
   | { readonly pathname: "/friends"; readonly params?: { readonly add: string } | { readonly tab: "requests" } }
   | { readonly pathname: "/online" }
-  /** Not from a link: a fresh email sign-up lands in the lesson (STO-1205). */
-  | { readonly pathname: "/tutorial" }
+  /** Not from a link: a fresh email sign-up warms up on the word builder, then plays the lesson (STO-1205, STO-1208). */
+  | { readonly pathname: "/warm-up" }
   | {
       readonly pathname: "/online/[roomId]";
       readonly params: { readonly roomId: string };
