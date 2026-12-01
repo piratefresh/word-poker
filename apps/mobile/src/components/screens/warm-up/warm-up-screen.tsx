@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { TilePlay } from "@wordpoker/contracts";
@@ -94,61 +95,68 @@ function SpellIt({ word }: { word: string }) {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <View style={styles.copy}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {done ? `That's ${word}.` : `Spell ${word}.`}
-        </Text>
-        {done ? (
-          <Text accessibilityLiveRegion="polite" style={styles.coach}>
-            {"Now let's play a real hand."}
+      {/* Fills the screen on a phone held upright; on a short window (a phone on its side, large
+          text) it scrolls, so START THE TUTORIAL can always be reached. Gesture-handler's own
+          scroll view, so a sideways drag on the rack still goes to the tile. */}
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.copy}>
+          <Text accessibilityRole="header" style={styles.title}>
+            {done ? `That's ${word}.` : `Spell ${word}.`}
           </Text>
-        ) : (
-          <CoachCard
-            advance="action"
-            body={
-              ordering
-                ? `Your word reads the rack left to right, so it says ${spelled} now. Drag a tile along the rack, the way the finger shows, until it reads ${word}.`
-                : "Tap a tile to play it into your word, and tap it again to take it back. Follow the finger. The two gold-ringed tiles are yours; the rest are on the table."
-            }
-            icon={ordering ? "2" : "1"}
-            index={ordering ? 1 : 0}
-            kind="coach"
-            title={ordering ? "Put them in order" : "Tap your tiles"}
-            total={2}
-            voice={voice}
-          />
-        )}
-      </View>
-      <WordBuilder
-        community={deal.community}
-        confirmable={false}
-        confirmed={false}
-        onDraft={setPlays}
-        open={!done}
-        plays={plays}
-        privateTiles={deal.privateTiles}
-        reason={null}
-        score={resolution.ok ? scoreWord(resolution.tiles) : null}
-        word={spelled}
-      >
-        <View style={styles.rack}>
-          <WordHand
-            actions={done ? null : <WordShuffleButton />}
-            hint={(geometry) => <FingerHint geometry={geometry} word={word} />}
-          />
+          {done ? (
+            <Text accessibilityLiveRegion="polite" style={styles.coach}>
+              {"Now let's play a real hand."}
+            </Text>
+          ) : (
+            <CoachCard
+              advance="action"
+              body={
+                ordering
+                  ? `Your word reads the rack left to right, so it says ${spelled} now. Drag a tile along the rack, the way the finger shows, until it reads ${word}.`
+                  : "Tap a tile to play it into your word, and tap it again to take it back. Follow the finger. The two gold-ringed tiles are yours; the rest are on the table."
+              }
+              icon={ordering ? "2" : "1"}
+              index={ordering ? 1 : 0}
+              kind="coach"
+              title={ordering ? "Put them in order" : "Tap your tiles"}
+              total={2}
+              voice={voice}
+            />
+          )}
         </View>
-      </WordBuilder>
-      <View style={styles.footer}>
-        {done ? <GoldButton label="START THE TUTORIAL" onPress={toTutorial} testID="warm-up-done" /> : null}
-      </View>
+        <WordBuilder
+          community={deal.community}
+          confirmable={false}
+          // Spelled, the rack locks: no tap and no drag can undo the word the player just made.
+          confirmed={done}
+          onDraft={setPlays}
+          open={!done}
+          plays={plays}
+          privateTiles={deal.privateTiles}
+          reason={null}
+          score={resolution.ok ? scoreWord(resolution.tiles) : null}
+          word={spelled}
+        >
+          <View style={styles.rack}>
+            <WordHand
+              actions={done ? null : <WordShuffleButton />}
+              hint={(geometry) => <FingerHint geometry={geometry} word={word} />}
+            />
+          </View>
+        </WordBuilder>
+        <View style={styles.footer}>
+          {done ? <GoldButton label="START THE TUTORIAL" onPress={toTutorial} testID="warm-up-done" /> : null}
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    backgroundColor: colors.bg,
-    flex: 1,
+  screen: { backgroundColor: colors.bg, flex: 1 },
+  content: {
+    flexGrow: 1,
+    gap: spacing.lg,
     justifyContent: "space-between",
     paddingHorizontal: spacing.gutter,
   },
