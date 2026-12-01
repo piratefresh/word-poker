@@ -19,5 +19,6 @@ export {
   WordHand,
 } from "./word-builder";
 export type { WordBuilderProps, WordDraft } from "./word-builder";
-export type { SwapFlip } from "./strip";
+export type { StripGeometry, SwapFlip } from "./strip";
+export { useWordBuilderScope } from "./word-builder";
 export { WordShuffleButton } from "./shuffle-button";

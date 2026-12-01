@@ -170,6 +170,7 @@ export function RootLayout() {
                 </Stack.Protected>
                 <Stack.Protected guard={authed}>
                   <Stack.Screen name="(tabs)" options={{ orientation: 'portrait' }} />
+                  <Stack.Screen name="warm-up" />
                   <Stack.Screen name="tutorial" />
                   <Stack.Screen name="story" />
                   <Stack.Screen name="story-hand" />

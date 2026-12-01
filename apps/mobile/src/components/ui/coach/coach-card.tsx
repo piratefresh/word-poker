@@ -14,6 +14,7 @@
  */
 
 import { Image, type ImageSource } from "expo-image";
+import { SymbolView } from "expo-symbols";
 import { type ReactElement, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -45,6 +46,8 @@ export interface CoachCardProps {
   /** Whether the step advances on Next, or waits for the player's own action. */
   advance: "next" | "action";
   media?: CoachMedia;
+  /** Set when the step is narrated: whether the voice is on, and the speaker button's toggle. */
+  voice?: { on: boolean; toggle: () => void };
   onNext?: () => void;
   onPrevious?: () => void;
   onClose?: () => void;
@@ -56,6 +59,7 @@ export function CoachCard({
   title,
   body,
   media,
+  voice,
   index,
   total,
   advance,
@@ -77,11 +81,33 @@ export function CoachCard({
     >
       <View style={styles.stampRow}>
         <Text style={styles.stamp}>{coach ? "COACH" : "HELPER"}</Text>
-        {coach ? (
-          <Text style={[styles.stamp, styles.stampCount]} testID="coach-count">
-            {`${index + 1}/${total}`}
-          </Text>
-        ) : null}
+        <View style={styles.stampEnd}>
+          {voice === undefined ? null : (
+            <Pressable
+              accessibilityLabel={voice.on ? "Mute the coach's voice" : "Turn on the coach's voice"}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: voice.on }}
+              hitSlop={10}
+              onPress={voice.toggle}
+              testID="coach-voice"
+            >
+              <SymbolView
+                name={
+                  voice.on
+                    ? { ios: "speaker.wave.2.fill", android: "volume_up", web: "volume_up" }
+                    : { ios: "speaker.slash.fill", android: "volume_off", web: "volume_off" }
+                }
+                size={16}
+                tintColor={palette.gold500}
+              />
+            </Pressable>
+          )}
+          {coach ? (
+            <Text style={[styles.stamp, styles.stampCount]} testID="coach-count">
+              {`${index + 1}/${total}`}
+            </Text>
+          ) : null}
+        </View>
       </View>
 
       <View style={styles.titleRow}>
@@ -202,6 +228,11 @@ const styles = StyleSheet.create({
   },
   stampCount: {
     opacity: 0.8,
+  },
+  stampEnd: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
   },
   titleRow: {
     alignItems: "center",

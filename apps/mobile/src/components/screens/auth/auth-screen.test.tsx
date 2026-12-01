@@ -225,9 +225,9 @@ describe("create account", () => {
     await waitFor(() => expect(mockSignUpEmail).toHaveBeenCalled());
   }
 
-  it("lands a new account in the tutorial (STO-1205)", async () => {
+  it("lands a new account in the word builder warm-up (STO-1205, STO-1208)", async () => {
     await submitFreshAccount();
-    await waitFor(() => expect(takeDestination()).toEqual({ pathname: "/tutorial" }));
+    await waitFor(() => expect(takeDestination()).toEqual({ pathname: "/warm-up" }));
   });
 
   it("lets a link that was waiting for the sign-up win over the tutorial", async () => {

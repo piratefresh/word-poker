@@ -119,6 +119,7 @@ export interface LessonCoachStep extends CoachStep {
 export const LESSON_TOUR: readonly LessonCoachStep[] = [
   {
     id: "lesson-table",
+    voice: require("../../../assets/sounds/coach/lesson-table.mp3"),
     icon: "A",
     title: "Your seat",
     body:
@@ -130,6 +131,7 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
   },
   {
     id: "lesson-rack",
+    voice: require("../../../assets/sounds/coach/lesson-rack.mp3"),
     icon: "B",
     title: "Your tiles",
     body:
@@ -141,6 +143,7 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
   },
   {
     id: "lesson-call",
+    voice: require("../../../assets/sounds/coach/lesson-call.mp3"),
     icon: "C",
     title: "Call the blind",
     body:
@@ -150,9 +153,11 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
     side: "top",
     advance: "action",
     checkpoint: "preflop-hero-call",
+    gesture: "tap",
   },
   {
     id: "lesson-flop",
+    voice: require("../../../assets/sounds/coach/lesson-flop.mp3"),
     icon: "D",
     title: "The flop",
     body:
@@ -165,17 +170,20 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
   },
   {
     id: "lesson-raise-open",
+    voice: require("../../../assets/sounds/coach/lesson-raise-open.mp3"),
     icon: "E",
     title: "Raise",
-    body: "Jay bet 20. With a word that strong, raise: tap RAISE to open the slider.",
+    body: "Jay bet 20. We have a stronger word, so let's raise: tap RAISE to open the slider.",
     target: "raise-button",
     side: "top",
     advance: "action",
     checkpoint: "flop-hero-raise",
     prep: "slider",
+    gesture: "tap",
   },
   {
     id: "lesson-raise-amount",
+    voice: require("../../../assets/sounds/coach/lesson-raise-amount.mp3"),
     icon: "F",
     title: "Pick the amount",
     body:
@@ -185,9 +193,12 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
     advance: "action",
     checkpoint: "flop-hero-raise",
     prep: "raise",
+    // Up the slider from MIN to the top, along its thumb.
+    gesture: { from: [0.19, 0.92], to: [0.19, 0.1] },
   },
   {
     id: "lesson-raise",
+    voice: require("../../../assets/sounds/coach/lesson-raise.mp3"),
     icon: "G",
     title: "Make the raise",
     body: "Now tap CONFIRM $60 to put your 60 in.",
@@ -195,9 +206,11 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
     side: "top",
     advance: "action",
     checkpoint: "flop-hero-raise",
+    gesture: "tap",
   },
   {
     id: "lesson-turn",
+    voice: require("../../../assets/sounds/coach/lesson-turn.mp3"),
     icon: "H",
     title: "The turn",
     body:
@@ -207,9 +220,11 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
     side: "top",
     advance: "action",
     checkpoint: "turn-hero-check",
+    gesture: "tap",
   },
   {
     id: "lesson-river",
+    voice: require("../../../assets/sounds/coach/lesson-river.mp3"),
     icon: "I",
     title: "The river",
     body: "The last shared letter is out. Jay checked again — tap CHECK to close the betting.",
@@ -217,14 +232,16 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
     side: "top",
     advance: "action",
     checkpoint: "river-hero-check",
+    gesture: "tap",
   },
   {
     id: "lesson-word-build",
+    voice: require("../../../assets/sounds/coach/lesson-word-build.mp3"),
     icon: "J",
     title: "Spell your word",
     body:
-      "The Word Window is open. Tap C, L, O, T and H to put them in your word, and drag them " +
-      "into that order: it reads left to right. SUBMIT WORD unlocks once your rack spells CLOTH.",
+      "Final stage: build your word. Tap C, L, O, T and H, then drag them into that order, " +
+      "left to right. SUBMIT WORD unlocks once your rack spells CLOTH.",
     target: "rack",
     side: "top",
     advance: "action",
@@ -242,6 +259,7 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
   },
   {
     id: "lesson-word",
+    voice: require("../../../assets/sounds/coach/lesson-word.mp3"),
     icon: "K",
     title: "Lock in your word",
     body:
@@ -251,9 +269,11 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
     side: "top",
     advance: "action",
     checkpoint: "window-hero-word",
+    gesture: "tap",
   },
   {
     id: "lesson-showdown",
+    voice: require("../../../assets/sounds/coach/lesson-showdown.mp3"),
     icon: "L",
     title: "Showdown",
     body:

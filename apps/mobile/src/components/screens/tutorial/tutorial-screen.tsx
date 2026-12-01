@@ -7,10 +7,9 @@ import type { Dictionary } from "@wordpoker/game-rules";
 import { FREE_PLAY } from "@/components/hud";
 import { HELPER_TOUR } from "@/components/onboarding/tours";
 import { GameScreen } from "@/components/screens/game/game-screen";
-import { ResultsScreen } from "@/components/screens/results/results-screen";
 import { SimpleWinResultOverlay } from "@/components/screens/results/simple-win-result-overlay";
 import { useSimpleWinCelebration } from "@/components/screens/results/use-simple-win-celebration";
-import { CoachProvider, useCoachTour } from "@/components/ui/coach";
+import { CoachProvider, useCoachTour, useCoachVoice } from "@/components/ui/coach";
 import {
   WordBuilder,
   WordCheckButton,
@@ -27,8 +26,8 @@ import { TUTORIAL_DONE, writeItem } from "@/lib/storage/claim-store";
  * at the real controls.
  *
  * Nothing here is a copy of the game. The felt is `GameScreen`, the rack and the draft are the
- * shared word builder, the action row is the felt's own, and the payoff is the results surface —
- * the same pieces `/offline` assembles. What the lesson adds is `useTutorialGame`: the scripted
+ * shared word builder, the action row is the felt's own, and the payoff is the win celebration —
+ * the same pieces `/offline` assembles. Its Continue takes the player home. What the lesson adds is `useTutorialGame`: the scripted
  * deal and opponents, and a clock that stands still while the coach explains. The felt's How to
  * play still opens its tour of the controls, and holds the lesson while it is up.
  *
@@ -54,8 +53,9 @@ function TutorialTable({ dictionary }: { dictionary: Dictionary }) {
   const help = useCoachTour("helper", HELPER_TOUR);
   const lesson = useTutorialGame({ dictionary, paused: help.tour !== null });
   const { game, words, results } = lesson;
-  const { active: celebratingWin, complete: finishWinCelebration } =
-    useSimpleWinCelebration(results);
+  const { active: celebratingWin } = useSimpleWinCelebration(results);
+  // The lesson's last word, said over the win: what the player just learned, in one line.
+  useCoachVoice(celebratingWin ? WIN_VOICE : undefined);
   const finished = game.phase === "payout" && results !== null;
   useEffect(() => {
     if (finished) writeItem(TUTORIAL_DONE, "1");
@@ -88,12 +88,9 @@ function TutorialTable({ dictionary }: { dictionary: Dictionary }) {
           clockHeld={lesson.held}
           game={game}
           winOverlay={
+            // The lesson ends on the win: its Continue goes home, with no results table to read.
             celebratingWin && results !== null ? (
-              <SimpleWinResultOverlay
-                key={results.hand}
-                onComplete={finishWinCelebration}
-                snapshot={results}
-              />
+              <SimpleWinResultOverlay key={results.hand} onComplete={leave} snapshot={results} />
             ) : null
           }
           onAllIn={lesson.allIn}
@@ -119,14 +116,12 @@ function TutorialTable({ dictionary }: { dictionary: Dictionary }) {
           }
         />
       </CoachProvider>
-      {/* The lesson's payoff is the real one: the settled hand, its words and its pot. Its deal
-          replays the lesson from the start (STO-510 grows this into the hand-off to practice). */}
-      {finished && !celebratingWin ? (
-        <ResultsScreen onDeal={lesson.restart} onExit={leave} snapshot={results} />
-      ) : null}
     </WordBuilder>
   );
 }
+
+/** "You won! Welcome to Word Poker. Best word takes the pot." (Relative: Jest maps `@/` to `src/`.) */
+const WIN_VOICE: number = require("../../../../assets/sounds/coach/lesson-win.mp3");
 
 /** A deep link can land here with nothing behind it, so fall back to home. */
 function leave() {
