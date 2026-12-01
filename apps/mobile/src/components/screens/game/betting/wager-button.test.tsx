@@ -98,26 +98,13 @@ test("a wait with no acting seat names nobody", async () => {
   expect(view.getByRole("button", { name: "Waiting" })).toBeTruthy();
 });
 
-test("the turn arriving cues a haptic once per turn, silently", async () => {
+test("the turn arriving is left to the table's turn alerts: no haptic, no cue", async () => {
   const onPress = jest.fn();
   const view = await render(
     <WagerButton label="CHECK" onPress={onPress} waitingOn={{ name: "Aria", view: WAITING_VIEW }} />,
   );
-  // The wait moves to another seat — still a wait, so still no cue.
-  await view.rerender(<WagerButton label="CHECK" onPress={onPress} waitingOn={{ name: "Bo", view: WAITING_VIEW }} />);
+  await view.rerender(<WagerButton label="CHECK" onPress={onPress} />);
   expect(haptic).not.toHaveBeenCalled();
-
-  await view.rerender(<WagerButton label="CHECK" onPress={onPress} />);
-  expect(haptic).toHaveBeenCalledTimes(1);
-
-  // Re-renders on the hero's own turn never re-fire it.
-  await view.rerender(<WagerButton label="CHECK" onPress={onPress} />);
-  expect(haptic).toHaveBeenCalledTimes(1);
-
-  // A later turn is cued again — once per turn, not once ever.
-  await view.rerender(<WagerButton label="CHECK" onPress={onPress} waitingOn={{ name: "Aria", view: WAITING_VIEW }} />);
-  await view.rerender(<WagerButton label="CHECK" onPress={onPress} />);
-  expect(haptic).toHaveBeenCalledTimes(2);
   expect(cue().play).not.toHaveBeenCalled();
 });
 

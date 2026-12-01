@@ -1,4 +1,3 @@
-import { createAudioPlayer, type AudioPlayer } from "expo-audio";
 import { Pressable, StyleSheet, Text as RNText, View } from "react-native";
 import Animated, {
   Easing,
@@ -16,6 +15,7 @@ import type { TurnTimerView } from "@/components/hud/turn-clock";
 import { ArcadeDigits } from "@/components/hud/top-bar/arcade-digits";
 import { haptic } from "@/components/word-builder/haptics";
 import { fonts, opacity } from "@/constants/theme";
+import { playSound } from "@/lib/feedback/sound";
 import { webTestID } from "@/lib/ui/web-id";
 
 import { WagerArt } from "./wager-art";
@@ -27,16 +27,6 @@ const ART_SIZE = 1280;
 /** How far below the old housing's face the Rive button's face sits, in lettering units. */
 const FACE_DROP = 90;
 const EASING = Easing.out(Easing.cubic);
-
-// Shared across mounts and never released: a button unmounting mid-sound (the hand ending) would
-// otherwise abort the pending play, which expo-audio's web player leaves unhandled. Created on the
-// first press, so static web rendering never builds an Audio element.
-const players = new Map<number, AudioPlayer>();
-function sound(source: number): AudioPlayer {
-  let player = players.get(source);
-  if (!player) players.set(source, (player = createAudioPlayer(source)));
-  return player;
-}
 
 /** The lettering's two homes: above an amount (or a waited-on name), or centred on a bare face. */
 const ARC_AMOUNT = "M 340 445 Q 640 335 940 445";
@@ -114,7 +104,7 @@ export function WagerButton({
   // The pop-in marks the hero's turn arriving — once per turn, never per re-render: the ref holds
   // whether the table was waiting elsewhere, so only the crossing fires it, and a wait that
   // merely changes seats crosses nothing. A wait that ends in the tutorial's hold (disabled) is
-  // not a turn arriving.
+  // not a turn arriving. The turn's chime and pulse are the table's (`useTurnAlerts`), not the button's.
   useEffect(() => {
     const arrived = wasOffTurn.current && !offTurn && !disabled;
     wasOffTurn.current = offTurn;
@@ -125,21 +115,13 @@ export function WagerButton({
         withTiming(1, { duration: 220, easing: Easing.out(Easing.back(1.7)) }),
       ));
     }
-    haptic("settle");
   }, [offTurn, disabled, reduceMotion, pop]);
 
   function handlePress() {
     if (offTurn) {
       // The wait answers a tap — a light shake and the not-your-turn sound — but sends nothing.
       if (!reduceMotion) shake.set(wiggle(1));
-      if (soundEnabled) {
-        try {
-          const cuePlayer = sound(YOUR_TURN);
-          cuePlayer.volume = 0.5;
-          void cuePlayer.seekTo(0).catch(() => {});
-          cuePlayer.play();
-        } catch {}
-      }
+      if (soundEnabled) playSound(YOUR_TURN, 0.5);
       return;
     }
     if (disabled) return;
@@ -147,16 +129,8 @@ export function WagerButton({
       shake.set(withDelay(70, wiggle(1.5)));
       haptic("settle");
     }
-    if (soundEnabled) {
-      // Feedback is optional: a refused audio session must never prevent a wager.
-      try {
-        const player = sound(CLICK);
-        // Expo's native AudioPlayer exposes volume through an imperative setter.
-        player.volume = 0.45;
-        void player.seekTo(0).catch(() => {});
-        player.play();
-      } catch {}
-    }
+    // Feedback is optional: a refused audio session never prevents a wager.
+    if (soundEnabled) playSound(CLICK, 0.45);
     onPress?.();
   }
 

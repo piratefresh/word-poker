@@ -27,8 +27,10 @@ import Svg, {
 import {
   hangsModeTag,
   Hud,
+  inFinalSeconds,
   TurnClockProvider,
   useHudChromeHeight,
+  useTurnAlerts,
   type BalanceView,
 } from "@/components/hud";
 import { MODE_TAG_BLOCK } from "@/components/hud/top-bar/banner";
@@ -313,6 +315,8 @@ function GameScreenBody({
     !waiting &&
     game.players.find((player) => player?.isHero)?.status === "your-turn";
   const rowIsHeros = heroActing || game.betting.primary === "confirm";
+  // The hero's clock chimes, pulses and beeps (STO-1111); the tutorial's coached turns stay quiet.
+  useTurnAlerts(view, rowIsHeros && !waiting && !lesson);
 
   const goBack = useCallback(() => {
     if (onBack) onBack();
@@ -609,6 +613,7 @@ function GameScreenBody({
                   tabletop
                   timed={game.wordSubmission != null && !waiting && !lesson}
                   turnProgress={waiting || lesson ? undefined : view.elapsedFraction}
+                  turnUrgent={inFinalSeconds(view)}
                 />
               )}
               // The seats scale with the felt and, at up to four, sit inside the table — avatars

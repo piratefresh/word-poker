@@ -32,6 +32,7 @@ import { webTestID } from "@/lib/ui/web-id";
 
 import { FELT, FeltPill, Panel, Row, SectionLabel, SmallGoldButton } from "./account-card";
 import { DeleteAccount } from "./delete-account";
+import { FeedbackSettings } from "./feedback-settings";
 import { NotificationSettings } from "./notification-settings";
 
 /** Better Auth's provider ids, as the player knows them. */
@@ -323,6 +324,7 @@ export function AccountSettings({ onDismiss }: { onDismiss: () => void }) {
             </View>
           ) : null}
 
+          <FeedbackSettings onSaved={() => flash("SAVED")} />
           {isGuest ? null : <NotificationSettings onSaved={() => flash("SAVED")} />}
 
           <Pressable
