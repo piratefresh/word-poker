@@ -61,3 +61,27 @@ export function dealWarmUp(word: string, rng: () => number): WarmUpDeal {
 function spell(tiles: readonly Tile[]): string {
   return tiles.map((tile) => tile.letter).join("");
 }
+
+/** What the warm-up's pointer shows next, by place in the strip: a tile to tap, or one to drag. */
+export type WarmUpMove =
+  | { readonly kind: "tap"; readonly at: number }
+  | { readonly kind: "drag"; readonly from: number; readonly to: number };
+
+/**
+ * The next thing to show the player on the rack, given its tiles left to right and which the word
+ * holds. Every letter is the word's, so the tiles not played yet come first, leftmost first; once
+ * all are played, the first place that reads wrong takes the nearest tile to its right carrying
+ * the letter it needs — the strip inserts, so that one drag settles the place. `null` once it spells.
+ */
+export function nextWarmUpMove(
+  strip: readonly { readonly letter: string; readonly held: boolean }[],
+  word: string,
+): WarmUpMove | null {
+  const unplayed = strip.findIndex((tile) => !tile.held);
+  if (unplayed !== -1) return { kind: "tap", at: unplayed };
+
+  const to = strip.findIndex((tile, index) => tile.letter !== word[index]);
+  if (to === -1) return null;
+  const from = strip.findIndex((tile, index) => index > to && tile.letter === word[to]);
+  return from === -1 ? null : { kind: "drag", from, to };
+}

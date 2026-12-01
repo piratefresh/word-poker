@@ -3,6 +3,7 @@ import type { JSX, ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Pressable,
+  StyleSheet,
   Text,
   useWindowDimensions,
   View,
@@ -394,7 +395,13 @@ export function TileStrip({
   onPick,
   flip = null,
   places = 0,
+  hint,
 }: {
+  /**
+   * A coaching layer drawn over the tiles, in the row's own places — place `i` sits at
+   * `i * step` — so a pointer drawn there lands on the tile it means. Takes no touch.
+   */
+  hint?: (geometry: StripGeometry) => ReactNode;
   /** The tiles in the seat's order. */
   strip: readonly StripEntry[];
   /**
@@ -568,9 +575,20 @@ export function TileStrip({
             </View>
           ))
         )}
+        {hint === undefined ? null : (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            {hint({ rack, step })}
+          </View>
+        )}
       </View>
     </View>
   );
+}
+
+/** Where the strip lays its places: place `i` at `i * step`, each `rack.itemWidth` wide. */
+export interface StripGeometry {
+  readonly rack: RackGeometry;
+  readonly step: number;
 }
 
 /**

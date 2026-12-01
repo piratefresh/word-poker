@@ -33,6 +33,7 @@ import {
   TileStrip,
   useStripOrder,
   type StripEntry,
+  type StripGeometry,
   type SwapFlip,
 } from "./strip";
 import { HOLDER } from "./rack-holder-box";
@@ -325,7 +326,10 @@ export function WordBuilder({
 export function WordHand({
   actions,
   footer,
+  hint,
 }: {
+  /** A coaching layer over the tiles, laid out in the strip's places (see `TileStrip`). */
+  hint?: (geometry: StripGeometry) => ReactNode;
   /** A mode's own readout under the tiles, inside the tray (a story hand's score meter). */
   footer?: ReactNode;
   /** The word's controls — shuffle and check — centred in a row under the slots. */
@@ -368,6 +372,7 @@ export function WordHand({
       <TileStrip
         flip={swapFlip}
         held={held}
+        hint={hint}
         live={live}
         onPick={pickTile}
         onReorder={reorder}

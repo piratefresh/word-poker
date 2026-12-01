@@ -2,7 +2,11 @@ import { createRng } from "@wordpoker/game-rules";
 
 import { testDictionary } from "@/test-support/dictionary-fixtures";
 
-import { dealWarmUp, warmUpLetters, warmUpWordError } from "./warm-up";
+import { dealWarmUp, nextWarmUpMove, warmUpLetters, warmUpWordError } from "./warm-up";
+
+/** A strip from its letters, with the held ones in lower case. */
+const rack = (letters: string) =>
+  [...letters].map((letter) => ({ letter: letter.toUpperCase(), held: letter === letter.toLowerCase() }));
 
 const dictionary = testDictionary(["CAT", "POKER", "MONSTER", "AAA"]);
 
@@ -26,6 +30,21 @@ describe("warmUpWordError", () => {
 
   it("refuses a word the dictionary does not hold", () => {
     expect(warmUpWordError("POKRE", dictionary)).toBe("Not in our dictionary, try another");
+  });
+});
+
+describe("nextWarmUpMove", () => {
+  it("points at the leftmost tile not played yet", () => {
+    expect(nextWarmUpMove(rack("dSCRA"), "CARDS")).toEqual({ kind: "tap", at: 1 });
+  });
+
+  it("drags the letter the first wrong place needs, once every tile is in", () => {
+    expect(nextWarmUpMove(rack("dscra"), "CARDS")).toEqual({ kind: "drag", from: 2, to: 0 });
+    expect(nextWarmUpMove(rack("cdsra"), "CARDS")).toEqual({ kind: "drag", from: 4, to: 1 });
+  });
+
+  it("has nothing to show once the rack spells the word", () => {
+    expect(nextWarmUpMove(rack("cards"), "CARDS")).toBeNull();
   });
 });
 

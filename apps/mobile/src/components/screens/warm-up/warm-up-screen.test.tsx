@@ -61,6 +61,8 @@ describe("<WarmUpScreen />", () => {
     await render(<WarmUpScreen />);
     await pick("poker");
     expect(screen.getByText("Spell POKER.")).toBeOnTheScreen();
+    expect(screen.getByText("Tap your tiles")).toBeOnTheScreen();
+    expect(screen.getByTestId("coach-hand")).toBeOnTheScreen();
     expect(screen.queryByText("START THE TUTORIAL")).toBeNull();
 
     for (let index = 0; index < 5; index += 1) {
@@ -68,17 +70,19 @@ describe("<WarmUpScreen />", () => {
     }
 
     expect(screen.getByText("That's POKER.")).toBeOnTheScreen();
+    expect(screen.queryByTestId("coach-hand")).toBeNull();
     await fireEvent.press(screen.getByText("START THE TUTORIAL"));
     expect(router.replace).toHaveBeenCalledWith("/tutorial");
   });
 
-  it("is not spelled by taps alone when the tiles are out of order", async () => {
+  it("asks for a drag once every tile is in but out of order", async () => {
     mockShuffled = true;
     await render(<WarmUpScreen />);
     await pick("poker");
     for (let index = 0; index < 5; index += 1) {
       await fireEvent.press(screen.getByTestId(`word-builder-tile-warm-up-${index}`));
     }
+    expect(screen.getByText("Put them in order")).toBeOnTheScreen();
     expect(screen.queryByText("START THE TUTORIAL")).toBeNull();
   });
 });

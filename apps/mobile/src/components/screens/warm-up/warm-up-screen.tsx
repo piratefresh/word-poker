@@ -7,6 +7,7 @@ import type { TilePlay } from "@wordpoker/contracts";
 import { resolveSubmission, scoreWord, spellSubmission } from "@wordpoker/game-rules";
 
 import { AuthShell, CardNote, Field, FooterLine, GoldButton as CardButton } from "@/components/screens/auth/auth-shell";
+import { CoachCard, useCoachVoice } from "@/components/ui/coach";
 import { GoldButton } from "@/components/ui/gold-button";
 import { WordBuilder, WordHand, WordShuffleButton } from "@/components/word-builder";
 import { colors, fonts, fontSize, spacing } from "@/constants/theme";
@@ -19,6 +20,8 @@ import {
   WARM_UP_MIN_LETTERS,
 } from "@/features/warm-up/warm-up";
 
+import { FingerHint } from "./finger-hint";
+
 /**
  * The word builder warm-up (STO-1208): a fresh email sign-up picks a word, spells it on the real
  * builder, then plays the tutorial hand. Shown once, on the way in; nothing marks it done.
@@ -29,6 +32,12 @@ export function WarmUpScreen() {
 }
 
 const toTutorial = () => router.replace("/tutorial");
+
+/** The coach's two lines, read aloud (relative, not `@/assets`: Jest maps `@/` to `src/` alone). */
+const VOICE = {
+  tap: require("../../../../assets/sounds/coach/warm-up-tap.mp3"),
+  order: require("../../../../assets/sounds/coach/warm-up-order.mp3"),
+} satisfies Record<string, number>;
 
 function PickWord({ onPick }: { onPick: (word: string) => void }) {
   const dictionary = useDictionary();
@@ -79,6 +88,9 @@ function SpellIt({ word }: { word: string }) {
   const spelled = spellSubmission({ available, submission });
   const resolution = resolveSubmission({ available, submission });
   const done = spelled === word;
+  // Every tile is in the word, so what's left is the order: the word reads the rack left to right.
+  const ordering = !done && plays.length === word.length;
+  const voice = useCoachVoice(done ? undefined : ordering ? VOICE.order : VOICE.tap);
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -86,11 +98,26 @@ function SpellIt({ word }: { word: string }) {
         <Text accessibilityRole="header" style={styles.title}>
           {done ? `That's ${word}.` : `Spell ${word}.`}
         </Text>
-        <Text accessibilityLiveRegion="polite" style={styles.coach}>
-          {done
-            ? "Now let's play a real hand."
-            : "Drag the tiles into order, then tap each one to play it. The two gold-ringed tiles are yours; the rest are on the table."}
-        </Text>
+        {done ? (
+          <Text accessibilityLiveRegion="polite" style={styles.coach}>
+            {"Now let's play a real hand."}
+          </Text>
+        ) : (
+          <CoachCard
+            advance="action"
+            body={
+              ordering
+                ? `Your word reads the rack left to right, so it says ${spelled} now. Drag a tile along the rack, the way the finger shows, until it reads ${word}.`
+                : "Tap a tile to play it into your word, and tap it again to take it back. Follow the finger. The two gold-ringed tiles are yours; the rest are on the table."
+            }
+            icon={ordering ? "2" : "1"}
+            index={ordering ? 1 : 0}
+            kind="coach"
+            title={ordering ? "Put them in order" : "Tap your tiles"}
+            total={2}
+            voice={voice}
+          />
+        )}
       </View>
       <WordBuilder
         community={deal.community}
@@ -105,7 +132,10 @@ function SpellIt({ word }: { word: string }) {
         word={spelled}
       >
         <View style={styles.rack}>
-          <WordHand actions={done ? null : <WordShuffleButton />} />
+          <WordHand
+            actions={done ? null : <WordShuffleButton />}
+            hint={(geometry) => <FingerHint geometry={geometry} word={word} />}
+          />
         </View>
       </WordBuilder>
       <View style={styles.footer}>

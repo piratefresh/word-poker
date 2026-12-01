@@ -33,6 +33,8 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import { duration, palette } from "@/constants/theme";
 
 import { CoachCard, type CoachKind, type CoachMedia } from "./coach-card";
+import { CoachHand } from "./coach-hand";
+import { useCoachVoice } from "./coach-voice";
 import { placeCoachCard, type CoachSide, type Rect, type Size } from "./placement";
 
 /** One step of a tour. */
@@ -51,7 +53,19 @@ export interface CoachStep {
   advance: "next" | "action";
   /** A short looping clip of the move the step teaches, drawn above its copy. */
   media?: CoachMedia;
+  /**
+   * A hand on the target showing the move (STO-1208): `tap` presses low in its middle; a drag carries
+   * from one point to another, each given as fractions of the target's width and height.
+   */
+  gesture?: CoachGesture;
+  /** The step read aloud: a bundled clip (`require` of an mp3), played as the step opens. */
+  voice?: number;
 }
+
+/** Where on its target a step's hand plays: a tap in the middle, or a drag between two points. */
+export type CoachGesture =
+  | "tap"
+  | { readonly from: readonly [number, number]; readonly to: readonly [number, number] };
 
 /** The tour on screen, or `null` for none. */
 export interface CoachTour {
@@ -148,6 +162,7 @@ export function CoachProvider({
 
   const step = tour === null ? undefined : tour.steps[tour.index];
   const targetId = step?.target;
+  const voice = useCoachVoice(step?.voice);
 
   // Measured in window coordinates and taken relative to the provider, so the card lands on the
   // target whatever sits between them. Re-run when the step changes, a target lays out again, or
@@ -187,6 +202,9 @@ export function CoachProvider({
         {tour !== null && step !== undefined ? (
           <View pointerEvents="box-none" style={styles.overlay}>
             {rect !== null && container !== null ? <Shade container={container} rect={rect} /> : null}
+            {rect !== null && step.gesture !== undefined ? (
+              <GestureHand gesture={step.gesture} key={`hand-${step.id}`} rect={rect} />
+            ) : null}
             {/* Measured hidden, then placed. The fade is on a view of its own, mounted once the
                 card is placed: on Android an entering animation on the view that carries the
                 hidden opacity fades it to that 0 and keeps it there. */}
@@ -213,6 +231,7 @@ export function CoachProvider({
                   total={tour.steps.length}
                   {...(step.icon === undefined ? {} : { icon: step.icon })}
                   {...(step.media === undefined ? {} : { media: step.media })}
+                  {...(step.voice === undefined ? {} : { voice })}
                   {...(tour.onNext === undefined ? {} : { onNext: tour.onNext })}
                   {...(tour.onPrevious === undefined ? {} : { onPrevious: tour.onPrevious })}
                   {...(tour.onClose === undefined ? {} : { onClose: tour.onClose })}
@@ -290,6 +309,13 @@ export function CoachTarget({
       {children}
     </View>
   );
+}
+
+/** A step's gesture, played by the hand on its target's rect. */
+function GestureHand({ gesture, rect }: { gesture: CoachGesture; rect: Rect }): ReactElement {
+  const at = ([fx, fy]: readonly [number, number]) => ({ x: rect.x + rect.width * fx, y: rect.y + rect.height * fy });
+  // A tap lands low on the control, so its label still reads above the hand.
+  return gesture === "tap" ? <CoachHand from={at([0.5, 0.7])} /> : <CoachHand from={at(gesture.from)} to={at(gesture.to)} />;
 }
 
 /** The dimmed screen around the target, in four bands; every touch passes through. */
