@@ -173,7 +173,7 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
     voice: require("../../../assets/sounds/coach/lesson-raise-open.mp3"),
     icon: "E",
     title: "Raise",
-    body: "Jay bet 20. With a word that strong, raise: tap RAISE to open the slider.",
+    body: "Jay bet 20. We have a stronger word, so let's raise: tap RAISE to open the slider.",
     target: "raise-button",
     side: "top",
     advance: "action",
@@ -240,8 +240,8 @@ export const LESSON_TOUR: readonly LessonCoachStep[] = [
     icon: "J",
     title: "Spell your word",
     body:
-      "The Word Window is open. Tap C, L, O, T and H to put them in your word, and drag them " +
-      "into that order: it reads left to right. SUBMIT WORD unlocks once your rack spells CLOTH.",
+      "Final stage: build your word. Tap C, L, O, T and H, then drag them into that order, " +
+      "left to right. SUBMIT WORD unlocks once your rack spells CLOTH.",
     target: "rack",
     side: "top",
     advance: "action",
