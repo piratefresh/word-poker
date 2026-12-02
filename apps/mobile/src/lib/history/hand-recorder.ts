@@ -30,6 +30,8 @@ export class OfflineHandRecorder {
       "playerId" in action && action.playerId !== "hero" ? "bot" : "player";
     this.actions.push({ sequence: this.actions.length, atMs, source, action });
     if (next.phase !== "payout" || previous.phase === "payout") return null;
+    // A hand the hero sat out (STO-1110) is the bots' hand, not the hero's history.
+    if (this.dealt.seats.some((seat) => seat.id === "hero" && seat.sittingOut && seat.stack > 0)) return null;
     return {
       version: HAND_RECORD_VERSION, sessionId: this.sessionId, handNo: next.hand,
       mode: "offline", ranked: false, startedAtMs: this.startedAtMs, endedAtMs: atMs,
@@ -44,6 +46,7 @@ export class OfflineHandRecorder {
         playerId: seat.id, userId: seat.id === "hero" ? this.ownerId : null,
         name: seat.id === "hero" ? "You" : seat.id[0].toUpperCase() + seat.id.slice(1),
         initialStack: seat.stack + seat.committedHand,
+        ...(seat.sittingOut && seat.stack > 0 ? { sittingOut: true as const } : {}),
       })),
       actions: [...this.actions], summary: summarizeHand(next),
     };

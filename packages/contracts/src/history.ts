@@ -20,6 +20,11 @@ export interface HandRecordSeat {
   readonly userId: string | null;
   readonly name: string;
   readonly initialStack: number;
+  /**
+   * The seat kept its place and its chips but was not dealt in: it sat the hand out (STO-1110).
+   * Absent for every seat that was dealt in, and for a busted seat (its stack of 0 says so).
+   */
+  readonly sittingOut?: true;
 }
 
 export interface HandRecordConfig {
@@ -168,7 +173,8 @@ export function isHandRecord(value: unknown): value is HandRecord {
   const seatIds = new Set<string>();
   for (const seat of value.seats) {
     if (!object(seat) || !text(seat.playerId) || seatIds.has(seat.playerId) ||
-        (seat.userId !== null && !text(seat.userId)) || !text(seat.name, 64) || !integer(seat.initialStack)) return false;
+        (seat.userId !== null && !text(seat.userId)) || !text(seat.name, 64) || !integer(seat.initialStack) ||
+        (seat.sittingOut !== undefined && seat.sittingOut !== true)) return false;
     seatIds.add(seat.playerId);
   }
   if (!Array.isArray(value.actions) || value.actions.length === 0 || value.actions.length > HAND_RECORD_MAX_ACTIONS) return false;

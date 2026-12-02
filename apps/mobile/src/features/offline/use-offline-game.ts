@@ -43,6 +43,13 @@ import {
   BettingRejectionError,
   DEFAULT_STAKES,
   PowerRejectionError,
+  SEATED,
+  afterDeal,
+  afterOwnAction,
+  afterTurnTimeout,
+  chooseSitOut,
+  dealtInNext,
+  nextHandAt as nextHandAtFor,
   WordRejectionError,
   availableTiles,
   canUsePower,
@@ -144,8 +151,25 @@ export interface OfflineGame {
    * nothing on screen follows it (STO-380).
    */
   results: ResultsSnapshot | null;
-  /** Starts the next hand. Only legal once the current hand has paid out. */
+  /**
+   * Starts the next hand. Only legal once the current hand has paid out. Ordinary offline play
+   * deals it on its own too (STO-1110): this is the results screen's "deal now".
+   */
   deal: () => void;
+  /** When the table deals the next hand on its own (STO-1110), or null when none is scheduled. */
+  nextHandAt: number | null;
+  /**
+   * The results surface is up: start the next hand's clock (results hold, then the countdown).
+   * Offline the clock waits for the results the hero actually sees, so a win celebration that
+   * holds for its Continue is not cut short. Called once per paid-out hand; later calls are no-ops.
+   */
+  armNextHand: () => void;
+  /** The hero sits the next hand out — its own toggle, or the table's after two expired turns. */
+  sitOutNext: boolean;
+  /** The hero is sitting this hand out: chips at the table, no tiles, no turn. */
+  sittingOut: boolean;
+  /** "Sit out next hand"; `false` deals the hero back in. */
+  setSitOut: (sitOut: boolean) => void;
   /** Surrenders the hand (§22). */
   fold: () => void;
   /** Passes when nothing is owed; the engine refuses it while facing a bet. */
@@ -201,6 +225,9 @@ export interface OfflineGame {
   /** Restarts the session: fresh Table Stacks, a fresh seed, hand 1. */
   newGame: () => void;
 }
+
+/** The hero's own betting actions: what says the seat is not idle (STO-1110). */
+const HERO_BETTING: ReadonlySet<OfflineAction["type"]> = new Set(["fold", "check", "call", "bet", "raise", "allIn"]);
 
 /**
  * The longest delay a timer can hold. `setTimeout` takes a 32-bit signed delay, so anything past
@@ -277,6 +304,16 @@ export function useOfflineGame({
   }, [session]);
   const now = useCallback(() => sessionRef.current?.now() ?? Date.now(), []);
   const held = session?.held ?? false;
+  // Continuous play (STO-1110) is ordinary offline play's: a tutorial or story table keeps its own
+  // pacing, and deals only when its seat asks.
+  const continuous = session === undefined;
+  const [presence, setPresence] = useState(SEATED);
+  const presenceRef = useRef(presence);
+  useEffect(() => { presenceRef.current = presence; }, [presence]);
+  const updatePresence = useCallback((next: (current: typeof SEATED) => typeof SEATED) => {
+    presenceRef.current = next(presenceRef.current);
+    setPresence(presenceRef.current);
+  }, []);
 
   const [opened] = useState(() => {
     const startedAtMs = session?.now() ?? Date.now();
@@ -348,6 +385,19 @@ export function useOfflineGame({
    * ones the table has moved past. The write prunes in the same breath, so the list holds one
    * street rather than the hand's history.
    */
+  /**
+   * Idle handling (STO-1110): the hero's betting clock running out twice in a row sits it out of
+   * the next hand; a betting action of its own in between says it is still here.
+   */
+  const notePresence = useCallback((previous: OfflineState, action: OfflineAction) => {
+    if (action.type === "timeoutTurn") {
+      const acting = previous.toActIndex === null ? undefined : previous.seats[previous.toActIndex];
+      if (acting?.id === HERO_ID) updatePresence(afterTurnTimeout);
+    } else if ("playerId" in action && action.playerId === HERO_ID && HERO_BETTING.has(action.type)) {
+      updatePresence(afterOwnAction);
+    }
+  }, [updatePresence]);
+
   const noteSeatAction = useCallback((previous: OfflineState, action: OfflineAction) => {
     // A power is used by a named seat — inside §19's window nobody is on the turn — and it sits
     // beside the street's betting action rather than replacing it: using one does not end a turn.
@@ -399,6 +449,7 @@ export function useOfflineGame({
         const gate = sessionRef.current?.reduce;
         const next = gate === undefined ? reduce(current, action, nowMs) : gate(current, action, nowMs);
         if (next === null) return false;
+        if (continuous) notePresence(current, action);
         const record = recorderRef.current?.transition(current, next, action, nowMs);
         if (record && historyRef.current) {
           // Persist before exposing payout or permitting another deal. A failed write holds
@@ -438,7 +489,53 @@ export function useOfflineGame({
         throw error;
       }
     },
-    [commit, noteSeatAction, now],
+    [commit, continuous, notePresence, noteSeatAction, now],
+  );
+
+  /**
+   * The table's next deal (STO-1110): the results hold, then the countdown, then the deal — armed
+   * once per paid-out hand, when the results surface is up. A deal the history write is still
+   * holding is tried again shortly.
+   */
+  const [armed, setArmed] = useState<{ readonly hand: number; readonly at: number } | null>(null);
+  const [dealRetry, setDealRetry] = useState(0);
+  const autoDeals = continuous && state.phase === "payout" && !state.sessionOver;
+  // Armed for this paid-out hand only: a dealt hand (or a new session) leaves the clock behind.
+  const dealAt = autoDeals && armed?.hand === state.hand ? armed.at : null;
+  const armNextHand = useCallback(() => {
+    if (!autoDeals) return;
+    const hand = stateRef.current.hand;
+    setArmed((current) => current?.hand === hand ? current : { hand, at: nextHandAtFor(now()) });
+  }, [autoDeals, now]);
+
+  const deal = useCallback((): boolean => {
+    const current = stateRef.current;
+    if (current.sessionOver) return false;
+    // A sit-out that would leave the bots without a game is not one: the hero is dealt in.
+    const sitOut = presenceRef.current.sitOutNext &&
+      dealtInNext(current.seats.map((seat) => ({
+        playerId: seat.id,
+        stack: current.restack ?? seat.stack,
+        sitOut: seat.id === HERO_ID,
+      }))).length >= 2;
+    setHeroDraft([]);
+    setRefusal(null);
+    const landed = act(sitOut ? { type: "deal", sitOut: [HERO_ID] } : { type: "deal" });
+    if (landed && continuous) updatePresence((current) => afterDeal(current, sitOut));
+    return landed;
+  }, [act, continuous, updatePresence]);
+
+  useEffect(() => {
+    if (held || dealAt === null) return;
+    const timer = setTimeout(() => {
+      if (stateRef.current.phase === "payout" && !deal()) setDealRetry((count) => count + 1);
+    }, Math.min(Math.max(dealAt - now(), 0) + (dealRetry > 0 ? 250 : 0), MAX_TIMER_MS));
+    return () => clearTimeout(timer);
+  }, [deal, dealAt, dealRetry, held, now]);
+
+  const setSitOut = useCallback(
+    (sitOut: boolean) => updatePresence((current) => chooseSitOut(current, sitOut)),
+    [updatePresence],
   );
 
   /**
@@ -470,12 +567,6 @@ export function useOfflineGame({
     return () => clearTimeout(timer);
   }, [act, held, now, state.endsAtMs, state.phase, state.powers, state.seats, state.toActIndex, state.wordWindow]);
 
-  const deal = useCallback(() => {
-    if (state.sessionOver) return;
-    setHeroDraft([]);
-    setRefusal(null);
-    act({ type: "deal" });
-  }, [act, state.sessionOver]);
 
   const bet = useCallback(
     (amount: number) => act({ type: "bet", playerId: HERO_ID, amount }),
@@ -736,7 +827,12 @@ export function useOfflineGame({
     words: view.words,
     wordCheck: view.wordCheck,
     results,
-    deal,
+    deal: () => void deal(),
+    nextHandAt: dealAt,
+    armNextHand,
+    sitOutNext: presence.sitOutNext,
+    sittingOut: heroIndex >= 0 && state.seats[heroIndex]?.sittingOut === true && (state.seats[heroIndex]?.stack ?? 0) > 0,
+    setSitOut,
     fold,
     check,
     bet,
@@ -860,8 +956,9 @@ export function nextCpuMove(state: OfflineState, nowMs: number): OfflineAction |
 
   const draw = state.powers?.draw;
   if (draw?.status === "open") {
+    // A hero sitting the hand out has no slot (STO-1110); otherwise the bots wait on its pick.
     const hero = draw.slots.find((slot) => slot.playerId === HERO_ID);
-    if (hero === undefined || hero.picked === null) return null;
+    if (hero !== undefined && hero.picked === null) return null;
     const slot = draw.slots.find((slot) => slot.playerId !== HERO_ID && slot.picked === null);
     return slot === undefined ? null : {
       type: "pickPower", playerId: slot.playerId, powerUpId: chooseBotPower(state, slot.playerId),
@@ -897,8 +994,9 @@ function cpuBeatPending(state: OfflineState, nowMs: number): boolean {
   if (state.phase === "payout" || cpuDeadlinePassed(state, nowMs)) return false;
   const draw = state.powers?.draw;
   if (draw?.status === "open") {
+    // A hero sitting the hand out draws nothing (STO-1110), and the bots pick without waiting on it.
     const hero = draw.slots.find((slot) => slot.playerId === HERO_ID);
-    return hero !== undefined && hero.picked !== null &&
+    return (hero === undefined || hero.picked !== null) &&
       draw.slots.some((slot) => slot.playerId !== HERO_ID && slot.picked === null);
   }
   if (state.wordWindow?.status === "open") {
@@ -1101,8 +1199,9 @@ function perspectiveOf(
     round: state.betting,
     blinds: { smallBlind: state.stakes.smallBlind, bigBlind: state.stakes.bigBlind },
     community: state.community.map((tile, index) => (index < state.revealed ? tile : null)),
-    privateTiles: hero?.privateTiles ?? [],
-    available: heroIndex >= 0 ? availableTiles(state, heroIndex) : [],
+    // A hero sitting the hand out holds no tiles in it (STO-1110).
+    privateTiles: hero?.sittingOut === true ? [] : hero?.privateTiles ?? [],
+    available: heroIndex >= 0 && hero?.sittingOut !== true ? availableTiles(state, heroIndex) : [],
     word: {
       open: state.wordWindow?.status === "open",
       hero: slot?.status ?? null,

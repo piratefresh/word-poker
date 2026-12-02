@@ -41,7 +41,7 @@ tags:
     file: _results.yaml
     env: { HAND: "1", WORD: JAY }
 - runFlow:
-    file: _ready.yaml
+    file: _next-hand.yaml
     env: { SEATS: "4" }
 
 # Hand 2: the small blind shoves its 460. P1 and P2 bet on past it, into a side pot it cannot win.
@@ -61,7 +61,7 @@ tags:
     file: _results.yaml
     env: { HAND: "2", WORD: HEIDI }
 - runFlow:
-    file: _ready.yaml
+    file: _next-hand.yaml
     env: { SEATS: "4" }
 
 # Hand 3 is dealt without it: the seat reads BUSTED, sees the hand start, and leaves the table.

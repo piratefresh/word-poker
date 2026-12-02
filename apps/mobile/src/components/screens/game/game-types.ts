@@ -16,6 +16,8 @@ export type PlayerStatus =
   | "fold"
   | "all-in"
   | "busted"
+  /** Keeps its seat and chips but sits this hand out (STO-1110). */
+  | "sitting-out"
   | "winner"
   /** Said ready at a table that has not dealt yet. */
   | "ready";

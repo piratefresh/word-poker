@@ -884,3 +884,37 @@ describe("useOnlineGame at a Wild table (STO-500)", () => {
     expect(handle.current.powers?.used).toEqual([{ ...mine, name: "You", mine: true }]);
   });
 });
+
+describe("useOnlineGame — continuous play (STO-1110)", () => {
+  test("anchors the room's next deal on this device's clock, once per scheduled deal", async () => {
+    const room = makeRoom(HERO, liveState({ phase: "payout", now: 1_000, nextHandAt: 8_000 }));
+    const before = Date.now();
+    const handle = await mount(room);
+    const at = handle.current.nextHandAt;
+    expect(at).not.toBeNull();
+    expect(at! - before).toBeGreaterThanOrEqual(7_000);
+    expect(at! - Date.now()).toBeLessThanOrEqual(7_000);
+
+    // A later patch of the same hand keeps the anchor; a dealt hand clears it.
+    await act(async () => room.emitState(liveState({ phase: "payout", now: 3_000, nextHandAt: 8_000 })));
+    expect(handle.current.nextHandAt).toBe(at);
+    await act(async () => room.emitState(liveState({ handCount: 2, nextHandAt: 0 })));
+    expect(handle.current.nextHandAt).toBeNull();
+  });
+
+  test("reads the hero's sit-out, sends the toggle, and offers coins to a seat with no chips", async () => {
+    const room = makeRoom(HERO, liveState({
+      seats: new Map<string, unknown>([
+        [HERO, seat(HERO, 0, { sitOutNext: true, sittingOut: true, tableStack: 0 })],
+        [OPPONENT, seat(OPPONENT, 1)],
+      ]),
+    }));
+    const handle = await mount(room);
+    expect(handle.current.sitOutNext).toBe(true);
+    expect(handle.current.sittingOut).toBe(true);
+    expect(handle.current.outOfChips).toBe(true);
+
+    await act(async () => handle.current.setSitOut(false));
+    expect(room.sends).toContainEqual({ type: GAME_MESSAGES.sitOut, payload: { sitOut: false } });
+  });
+});

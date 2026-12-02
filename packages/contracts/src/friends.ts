@@ -104,6 +104,9 @@ export const TABLE_STARTED_MESSAGE = "That table has already started.";
 /** A join the Wallet turned down (short of the buy-in, or unreachable); its message is the sentence to show. */
 export const WALLET_REFUSED_CODE = 4402;
 
+/** The table removed a seat that sat out too many hands in a row (STO-1110); its Table Stack went back to the Wallet. */
+export const SAT_OUT_REMOVED_CODE = 4403;
+
 /** What a room id may look like on the wire: a Colyseus id, nothing a URL could bend. */
 export const ROOM_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 

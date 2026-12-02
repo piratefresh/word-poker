@@ -1,0 +1,8 @@
+# Subflow: continuous play (STO-1110). No ready step between hands: once every seat has put the
+# results away, the room deals the next hand on its own.
+url: "${typeof WEB_URL === 'undefined' ? 'http://localhost:8081' : WEB_URL}/online"
+name: Four-seat - next hand
+---
+- extendedWaitUntil:
+    visible: "PREFLOP( [1-5]/5)?"
+    timeout: 300000

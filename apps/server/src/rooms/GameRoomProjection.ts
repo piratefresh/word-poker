@@ -33,6 +33,7 @@ export interface ProjectionBinding {
   readonly tableStack: number;
   readonly ready: boolean;
   readonly seenResults: boolean;
+  readonly sitOutNext: boolean;
   readonly present: boolean;
 }
 
@@ -41,6 +42,8 @@ export interface GameRoomProjectionInput {
   readonly game: OfflineState | null;
   readonly bindings: readonly ProjectionBinding[];
   readonly now: number;
+  /** When the room deals the next hand on its own; zero when none is scheduled (STO-1110). */
+  readonly nextHandAt?: number;
 }
 
 export interface PrivateStateInput {
@@ -84,7 +87,8 @@ export class GameRoomProjection {
       seat: input.binding.seat,
       tableStack: seat?.stack ?? input.binding.tableStack,
       hand: input.game?.hand ?? 0,
-      rack: seat?.privateTiles.map((tile) => ({ ...tile })) ?? [],
+      // A seat sitting the hand out holds no tiles in it (STO-1110), whatever the deal laid at its place.
+      rack: seat?.sittingOut === true ? [] : seat?.privateTiles.map((tile) => ({ ...tile })) ?? [],
       word: privateWordState(input.game, input.binding.playerId),
       wordCheck:
         input.game?.wordChecks[input.binding.playerId] ?? {
@@ -112,6 +116,7 @@ export class GameRoomProjection {
     this.state.toActSeat = input.game?.toActIndex ?? -1;
     const turnOpen = input.game?.betting != null && input.game?.toActIndex != null;
     this.state.turnDeadline = turnOpen ? input.game?.endsAtMs ?? 0 : 0;
+    this.state.nextHandAt = input.nextHandAt ?? 0;
   }
 
   private projectSeats(input: GameRoomProjectionInput): void {
@@ -133,6 +138,7 @@ export class GameRoomProjection {
       seat.actedThisRound = engineSeat?.actedThisRound ?? false;
       seat.ready = binding.ready;
       seat.seenResults = binding.seenResults;
+      seat.sitOutNext = binding.sitOutNext;
       seat.present = binding.present;
       this.state.seats.set(binding.playerId, seat);
     }

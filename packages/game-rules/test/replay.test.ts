@@ -158,6 +158,7 @@ function toRecord(hand: RecordedHand): HandRecord {
       userId: null,
       name: seat.id,
       initialStack: seat.stack + seat.committedHand,
+      ...(seat.sittingOut && seat.stack > 0 ? { sittingOut: true as const } : {}),
     })),
     actions: hand.entries,
     summary: summarizeHand(state),
@@ -331,6 +332,27 @@ describe("replayHand / verifyHandRecord (STO-454)", () => {
     // and refuses the settlement the table actually reached.
     const forged = verifyHandRecord({ ...record, handNo: 1 }, DICTIONARY);
     assert.ok(!forged.ok && forged.refusal.kind === "summary");
+  });
+
+  it("replays a hand a seat sat out with chips, and refuses it when the sit-out is dropped (STO-1110)", () => {
+    const first = new RecordedHand(dealt({ seed: 7 }), NOW);
+    first.apply({ type: "fold", playerId: "mira" }, NOW + 1_000);
+    first.apply({ type: "fold", playerId: "hero" }, NOW + 2_000);
+    first.apply({ type: "fold", playerId: "ellis" }, NOW + 3_000);
+    assert.equal(first.state.phase, "payout");
+
+    const second = new RecordedHand(reduce(first.state, { type: "deal", sitOut: ["jay"] }, NOW + 10_000), NOW + 10_000);
+    const jay = second.state.seats.find((seat) => seat.id === "jay");
+    assert.ok(jay?.sittingOut && jay.stack > 0 && jay.committedHand === 0, "jay keeps its chips and posts nothing");
+    second.playPoliteToWindow();
+    second.timeOutWords();
+    const record = toRecord(second);
+    assert.equal(record.seats.find((seat) => seat.playerId === "jay")?.sittingOut, true);
+
+    const verified = verifyHandRecord(record, DICTIONARY);
+    if (!verified.ok) assert.fail(verified.refusal.reason);
+    const dropped = { ...record, seats: record.seats.map(({ sittingOut: _, ...seat }) => seat) };
+    assert.equal(verifyHandRecord(dropped, DICTIONARY).ok, false);
   });
 
   it("replays a fold-out with player, timeout, and disconnect folds in the log", () => {

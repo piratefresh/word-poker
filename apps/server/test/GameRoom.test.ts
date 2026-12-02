@@ -10,6 +10,7 @@ import { ColyseusTestServer, boot } from "@colyseus/testing";
 import {
   GAME_EVENTS,
   GAME_MESSAGES,
+  SAT_OUT_REMOVED_CODE,
   WAITING_PHASE,
   type GameRejectionEvent,
   type OnlineBettingAction,
@@ -67,6 +68,34 @@ async function readyUp(room: ServerRoom, clients: readonly ClientRoom[]) {
   for (let patch = 0; patch < 20 && room.state.phase === WAITING_PHASE; patch += 1) {
     await room.waitForNextPatch();
   }
+}
+
+/** Waits on the room's own timestep until `done`, or fails with `what`. */
+async function untilRoom(
+  room: { waitForNextTimestep(): Promise<unknown> },
+  done: () => boolean,
+  what: string,
+  ticks = 200,
+) {
+  for (let tick = 0; tick < ticks && !done(); tick += 1) await room.waitForNextTimestep();
+  assert.ok(done(), what);
+}
+
+/** The seat on the turn folds, again and again, until the hand pays out. */
+async function foldOut(
+  room: ServerRoom & { waitForNextTimestep(): Promise<unknown>; state: { toActSeat: number; seats: Map<string, { seat: number; playerId: string }> } },
+  clients: readonly ClientRoom[],
+) {
+  for (let step = 0; step < 20 && room.state.phase !== "payout"; step += 1) {
+    const actorId = [...room.state.seats.values()].find((seat) => seat.seat === room.state.toActSeat)?.playerId;
+    const actor = clients.find((client) => client.sessionId === actorId);
+    if (actor !== undefined) actor.send(GAME_MESSAGES.betting, { type: "fold" });
+    const before = room.state.toActSeat;
+    for (let tick = 0; tick < 40 && room.state.toActSeat === before && room.state.phase !== "payout"; tick += 1) {
+      await room.waitForNextTimestep();
+    }
+  }
+  assert.strictEqual(room.state.phase, "payout", "the folds pay the hand out");
 }
 
 /** The board ids a room holds, in order. */
@@ -330,43 +359,107 @@ describe("GameRoom", () => {
   });
 
   describe("authoritative hand", () => {
-    it("keeps results until each player chooses play another, then waits for readiness", async () => {
+    it("deals the next hand on its own once the countdown runs out, with nobody tapping (STO-1110)", async () => {
       const room = await colyseus.createRoom("game", {
-        name: "Results readiness", buyIn: 500, maxSeats: 2, seed: 123,
-        payoutDelay: 10, tickMs: 5,
+        name: "Continuous play", buyIn: 500, maxSeats: 2, seed: 123, tickMs: 5,
       });
       const clients = [await colyseus.connectTo(room), await colyseus.connectTo(room)];
       await readyUp(room, clients);
       const dealer = room.state.dealerSeat;
-      const actorId = [...room.state.seats.values()].find((seat) => seat.seat === room.state.toActSeat)?.playerId;
-      const actor = clients.find((client) => client.sessionId === actorId);
-      assert.ok(actor);
-      actor.send(GAME_MESSAGES.betting, { type: "fold" });
-      await room.waitForNextPatch();
-      for (let tick = 0; tick < 60; tick += 1) await room.waitForNextTimestep();
-      assert.strictEqual(room.state.phase, "payout", "results never expire automatically");
+      await foldOut(room, clients);
+      const scheduled = room.state.nextHandAt;
+      assert.ok(scheduled >= room.state.now + 6_000, "results, then a countdown, before the deal");
+      for (let tick = 0; tick < 20; tick += 1) await room.waitForNextTimestep();
+      assert.strictEqual(room.state.phase, "payout", "the results hold until the countdown runs out");
       const stacks = [...room.state.seats.values()].map((seat) => seat.tableStack);
-      clients[0]!.send(GAME_MESSAGES.resultsSeen);
-      await room.waitForNextPatch();
-      assert.strictEqual(room.state.phase, "payout", "the other player can keep reading");
-      assert.strictEqual([...room.state.seats.values()].filter((seat) => seat.seenResults).length, 1);
-      clients[0]!.send(GAME_MESSAGES.ready, { ready: true });
-      await room.waitForNextPatch();
-      assert.strictEqual(room.state.seats.get(clients[0]!.sessionId)?.ready, true);
-      clients[1]!.send(GAME_MESSAGES.ready, { ready: true });
-      await room.waitForNextTimestep();
-      assert.strictEqual(room.state.seats.get(clients[1]!.sessionId)?.ready, false, "reading players cannot be readied");
-      clients[1]!.send(GAME_MESSAGES.resultsSeen);
-      for (let tick = 0; tick < 40 && room.state.phase === "payout"; tick += 1) await room.waitForNextTimestep();
-      assert.strictEqual(room.state.phase, WAITING_PHASE);
-      assert.strictEqual(room.state.seats.get(clients[0]!.sessionId)?.ready, true, "early readiness is retained");
-      assert.deepStrictEqual([...room.state.seats.values()].map((seat) => seat.tableStack), stacks);
-      assert.strictEqual(room.state.turnDeadline, 0);
+      // The test cannot wait seven real seconds: run the room's clock up to the scheduled deal.
+      (room as unknown as { nextHandAt: number }).nextHandAt = 1;
+      await untilRoom(room, () => room.state.phase === "preflop", "the next hand deals");
+      assert.strictEqual(room.state.handCount, 2, "the same lineup plays on");
+      assert.notStrictEqual(room.state.dealerSeat, dealer, "the button steps");
+      assert.strictEqual(room.state.nextHandAt, 0);
+      assert.deepStrictEqual(
+        [...room.state.seats.values()].map((seat) => seat.tableStack + seat.committedThisHand),
+        stacks,
+        "every seat carries its Table Stack into the next hand",
+      );
+    });
+
+    it("deals sooner once every seat has put the results away", async () => {
+      const room = await colyseus.createRoom("game", {
+        name: "Results seen", buyIn: 500, maxSeats: 2, seed: 123, tickMs: 5,
+      });
+      const clients = [await colyseus.connectTo(room), await colyseus.connectTo(room)];
       await readyUp(room, clients);
-      assert.strictEqual(room.state.phase, "preflop");
+      await foldOut(room, clients);
+      clients[0]!.send(GAME_MESSAGES.resultsSeen);
+      for (let tick = 0; tick < 10; tick += 1) await room.waitForNextTimestep();
+      assert.strictEqual(room.state.phase, "payout", "the other player can keep reading");
+      clients[1]!.send(GAME_MESSAGES.resultsSeen);
+      await untilRoom(room, () => room.state.phase === "preflop", "the next hand deals");
       assert.strictEqual(room.state.handCount, 2);
-      assert.notStrictEqual(room.state.dealerSeat, dealer);
-      assert.ok([...room.state.seats.values()].every((seat) => !seat.ready && !seat.seenResults));
+    });
+
+    it("sits a seat out of the next hand, keeps its chips, and removes it after three hands sat out (STO-1110)", async () => {
+      const room = await colyseus.createRoom("game", {
+        name: "Sit out", buyIn: 500, maxSeats: 3, seed: 77, tickMs: 5,
+      });
+      const clients = [await colyseus.connectTo(room), await colyseus.connectTo(room), await colyseus.connectTo(room)];
+      const removed: number[] = [];
+      clients[2]!.onLeave((code) => removed.push(code));
+      await readyUp(room, clients);
+      clients[2]!.send(GAME_MESSAGES.sitOut, { sitOut: true });
+      await untilRoom(room, () => room.state.seats.get(clients[2]!.sessionId)?.sitOutNext === true, "the toggle is public");
+      assert.strictEqual(room.state.seats.get(clients[2]!.sessionId)?.sittingOut, false, "this hand plays on");
+
+      let stack = 0;
+      for (let hand = 2; hand <= 4; hand += 1) {
+        await foldOut(room, clients);
+        stack = room.state.seats.get(clients[2]!.sessionId)!.tableStack;
+        for (const client of clients) client.send(GAME_MESSAGES.resultsSeen);
+        await untilRoom(room, () => room.state.handCount === hand && room.state.phase !== "payout", `hand ${hand} deals`);
+        const seat = room.state.seats.get(clients[2]!.sessionId);
+        assert.strictEqual(seat?.sittingOut, true, `hand ${hand}: the seat sits out`);
+        assert.strictEqual(seat?.tableStack, stack, `hand ${hand}: it keeps its chips and posts no blind`);
+        assert.strictEqual(seat?.committedThisHand, 0);
+      }
+
+      await foldOut(room, clients);
+      for (const client of clients) client.send(GAME_MESSAGES.resultsSeen);
+      await untilRoom(room, () => room.state.phase === "preflop", "the other two play on");
+      await untilRoom(room, () => removed.length > 0, "the removed seat is told");
+      assert.deepStrictEqual(removed, [SAT_OUT_REMOVED_CODE]);
+      assert.strictEqual(room.state.seats.has(clients[2]!.sessionId), false, "a fourth hand sat out is a seat given up");
+      assert.strictEqual(room.state.handCount, 1, "the changed lineup starts a fresh session");
+    });
+
+    it("sits a seat out after two expired turns in a row, and deals it back in when it returns (STO-1110)", async () => {
+      const room = await colyseus.createRoom("game", {
+        name: "Idle", buyIn: 500, maxSeats: 3, seed: 91, tickMs: 5, turnDuration: 60,
+      });
+      const clients = [await colyseus.connectTo(room), await colyseus.connectTo(room), await colyseus.connectTo(room)];
+      await readyUp(room, clients);
+      const idle = () => [...room.state.seats.values()].find((seat) => seat.sitOutNext);
+      for (let hand = 1; hand <= 4 && idle() === undefined; hand += 1) {
+        await untilRoom(room, () => room.state.phase === "payout", `hand ${hand} times out`, 400);
+        if (idle() === undefined) {
+          for (const client of clients) client.send(GAME_MESSAGES.resultsSeen);
+          await untilRoom(room, () => room.state.phase !== "payout", `hand ${hand + 1} deals`);
+        }
+      }
+      const sat = idle();
+      assert.ok(sat, "a seat whose clock ran out twice in a row is sat out");
+      const client = clients.find((candidate) => candidate.sessionId === sat.playerId)!;
+      for (const each of clients) each.send(GAME_MESSAGES.resultsSeen);
+      await untilRoom(room, () => room.state.phase !== "payout", "the next hand deals");
+      assert.strictEqual(room.state.seats.get(sat.playerId)?.sittingOut, true, "the idle seat sits the hand out");
+
+      client.send(GAME_MESSAGES.sitOut, { sitOut: false });
+      await untilRoom(room, () => room.state.seats.get(sat.playerId)?.sitOutNext === false, "the seat comes back");
+      await untilRoom(room, () => room.state.phase === "payout", "the hand times out", 400);
+      for (const each of clients) each.send(GAME_MESSAGES.resultsSeen);
+      await untilRoom(room, () => room.state.phase !== "payout", "the next hand deals");
+      assert.strictEqual(room.state.seats.get(sat.playerId)?.sittingOut, false, "it is dealt back in");
     });
 
     it("waits for a full table, deals private racks, and settles a hand", async () => {
@@ -664,9 +757,8 @@ describe("GameRoom", () => {
       for (const [handIndex, hand] of FOUR_SEAT_SCRIPT.entries()) {
         const handNumber = handIndex + 1;
         if (handIndex > 0) {
+          // STO-1110: nobody taps ready between hands; putting the results away deals the next.
           for (const client of clients) client.send(GAME_MESSAGES.resultsSeen);
-          await until(() => room.state.phase === WAITING_PHASE, `hand ${handNumber} waits for readiness`);
-          await readyUp(room, clients);
         }
         await until(() => room.state.handCount === handNumber && room.state.phase === "preflop", `hand ${handNumber} deals`);
         if (handIndex === 2) {
@@ -712,13 +804,10 @@ describe("GameRoom", () => {
       ]);
       assert.deepStrictEqual(pots, [[120], [40, 1350, 20], [30]]);
 
-      // P3 left: the remaining seats leave results, then ready up again.
+      // P3 left: the remaining seats play on 3-handed, a fresh session for the changed lineup.
       for (const client of [clients[0]!, clients[1]!, clients[3]!]) client.send(GAME_MESSAGES.resultsSeen);
-      await until(() => room.state.phase === WAITING_PHASE, "the leave returns the table to waiting");
+      await until(() => room.state.phase === "preflop", "hand 4 deals without a ready step");
       assert.strictEqual(room.state.seats.size, 3);
-      const stayed = [clients[0]!, clients[1]!, clients[3]!];
-      await readyUp(room, stayed);
-      assert.strictEqual(room.state.phase, "preflop", "hand 4 deals 3-handed");
       assert.strictEqual(engine().seats.length, 3);
     });
 

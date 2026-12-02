@@ -39,7 +39,7 @@ tags:
     file: _results.yaml
     env: { HAND: "1", WORD: JAY }
 - runFlow:
-    file: _ready.yaml
+    file: _next-hand.yaml
     env: { SEATS: "4" }
 
 # Hand 2: limp, call P3's shove, bet the flop into the side pot, check it down, spell NIDI.
@@ -74,7 +74,7 @@ tags:
     file: _results.yaml
     env: { HAND: "2", WORD: HEIDI }
 - runFlow:
-    file: _ready.yaml
+    file: _next-hand.yaml
     env: { SEATS: "4" }
 
 # Hand 3: the small blind completes, checks it down, spells ACLU.
@@ -108,7 +108,7 @@ tags:
 
 # P3 left: back to the waiting room, the three seats ready up, and hand 4 deals 3-handed.
 - runFlow:
-    file: _ready.yaml
+    file: _next-hand.yaml
     env: { SEATS: "3" }
 - tapOn:
     id: "hud-leave-button"

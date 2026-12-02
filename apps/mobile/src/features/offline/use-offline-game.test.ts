@@ -1280,3 +1280,91 @@ describe("useOfflineGame — a session's own seats", () => {
     expect(boss.result.current.game.players[1]?.name).toBe("The Professor");
   });
 });
+
+describe("useOfflineGame — continuous play (STO-1110)", () => {
+  /** Runs the table's clock until the hand pays out, the hero answering nothing. */
+  async function idleToPayout(result: Table) {
+    for (let step = 0; step < 600 && result.current.game.phase !== "payout"; step += 1) await beat();
+    expect(result.current.game.phase).toBe("payout");
+  }
+
+  test("deals the next hand on its own: the clock starts when the results are up", async () => {
+    const result = await table();
+    await playToWindow(result);
+    await buildHeroWord(result);
+    await runWindowClockOut(result);
+    const finished = result.current.game.handId;
+
+    // Nothing deals while the results are not yet up (a celebration may still hold them).
+    await act(async () => {
+      jest.advanceTimersByTime(10_000);
+    });
+    expect(result.current.game.phase).toBe("payout");
+    expect(result.current.nextHandAt).toBeNull();
+
+    await act(async () => {
+      result.current.armNextHand();
+    });
+    expect(result.current.nextHandAt).not.toBeNull();
+    await act(async () => {
+      jest.advanceTimersByTime(6_900);
+    });
+    expect(result.current.game.phase).toBe("payout");
+    await act(async () => {
+      jest.advanceTimersByTime(200);
+    });
+    expect(result.current.game.phase).toBe("preflop");
+    expect(result.current.game.handId).not.toBe(finished);
+    expect(result.current.nextHandAt).toBeNull();
+  });
+
+  test("sits the hero out of the next hand with its chips, and deals it back in", async () => {
+    const result = await table();
+    await playToWindow(result);
+    await buildHeroWord(result);
+    await runWindowClockOut(result);
+
+    await act(async () => {
+      result.current.setSitOut(true);
+    });
+    expect(result.current.sitOutNext).toBe(true);
+    await act(async () => {
+      result.current.deal();
+    });
+    expect(result.current.game.phase).toBe("preflop");
+    expect(result.current.sittingOut).toBe(true);
+    expect(result.current.game.privateTiles).toEqual([]);
+    // The table restacks, and a seat sitting out posts no blind: its whole stack is still there.
+    expect(result.current.game.players[0]?.stack).toBe(1_000);
+
+    // The bots play the hand around the empty seat.
+    await idleToPayout(result);
+    await act(async () => {
+      result.current.setSitOut(false);
+    });
+    await act(async () => {
+      result.current.deal();
+    });
+    expect(result.current.sittingOut).toBe(false);
+    expect(result.current.game.privateTiles).toHaveLength(2);
+  });
+
+  test("sits the hero out after two expired turns in a row", async () => {
+    const result = await table();
+    for (let hand = 0; hand < 2; hand += 1) {
+      await passedToTheHero(result);
+      await act(async () => {
+        jest.advanceTimersByTime(60_100);
+      });
+      expect(result.current.game.players[0]?.status).toBe("fold");
+      if (hand === 0) {
+        expect(result.current.sitOutNext).toBe(false);
+        await idleToPayout(result);
+        await act(async () => {
+          result.current.deal();
+        });
+      }
+    }
+    expect(result.current.sitOutNext).toBe(true);
+  });
+});

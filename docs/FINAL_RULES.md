@@ -12,7 +12,7 @@ keeps its number for life: new material is appended as a new number, never slott
 
 | File | Sections | Covers |
 | ---- | -------- | ------ |
-| [Balances, Buy-Ins & Joining](rules/balances-and-tables.md) | 1–5, 45 | Wallet vs. Table Stack, stake tiers and the Buy-In Cap, table browser, joining flow, table setup, blinds & dealer, account XP, levels & level-up coins |
+| [Balances, Buy-Ins & Joining](rules/balances-and-tables.md) | 1–5, 45 | Wallet vs. Table Stack, stake tiers and the Buy-In Cap, table browser, joining flow, table setup, continuous play & sitting out, blinds & dealer, account XP, levels & level-up coins |
 | [Letter Values, Scoring & Multipliers](rules/scoring.md) | 6–9 | Letter values, tile bag distribution, word score calculation, MONSTER example, multiplier tiles |
 | [Choice Tiles, Word Validation & Length](rules/tiles.md) | 10–12 | Two-letter choice tiles, word validation, word length |
 | [Hand Structure & Phases](rules/hand-flow.md) | 13–20 | Hand phases, blinds & the deal, betting rounds, flop/turn/river, word building, showdown |
@@ -57,7 +57,7 @@ behind the spec, not the other way round:
   single-letter pool it draws from.
 - Timeout folds when nothing is owed (§15) and the disconnected seat's turn clock (§29).
 - The stake-tier buy-in range and Buy-In Cap (§2–§4, §27), and top-ups.
-- Idle removal and the last-player countdown (§29).
+- The last-player countdown (§29). (Idle handling is continuous play's: sat out, then removed.)
 - §36, §37 and §39–§42: pre-selected actions, anonymity, the accessibility settings, and
   every format beyond the default No Limit table. §35's shuffle and §38's winner highlight
   already ship.

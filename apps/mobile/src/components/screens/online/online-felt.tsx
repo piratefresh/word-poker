@@ -12,9 +12,10 @@
  *
  * Authority is the server's: every control here dispatches to the room and waits for the
  * broadcast to reflect it. At payout the felt presents the same results surface the offline
- * table does, off the room's own reveal (STO-430). PLAY ANOTHER shows the live replay count
- * and moves just that player to I'M READY. Others keep their scores open until they choose
- * to continue too; the server waits for every remaining seat to leave results and ready up.
+ * table does, off the room's own reveal (STO-430). Play is continuous (STO-1110): the results
+ * show, a countdown runs, and the room deals the next hand with every seat still seated — the
+ * primary only deals sooner, once every seat has put its results away. What a seat can say
+ * between hands is "Sit out next hand"; a seat sitting out, or out of chips, sees it on the felt.
  * Leaving goes through the session so the seat is released,
  * then back to the lobby.
  *
@@ -47,6 +48,12 @@ import { useSimpleWinCelebration } from "@/components/screens/results/use-simple
 import { useXpResultOverlay } from "@/components/screens/results/use-xp-result-overlay";
 import { XpResultOverlay } from "@/components/screens/results/xp-result-overlay";
 import { GameButton } from "@/components/ui/game-button";
+import {
+  SitOutBanner,
+  SitOutToggle,
+  countdownLabel,
+  useNextHandCountdown,
+} from "@/components/screens/game/continuous-play";
 import {
   WordBuilder,
   WordCheckButton,
@@ -98,6 +105,11 @@ export function OnlineFelt({
     wordCheck,
     waiting,
     setReady,
+    nextHandAt,
+    sitOutNext,
+    sittingOut,
+    outOfChips,
+    setSitOut,
     fold,
     primary,
     allIn,
@@ -138,6 +150,9 @@ export function OnlineFelt({
   });
 
   const reconnecting = connection === "reconnecting";
+  // Between hands (the hero has put the results away), the felt waits on the room's own deal.
+  const countdown = countdownLabel(useNextHandCountdown(nextHandAt));
+  const betweenHands = nextHandAt !== null;
   const submitWord = useCallback(() => {
     if (game?.wordSubmission !== null && game?.wordSubmission !== undefined) {
       posthog?.capture("word_submitted", {
@@ -163,7 +178,10 @@ export function OnlineFelt({
           onSeatPress={session?.user.isAnonymous ? undefined : (player) => {
             if (!player.isHero) setFriendSeat(player);
           }}
-          waiting={{
+          waiting={betweenHands ? {
+            stamp: countdown ?? "NEXT HAND SOON",
+            controls: <SitOutToggle onChange={setSitOut} sitOutNext={sitOutNext} />,
+          } : {
             stamp: "WAITING FOR PLAYERS",
             controls: (
               <ReadyControls
@@ -272,6 +290,7 @@ export function OnlineFelt({
             room.send(GAME_MESSAGES.resultsSeen);
           }}
           onExit={onLeave}
+          nextHand={{ at: nextHandAt, sitOutNext, onSitOut: setSitOut }}
           replay={replay ?? undefined}
           review={reviewOf(powers?.review, game)}
           snapshot={results}
@@ -281,6 +300,9 @@ export function OnlineFelt({
         onClose={() => setSaveDismissed(true)}
         visible={!saveDismissed && showingResults && !!session?.user.isAnonymous}
       />
+      {reconnecting || showingResults || waiting !== null ? null : (
+        <SitOutBanner onSitOut={setSitOut} outOfChips={outOfChips} sitOutNext={sitOutNext} sittingOut={sittingOut} />
+      )}
       {reconnecting ? <ReconnectingBanner /> : null}
       {friendSeat && waiting !== null ? (
         <SeatFriendSheet key={friendSeat.id} player={friendSeat} room={room} onClose={() => setFriendSeat(null)} />

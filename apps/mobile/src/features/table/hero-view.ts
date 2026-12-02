@@ -417,7 +417,8 @@ function seatStatus(
   // A settled hand pays its winner(s) the pill before any other state: a seat that shoved and won
   // is a winner, not "all-in".
   if (p.phase === "payout" && winners.includes(seat.id)) return "winner";
-  if (seat.sittingOut) return "busted";
+  // A seat with chips that is out of the hand chose to be (or idled): it sits out, not busted (STO-1110).
+  if (seat.sittingOut) return seat.stack > 0 ? "sitting-out" : "busted";
   if (seat.folded) return "fold";
   if (seat.allIn) return "all-in";
   if (p.phase === "payout") return "waiting";

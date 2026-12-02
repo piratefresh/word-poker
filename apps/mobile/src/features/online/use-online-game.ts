@@ -126,6 +126,19 @@ export interface OnlineGame {
   waiting: { ready: number; seated: number; heroReady: boolean } | null;
   /** Says (or takes back) that the hero is ready for the deal. */
   setReady: (ready: boolean) => void;
+  /**
+   * Continuous play (STO-1110): when the room deals the next hand on its own, on this device's
+   * clock, or null while no deal is scheduled.
+   */
+  nextHandAt: number | null;
+  /** The hero sits the next hand out — its own toggle, or the room's after two expired turns. */
+  sitOutNext: boolean;
+  /** The hero is sitting this hand out: chips at the table, no tiles, no turn. */
+  sittingOut: boolean;
+  /** The hero's Table Stack is empty: it cannot cover the next hand, and is offered coins instead. */
+  outOfChips: boolean;
+  /** "Sit out next hand": `false` deals the hero back in. */
+  setSitOut: (sitOut: boolean) => void;
   /** Surrenders the hand (§22). */
   fold: () => void;
   /** Passes when nothing is owed. */
@@ -194,6 +207,7 @@ interface SeatView {
   actedThisRound: boolean;
   ready: boolean;
   seenResults: boolean;
+  sitOutNext: boolean;
   present: boolean;
 }
 
@@ -247,6 +261,8 @@ interface RoomView {
   result: ResultView | null;
   /** §40: the table deals powers (Wild). */
   wild: boolean;
+  /** When the room deals the next hand, on this device's clock; null when none is scheduled. */
+  nextHandAt: number | null;
 }
 
 /** The hero's private rack and word state, decoded off the targeted `privateState` message. */
@@ -648,7 +664,8 @@ export function useOnlineGame({
         })),
         winner: view.result.winner,
         foldedPlayerIds: view.seats.filter((seat) => seat.folded).map((seat) => seat.playerId),
-        bustedPlayerIds: view.seats.filter((seat) => seat.sittingOut).map((seat) => seat.playerId),
+        bustedPlayerIds: view.seats.filter((seat) => seat.sittingOut && seat.tableStack <= 0).map((seat) => seat.playerId),
+        satOutPlayerIds: view.seats.filter((seat) => seat.sittingOut && seat.tableStack > 0).map((seat) => seat.playerId),
         table: {
           players: view.seats.filter((seat) => !seat.sittingOut).length,
           folded: view.seats.filter((seat) => seat.folded).length,
@@ -692,6 +709,11 @@ export function useOnlineGame({
     (ready: boolean) => room.send(GAME_MESSAGES.ready, { ready }),
     [room],
   );
+  const setSitOut = useCallback(
+    (sitOut: boolean) => room.send(GAME_MESSAGES.sitOut, { sitOut }),
+    [room],
+  );
+  const heroSeatView = view?.seats.find((seat) => seat.playerId === heroId);
   const waiting = useMemo(() => {
     if (view === null) return null;
     const heroLeftResults = view.phase === "payout" && view.seats.some((seat) => seat.playerId === heroId && seat.seenResults);
@@ -717,6 +739,11 @@ export function useOnlineGame({
     phase: view?.phase ?? WAITING_PHASE,
     waiting,
     setReady,
+    nextHandAt: view?.nextHandAt ?? null,
+    sitOutNext: heroSeatView?.sitOutNext === true,
+    sittingOut: view?.phase !== WAITING_PHASE && heroSeatView?.sittingOut === true,
+    outOfChips: heroSeatView !== undefined && heroSeatView.tableStack <= 0 && view?.phase !== "payout",
+    setSitOut,
     fold,
     check,
     bet,
@@ -883,7 +910,17 @@ function decodeRoom(state: unknown, previous?: RoomView | null): RoomView | null
       : Date.now() + Math.max(0, word.deadline - word.now);
   }
 
+  // The next deal, anchored on this device once per scheduled deal (the same anchor as the window).
+  const serverNextHandAt = numberOf(state.nextHandAt);
+  let nextHandAt: number | null = null;
+  if (serverNextHandAt > 0) {
+    nextHandAt = previous?.nextHandAt != null && previous.handCount === numberOf(state.handCount)
+      ? previous.nextHandAt
+      : Date.now() + Math.max(0, serverNextHandAt - numberOf(state.now));
+  }
+
   return {
+    nextHandAt,
     phase: (state.phase as RoomPhase) ?? WAITING_PHASE,
     handCount: numberOf(state.handCount),
     maxSeats: numberOf(table.maxSeats),
@@ -1026,6 +1063,7 @@ function decodeSeats(seats: unknown): readonly SeatView[] {
       actedThisRound: value.actedThisRound === true,
       ready: value.ready === true,
       seenResults: value.seenResults === true,
+      sitOutNext: value.sitOutNext === true,
       present: value.present !== false,
     });
   }

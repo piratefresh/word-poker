@@ -502,6 +502,11 @@ describe("<OfflineGameScreen />", () => {
       // Unrevealed, so no XP overlay or win celebration stands in front of the results.
       results: snapshotFixture({ revealed: false }),
       deal,
+      nextHandAt: null,
+      armNextHand: jest.fn(),
+      sitOutNext: false,
+      sittingOut: false,
+      setSitOut: jest.fn(),
       fold: jest.fn(),
       check: jest.fn(),
       bet: jest.fn(),

@@ -169,6 +169,7 @@ export function replayHand(record: HandRecord, dictionary: Dictionary): ReplayOu
       dealerSeat: record.dealerSeat,
       turnDurationMs: record.config.turnDurationMs,
       powerUps: { deal: record.config.powerUpDeal },
+      sitOut: record.seats.filter((seat) => seat.sittingOut === true).map((seat) => seat.playerId),
     });
     // `startHand` names every hand it deals hand 1; §21.3/§25's draw streams key to
     // `seed + hand − 1`, so the recorded hand number rides along before the first action.

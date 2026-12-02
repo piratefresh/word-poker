@@ -48,6 +48,9 @@ After re-buying 2,000:
 - Table Stack: 2,000 Coins
 - Brought so far: 5,000 Coins — the cap is used up
 
+Until re-buys ship online, a seat at zero is not removed: it sits out and is offered coins
+(Continuous Play, [balances-and-tables.md](balances-and-tables.md)).
+
 If the player cannot re-buy — their Wallet Balance or their remaining Buy-In Cap is below the
 bottom of the range:
 
@@ -132,12 +135,17 @@ If the player does not reconnect before the timeout expires:
 
 ## Idle Players
 
-A player is **idle** when their turn clock has expired on three consecutive betting turns
-(the number is configurable), whether they are connected or not.
+A player is **idle** when their turn clock has expired on two consecutive betting turns
+(`IDLE_TIMEOUTS_TO_SIT_OUT`), whether they are connected or not.
 
-- An idle player is removed from the table when the current hand ends.
+- An idle player is sat out of the next hand; they keep their seat and their Table Stack.
+- A player who sits out three hands in a row (`SAT_OUT_HANDS_TO_REMOVE`) — idle, by choice, or
+  out of chips — is removed from the table before the next deal.
 - Their remaining Table Stack is returned to their Wallet.
 - Their seat becomes available.
+
+See Continuous Play ([balances-and-tables.md](balances-and-tables.md)) for the sit-out toggle and
+the auto-deal.
 
 ## Table Closing
 
@@ -151,5 +159,7 @@ A player is **idle** when their turn clock has expired on three consecutive bett
 <!-- In code: a disconnected seat keeps its seat and runs its own turn clock, folding when that
      clock expires rather than as soon as action reaches it (ADR 0006); a seat that is really
      gone — a clean leave, or a reconnect hold that has run out — is folded out of a running hand.
-     Still owed: idle removal (three consecutive expirations), the one-player countdown and table
-     closing, top-ups, and the Buy-In Cap. -->
+     Idle handling is continuous play's (STO-1110): two expirations sit the seat out, three hands
+     sat out remove it. Still owed: the one-player countdown and table closing, re-buys and
+     top-ups (an out-of-chips seat is offered the Coin Store but cannot yet re-buy into the
+     table), and the Buy-In Cap. -->

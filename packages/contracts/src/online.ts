@@ -52,6 +52,14 @@ export interface OnlineReadyAction {
   readonly ready: boolean;
 }
 
+/**
+ * A seat's "Sit out next hand" toggle (STO-1110): it keeps its place and its Table Stack, and the
+ * next deal plays around it. `false` deals it back in from the next hand.
+ */
+export interface OnlineSitOutAction {
+  readonly sitOut: boolean;
+}
+
 /** The payload for either online word message. */
 export interface OnlineWordAction {
   readonly submission: WordSubmission;
@@ -92,6 +100,7 @@ export interface GameMessageMap {
   readonly draftWord: OnlineWordAction;
   readonly confirmWord: OnlineWordAction;
   readonly ready: OnlineReadyAction;
+  readonly sitOut: OnlineSitOutAction;
   /** A seat has put away the paid-out hand's results; carries no payload. */
   readonly resultsSeen: undefined;
   readonly pickPower: OnlinePickPowerAction;
@@ -105,6 +114,7 @@ export const GAME_MESSAGES = {
   draftWord: "draftWord",
   confirmWord: "confirmWord",
   ready: "ready",
+  sitOut: "sitOut",
   resultsSeen: "resultsSeen",
   pickPower: "pickPower",
   usePowerUp: "usePowerUp",
@@ -209,6 +219,11 @@ export interface OnlineSeatState extends SeatChips {
   readonly ready: boolean;
   /** This seat chose Play another and left the settled results. */
   readonly seenResults: boolean;
+  /**
+   * Sits the next hand out (STO-1110): the seat's own toggle, or the table's after two expired
+   * turns in a row. `sittingOut` is this hand; this is the next.
+   */
+  readonly sitOutNext: boolean;
   /** A dropped connection still holds its seat; a departed player does not. */
   readonly present: boolean;
 }
@@ -277,6 +292,11 @@ export interface GameTableState {
   readonly toActSeat: number | null;
   /** Epoch milliseconds on the server; zero when no betting turn is open. */
   readonly turnDeadline: number;
+  /**
+   * When the table deals the next hand on its own (STO-1110), on the same clock as `now`; zero
+   * when no deal is scheduled. Set once a hand pays out: results first, then the countdown.
+   */
+  readonly nextHandAt: number;
   readonly seats: readonly OnlineSeatState[];
   readonly betting: RoundChips | null;
   readonly pots: readonly OnlinePot[];
@@ -372,6 +392,11 @@ export function isOnlineWordAction(value: unknown): value is OnlineWordAction {
   return isRecord(value) && !("playerId" in value) && isWordSubmission(value.submission);
 }
 
+/** Structural validation for a client sit-out payload. */
+export function isOnlineSitOutAction(value: unknown): value is OnlineSitOutAction {
+  return isRecord(value) && typeof value.sitOut === "boolean";
+}
+
 /** Structural validation for a client ready payload. */
 export function isOnlineReadyAction(value: unknown): value is OnlineReadyAction {
   return isRecord(value) && typeof value.ready === "boolean";
@@ -422,6 +447,8 @@ export function isGameMessagePayload<Name extends GameMessageName>(
       return isOnlineWordAction(value);
     case "ready":
       return isOnlineReadyAction(value);
+    case "sitOut":
+      return isOnlineSitOutAction(value);
     case "resultsSeen":
       return value === undefined;
     case "pickPower":

@@ -11,6 +11,7 @@ import {
   TABLE_STARTED_MESSAGE,
   WALLET_REFUSED_CODE,
   LOBBY_PLAYER_COLORS,
+  SAT_OUT_REMOVED_CODE,
   blindsFor,
   validateRoomCreateOptions,
   type GameRejectionEvent,
@@ -33,11 +34,24 @@ import {
   PowerRejectionError,
   WordRejectionError,
   OFFLINE_TURN_MS,
+  RESULTS_HOLD_MS,
+  SEATED,
   VIP_MATCH_MIN_HANDS,
+  afterDeal,
+  afterOwnAction,
+  afterTurnTimeout,
+  chooseSitOut,
+  dealtInNext,
+  handSeed,
+  lineupOf,
+  nextHandAt,
+  removedBeforeDeal,
   loadDictionary,
   replayHand,
   vipFactsFromReplay,
   type Dictionary,
+  type OfflineState,
+  type SeatPresence,
 } from "@wordpoker/game-rules";
 
 import {
@@ -85,6 +99,8 @@ interface SeatBinding {
   cashedOut: boolean;
   /** Hands this seat completed here (showdown, or folded after the river): VIP's session count. */
   completedHands: number;
+  /** Continuous play (STO-1110): sitting the next hand out, idle turns, hands sat out in a row. */
+  presence: SeatPresence;
 }
 
 /**
@@ -109,6 +125,8 @@ interface RoomKnobs {
   reconnectSeconds?: unknown;
   tickMs?: unknown;
   powerUps?: unknown;
+  /** The results hold before the next-hand countdown (STO-1110); a multi-browser smoke lengthens it. */
+  resultsHoldMs?: unknown;
 }
 
 /** Colyseus lifecycle coordinator for one authoritative table. */
@@ -153,8 +171,11 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
   private turnDuration = OFFLINE_TURN_MS;
   private reconnectSeconds = DEFAULT_RECONNECT_SECONDS;
   private tickMs = 50;
-  /** Keep the settled engine hand for the next deal while projecting the ready screen. */
-  private awaitingReady = false;
+  private resultsHoldMs = RESULTS_HOLD_MS;
+  /** When the paid-out hand gives way to the next deal (STO-1110); zero when none is scheduled. */
+  private nextHandAt = 0;
+  /** The seed a fresh hand 1 is dealt from, stepped past every hand dealt so no deal repeats. */
+  private nextSeed = 1;
   /** Power commands already answered, by `${playerId}:${actionId}`. Pruned as hands go by. */
   private readonly powerLedger = new Map<string, PowerLedgerEntry>();
   /** The history session for the engine's current hand sequence (STO-453). */
@@ -163,7 +184,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
   private settlements!: SettlementRecorder;
 
   private get game() {
-    return this.awaitingReady ? null : this.engine?.state ?? null;
+    return this.engine?.state ?? null;
   }
 
   private get authoritative(): AuthoritativeGame {
@@ -262,6 +283,15 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       );
     },
     [GAME_MESSAGES.ready]: (client: Client, payload: unknown) => this.onReady(client, payload),
+    [GAME_MESSAGES.sitOut]: (client: Client, payload: unknown) => {
+      const binding = this.bindings.get(client.sessionId);
+      if (binding === undefined || !this.isAtTable(client) || !this.isPayload(GAME_MESSAGES.sitOut, payload)) return;
+      binding.presence = chooseSitOut(binding.presence, payload.sitOut);
+      // Coming back between hands is saying ready: staying seated never takes a second tap.
+      if (!payload.sitOut) binding.ready = true;
+      this.project();
+      this.startWhenReady();
+    },
     [GAME_MESSAGES.resultsSeen]: (client: Client) => {
       const binding = this.bindings.get(client.sessionId);
       if (binding === undefined || !binding.present || !binding.connected || this.game?.phase !== "payout") return;
@@ -283,8 +313,8 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     const binding = this.bindings.get(client.sessionId);
     if (binding === undefined || !binding.present || !binding.connected) return;
     if (!this.isPayload(GAME_MESSAGES.ready, payload)) return;
-    // Once a hand is dealt the question is settled; a late toggle changes nothing.
-    if (this.game !== null && !(this.game.phase === "payout" && binding.seenResults)) return;
+    // The waiting room's question only: once hands are dealing, the table deals on its own.
+    if (this.game !== null) return;
 
     binding.ready = payload.ready;
     this.project();
@@ -323,6 +353,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     } else {
       this.seed = randomSeed();
     }
+    this.nextSeed = this.seed;
     if (
       typeof knobs.turnDuration === "number" &&
       Number.isFinite(knobs.turnDuration) &&
@@ -339,6 +370,9 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     }
     if (typeof knobs.tickMs === "number" && Number.isFinite(knobs.tickMs) && knobs.tickMs > 0) {
       this.tickMs = knobs.tickMs;
+    }
+    if (typeof knobs.resultsHoldMs === "number" && Number.isFinite(knobs.resultsHoldMs) && knobs.resultsHoldMs >= 0) {
+      this.resultsHoldMs = knobs.resultsHoldMs;
     }
 
     this.wallet = await GameRoom.walletFromEnv();
@@ -374,6 +408,8 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       powerUps: this.table.powerUps,
       onSettled: (hand) => {
         this.settlements.observe(hand);
+        // STO-1110: results first, then the countdown, then the next deal on its own.
+        this.nextHandAt = nextHandAt(hand.endedAtMs, this.resultsHoldMs);
         this.awardVip(engine, hand);
         const winner = hand.state.result?.standings[0];
         const binding = winner === undefined ? undefined : this.bindings.get(winner.playerId);
@@ -401,13 +437,6 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       throw error;
     }
 
-    // A changed lineup starts from the held stacks, rather than the previous hand's seats. The
-    // settled hand is already durable when finishResults exposes the waiting room.
-    if (this.awaitingReady) {
-      this.authoritative.clear();
-      this.awaitingReady = false;
-    }
-
     // Engine actions keep using the connection id; history uses the verified account id.
     const binding: SeatBinding = {
       playerId: client.sessionId,
@@ -422,6 +451,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       seenResults: false,
       cashedOut: false,
       completedHands: 0,
+      presence: SEATED,
     };
     this.bindings.set(client.sessionId, binding);
     if (this.hostPlayerId === undefined) {
@@ -433,9 +463,13 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     this.resolvePublicName(binding);
   }
 
-  /** §3's Join rules the room enforces itself: a table not yet dealt, with a seat free. */
+  /**
+   * §3's Join rules the room enforces itself: between hands — the waiting room, or a paid-out
+   * hand before the next deal (STO-1110) — with a seat free. A seat taken between hands is dealt
+   * into the next one.
+   */
   private assertSeatOpen(): number {
-    if (this.game !== null) {
+    if (this.game !== null && this.game.phase !== "payout") {
       throw new ServerError(ErrorCode.APPLICATION_ERROR, TABLE_STARTED_MESSAGE);
     }
     const seat = firstFreeSeat(this.bindings, this.maxClients);
@@ -506,7 +540,11 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
 
   onReconnect(client: Client) {
     const binding = this.bindings.get(client.sessionId);
-    if (binding === undefined) return;
+    // The table removed this seat during its hold (STO-1110): there is nothing to come back to.
+    if (binding === undefined) {
+      client.leave(SAT_OUT_REMOVED_CODE);
+      return;
+    }
 
     binding.client = client;
     binding.connected = true;
@@ -523,9 +561,6 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     binding.present = false;
 
     if (this.game === null) {
-      // Waiting is exposed only after persistence, so no async gap can race another join/deal.
-      this.authoritative.clear();
-      this.awaitingReady = false;
       this.bindings.delete(client.sessionId);
       void this.cashOut(binding);
       this.project();
@@ -616,58 +651,105 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
   }
 
   /**
-   * The waiting room deals once every seat at the table has said ready, and there are at least
-   * two of them. A dropped seat holds the deal: it is still at the table, and it has not seen it.
+   * The waiting room deals once every seat that will be dealt in has said ready, and there are at
+   * least two of them. A dropped seat holds the first deal: it is still at the table, and it has
+   * not seen it. A seat sitting out, or with no chips, is not asked (STO-1110).
    */
   private startWhenReady() {
     if (this.game !== null) return;
     // A hand whose record is still undurable is not done with: the deal waits (STO-455).
     if (this.settlements.pending) return;
     const present = this.presentBindings();
-    if (present.length < MIN_PLAYERS) return;
-    if (!present.every((binding) => binding.ready && binding.connected)) return;
-    this.startHand();
+    const players = present.filter((binding) => binding.tableStack > 0 && !binding.presence.sitOutNext);
+    if (players.length < MIN_PLAYERS) return;
+    if (!players.every((binding) => binding.ready && binding.connected)) return;
+    this.dealHand(present);
   }
 
-  /** Back to the waiting room: everyone says ready again before the next deal. */
-  private returnToWaiting(preserveHand = false) {
-    if (!preserveHand) this.authoritative.clear();
-    this.awaitingReady = preserveHand;
-    this.powerLedger.clear();
+  /**
+   * Continuous play (STO-1110): the paid-out hand has shown its results and its countdown, so the
+   * next hand deals with every seat still seated — no tap. Seats that are really gone leave first,
+   * and so does a seat that has sat out too many hands in a row. Fewer than two seats left to deal
+   * in sends the table back to the waiting room, where the rest stay ready.
+   */
+  private autoDeal(): void {
+    const game = this.game;
+    if (game === null || game.phase !== "payout") return;
+    // The paid-out hand is not finished with the table until its record is durable (STO-455).
+    if (this.settlements.pending) return;
+    this.syncStacks();
     for (const [playerId, binding] of this.bindings) {
       if (!binding.present) {
         this.bindings.delete(playerId);
         void this.cashOut(binding);
-      }
-      else {
-        if (!preserveHand) binding.ready = false;
-        binding.seenResults = false;
+      } else if (removedBeforeDeal(binding.presence, binding.tableStack)) {
+        this.removeSatOut(binding);
       }
     }
+    const present = this.presentBindings();
+    const dealtIn = dealtInNext(present.map((binding) => ({
+      playerId: binding.playerId,
+      stack: binding.tableStack,
+      sitOut: binding.presence.sitOutNext,
+    })));
+    if (dealtIn.length < MIN_PLAYERS) {
+      this.waitForPlayers();
+      this.closeIfEmpty();
+      return;
+    }
+    this.dealHand(present);
+  }
+
+  /** §28 for a seat the table took away: it sat out too many hands in a row (STO-1110). */
+  private removeSatOut(binding: SeatBinding): void {
+    binding.present = false;
+    binding.connected = false;
+    this.bindings.delete(binding.playerId);
+    void this.cashOut(binding);
+    binding.client.leave(SAT_OUT_REMOVED_CODE);
+  }
+
+  /** Back to the waiting room mid-session: the seats still here stay ready for the next deal. */
+  private waitForPlayers() {
+    this.authoritative.clear();
+    this.nextHandAt = 0;
+    this.powerLedger.clear();
+    for (const binding of this.presentBindings()) {
+      binding.ready = true;
+      binding.seenResults = false;
+    }
     this.project();
-    this.publishPhase();
     this.sendPrivateStates();
   }
 
-  private startHand() {
-    const players: AuthoritativePlayer[] = this.presentBindings().map((binding) => ({
-      playerId: binding.playerId,
-      stack: binding.tableStack,
-    }));
-    if (this.awaitingReady) {
-      this.awaitingReady = false;
-      this.authoritative.dealNext(this.now());
-      if (this.game?.sessionOver === true) {
-        this.returnToWaiting();
-        return;
-      }
+  /**
+   * Deals the next hand to `present`. The same lineup as the hand that just paid out plays on
+   * (`deal`: the button steps, the seed steps); a changed one — a seat joined or left — starts a
+   * fresh history session from the next seed, the button moving on from where it was.
+   */
+  private dealHand(present: readonly SeatBinding[]) {
+    const now = this.now();
+    const sitOut = present.filter((binding) => binding.presence.sitOutNext).map((binding) => binding.playerId);
+    const lineup = present.map((binding) => binding.playerId);
+    const previous = this.game;
+    if (previous?.phase === "payout" && sameIds(lineupOf(previous), lineup)) {
+      this.authoritative.dealNext(now, sitOut);
     } else {
       this.sessionId = randomUUID();
-      this.authoritative.start(players, this.now(), 0);
+      const players: AuthoritativePlayer[] = present.map((binding) => ({
+        playerId: binding.playerId,
+        stack: binding.tableStack,
+      }));
+      this.authoritative.start(players, now, this.nextButton(previous, present), this.nextSeed, sitOut);
     }
+    const dealt = this.game;
+    if (dealt !== null) this.nextSeed = handSeed(dealt) + 1;
+    this.nextHandAt = 0;
+    const satOut = new Set(dealt?.seats.filter((seat) => seat.sittingOut).map((seat) => seat.id) ?? []);
     for (const binding of this.bindings.values()) {
       binding.ready = false;
       binding.seenResults = false;
+      binding.presence = afterDeal(binding.presence, satOut.has(binding.playerId));
     }
     this.syncStacks();
     this.project();
@@ -675,6 +757,15 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     this.sendPrivateStatesLater();
     this.prunePowerLedger();
     this.clock.setTimeout(() => this.sendPowerDraws(), 0);
+  }
+
+  /** The new lineup's index of the first seat clockwise of the last hand's button (§5). */
+  private nextButton(previous: OfflineState | null, present: readonly SeatBinding[]): number {
+    const holder = previous?.seats[previous.dealerSeat]?.id;
+    const from = holder === undefined ? undefined : this.bindings.get(holder)?.seat ?? previous?.dealerSeat;
+    if (from === undefined) return 0;
+    const next = present.findIndex((binding) => binding.seat > from);
+    return next < 0 ? 0 : next;
   }
 
   private apply(
@@ -690,6 +781,8 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
 
     try {
       this.authoritative.dispatch(action, this.now());
+      const binding = this.bindings.get(client.sessionId);
+      if (message === "betting" && binding !== undefined) binding.presence = afterOwnAction(binding.presence);
       this.syncStacks();
       this.project();
       this.sendPrivateStates();
@@ -745,8 +838,14 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
         return;
       }
 
-      if (game.phase === "payout" && this.presentBindings().every((binding) => binding.seenResults)) {
-        this.finishResults();
+      // STO-1110: the next hand deals on its own when the countdown runs out — or sooner, once
+      // every seat at the table has put the results away.
+      if (
+        game.phase === "payout" &&
+        ((this.nextHandAt > 0 && now >= this.nextHandAt) ||
+          this.presentBindings().every((binding) => binding.seenResults))
+      ) {
+        this.autoDeal();
       }
     } catch (error) {
       console.error("room tick failed", error);
@@ -767,6 +866,8 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       // clock and is folded here, not when action reached it. §29's hold keeps its seat; the
       // only seat folded before its clock is one that is really gone, which onLeave folds.
       this.authoritative.timeoutTurn(this.now());
+      // STO-1110: the second expired turn in a row sits the seat out of the next hand.
+      if (binding !== undefined) binding.presence = afterTurnTimeout(binding.presence);
       this.syncStacks();
       this.project();
       this.sendPrivateStates();
@@ -791,24 +892,6 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     } catch (error) {
       console.error("word timeout failed", error);
     }
-  }
-
-  private finishResults(): void {
-    const game = this.game;
-    if (game === null || game.phase !== "payout") return;
-    // The paid-out hand is not finished with the table until its record is durable: every seat
-    // has seen the results, but the tick keeps asking until history has them (STO-455).
-    if (this.settlements.pending) return;
-    this.syncStacks();
-    const present = this.presentBindings();
-    // A seat that left takes the table back to the waiting room; the rest play on only once they
-    // all say ready again, so nobody is dealt into a smaller game they did not agree to.
-    if (present.length !== game.seats.length) {
-      this.returnToWaiting();
-      return;
-    }
-    this.returnToWaiting(true);
-    this.startWhenReady();
   }
 
   /**
@@ -963,6 +1046,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       game: this.game,
       bindings: this.projectionBindings(),
       now: this.now(),
+      nextHandAt: this.game?.phase === "payout" ? this.nextHandAt : 0,
     });
     this.publishPhase();
   }
@@ -992,7 +1076,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       GAME_EVENTS.privateState,
       this.projection.privateState({
         game: this.game,
-        binding,
+        binding: { ...binding, sitOutNext: binding.presence.sitOutNext },
         now: this.now(),
       }),
     );
@@ -1068,6 +1152,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       tableStack: binding.tableStack,
       ready: binding.ready,
       seenResults: binding.seenResults,
+      sitOutNext: binding.presence.sitOutNext,
       present: binding.present,
     }));
   }
@@ -1079,6 +1164,10 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
   private orderedBindings(): SeatBinding[] {
     return [...this.bindings.values()].sort((a, b) => a.seat - b.seat);
   }
+}
+
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
 }
 
 function firstFreeSeat(bindings: ReadonlyMap<string, SeatBinding>, maxSeats: number): number | null {

@@ -42,7 +42,7 @@ tags:
     file: _results.yaml
     env: { HAND: "1", WORD: JAY }
 - runFlow:
-    file: _ready.yaml
+    file: _next-hand.yaml
     env: { SEATS: "4" }
 
 # Hand 2: the big blind folds to P3's shove.
@@ -53,7 +53,7 @@ tags:
     file: _results.yaml
     env: { HAND: "2", WORD: HEIDI }
 - runFlow:
-    file: _ready.yaml
+    file: _next-hand.yaml
     env: { SEATS: "4" }
 
 # Hand 3: the button limps, checks it down, spells DZ.
@@ -82,7 +82,7 @@ tags:
     env: { HAND: "3", WORD: DZ }
 
 - runFlow:
-    file: _ready.yaml
+    file: _next-hand.yaml
     env: { SEATS: "3" }
 - tapOn:
     id: "hud-leave-button"
