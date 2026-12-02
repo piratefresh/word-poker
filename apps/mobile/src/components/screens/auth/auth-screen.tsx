@@ -115,9 +115,10 @@ function AuthScreen({ mode }: { mode: AuthMode }) {
   };
 
   const submit = async () => {
-    const { handle, password } = values;
+    const { password } = values;
+    const handle = values.handle.trim();
     const email = values.email.trim();
-    const invalid = validate(mode, values);
+    const invalid = validate(mode, { ...values, handle });
     setErrors(invalid);
     setSuggestions([]);
     setError(null);
@@ -272,15 +273,15 @@ function AuthScreen({ mode }: { mode: AuthMode }) {
     >
       {mode === "sign-up" && (
         <Field
-          autoCapitalize="characters"
+          autoCapitalize="none"
           autoComplete="username-new"
           autoCorrect={false}
           error={errors.handle}
-          hint="3–12 letters or numbers"
+          hint="3–12 letters, numbers or spaces"
           label="Handle"
           maxLength={MAX_HANDLE_LENGTH}
-          onChangeText={(value) => edit("handle", value.toUpperCase())}
-          placeholder="YOURHANDLE"
+          onChangeText={(value) => edit("handle", value)}
+          placeholder="Your handle"
           value={values.handle}
         >
           {suggestions.length > 0 && (

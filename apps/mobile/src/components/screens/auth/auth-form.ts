@@ -9,7 +9,7 @@ export type FieldErrors = Partial<Record<AuthField, string>>;
 export const MIN_PASSWORD_LENGTH = 8;
 
 export const PASSWORD_TOO_SHORT = `Use ${MIN_PASSWORD_LENGTH} or more characters.`;
-const HANDLE_INVALID = "Use 3–12 letters or numbers.";
+const HANDLE_INVALID = "Use 3–12 letters, numbers or spaces.";
 const WRONG_PASSWORD = "That password doesn't match. Try again or reset it.";
 
 /** The errors a submit can find without asking the server. */
