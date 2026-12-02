@@ -196,16 +196,16 @@ describe("create account", () => {
   async function submitTakenHandle() {
     mockSignUpEmail.mockResolvedValue({ error: { code: "USERNAME_IS_ALREADY_TAKEN", message: "taken" } });
     await render(<SignUpScreen />);
-    await typeInto("Handle", "ace");
+    await typeInto("Handle", "ACE");
     await typeInto("Email", "a@b.co");
     await typeInto("Password", "wordpoker");
     await fireEvent.press(screen.getByText("CREATE ACCOUNT"));
   }
 
-  it("sends the handle uppercase as the player's name", async () => {
+  it("sends the handle as typed as the player's name", async () => {
     mockSignUpEmail.mockResolvedValue({ error: null });
     await render(<SignUpScreen />);
-    await typeInto("Handle", "ace");
+    await typeInto("Handle", "ACE");
     await typeInto("Email", "a@b.co");
     await typeInto("Password", "wordpoker");
     await fireEvent.press(screen.getByText("CREATE ACCOUNT"));

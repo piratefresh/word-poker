@@ -21,8 +21,8 @@ describe("validate", () => {
   });
 
   it("refuses a short password and a malformed handle on sign-up", () => {
-    expect(validate("sign-up", { handle: "A B", email: "a@b.co", password: "short" })).toEqual({
-      handle: "Use 3–12 letters or numbers.",
+    expect(validate("sign-up", { handle: "A_B", email: "a@b.co", password: "short" })).toEqual({
+      handle: "Use 3–12 letters, numbers or spaces.",
       password: "Use 8 or more characters.",
     });
   });
@@ -56,6 +56,9 @@ describe("handles", () => {
     expect(isValidHandle("AC")).toBe(false);
     expect(isValidHandle("ABCDEFGHIJKLM")).toBe(false);
     expect(isValidHandle("ACE_HIGH")).toBe(false);
+    expect(isValidHandle("Ace High")).toBe(true);
+    expect(isValidHandle(" Ace")).toBe(false);
+    expect(isValidHandle("Ace  High")).toBe(false);
   });
 
   it("offers valid, different candidates even for a full-length handle", () => {
