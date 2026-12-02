@@ -1,11 +1,15 @@
 import { renderHook } from "@testing-library/react-native";
 import { createAudioPlayer } from "expo-audio";
 
-import { useCountdownNudge, useCountdownVoice } from "./use-countdown-voice";
+import { useCountdownVoice } from "./use-countdown-voice";
 
 const mockPlay = jest.fn();
 jest.mock("expo-audio", () => ({
-  createAudioPlayer: jest.fn(() => ({ play: mockPlay, seekTo: () => Promise.resolve(), volume: 1 })),
+  createAudioPlayer: jest.fn((source: number) => ({
+    play: () => mockPlay(source),
+    seekTo: () => Promise.resolve(),
+    volume: 1,
+  })),
 }));
 jest.mock("../../../../../assets/sounds/countdown/preflop.mp3", () => 1);
 jest.mock("../../../../../assets/sounds/countdown/flop.mp3", () => 2);
@@ -15,6 +19,8 @@ jest.mock("../../../../../assets/sounds/countdown/nudge-1.mp3", () => 11);
 jest.mock("../../../../../assets/sounds/countdown/nudge-2.mp3", () => 12);
 jest.mock("../../../../../assets/sounds/countdown/nudge-3.mp3", () => 13);
 jest.mock("../../../../../assets/sounds/countdown/nudge-4.mp3", () => 14);
+
+const NUDGES = [11, 12, 13, 14];
 
 const clock = (remainingMs: number, extra: { totalMs?: number; paused?: boolean } = {}) => ({
   remainingMs,
@@ -33,82 +39,67 @@ function render(initial: Props, phase: "flop" | "river" = "flop") {
   );
 }
 
+const played = () => mockPlay.mock.calls.map(([source]) => source as number);
+
 beforeEach(() => {
   mockPlay.mockClear();
   jest.mocked(createAudioPlayer).mockClear();
 });
 
-test("speaks once as the hero's clock crosses the cue", async () => {
-  const hook = await render({ id: "t1", remainingMs: 17_000, active: true });
-  expect(mockPlay).not.toHaveBeenCalled();
-  await hook.rerender({ id: "t1", remainingMs: 15_000, active: true });
-  await hook.rerender({ id: "t1", remainingMs: 13_000, active: true });
-  expect(mockPlay).toHaveBeenCalledTimes(1);
+test("the first turn on a street speaks its street line once, as the clock crosses the cue", async () => {
+  const hook = await render({ id: "h1-flop-0", remainingMs: 17_000, active: true });
+  expect(played()).toEqual([]);
+  await hook.rerender({ id: "h1-flop-0", remainingMs: 15_000, active: true });
+  await hook.rerender({ id: "h1-flop-0", remainingMs: 8_000, active: true });
+  await hook.rerender({ id: "h1-flop-0", remainingMs: 1_000, active: true });
+  expect(played()).toEqual([2]);
 });
 
 test("the river plays its own line", async () => {
-  await render({ id: "t1", remainingMs: 14_000, active: true }, "river");
-  expect(createAudioPlayer).toHaveBeenCalledWith(4);
+  const hook = await render({ id: "h1-river-0", remainingMs: 20_000, active: true }, "river");
+  await hook.rerender({ id: "h1-river-0", remainingMs: 14_000, active: true });
+  expect(played()).toEqual([4]);
 });
 
-test("stays quiet when the action comes back on the same street", async () => {
-  const hook = await render({ id: "h1-flop-0", remainingMs: 14_000, active: true });
-  await hook.rerender({ id: "h1-flop-0", remainingMs: 14_000, active: false });
-  await hook.rerender({ id: "h1-flop-0", remainingMs: 30_000, active: true });
+test("the action coming back on the same street gets one nudge per turn instead, never the same twice running", async () => {
+  const hook = await render({ id: "h1-flop-0", remainingMs: 20_000, active: true });
+  await hook.rerender({ id: "h1-flop-0", remainingMs: 14_000, active: true }); // street line
+  for (let turn = 0; turn < 2; turn++) {
+    await hook.rerender({ id: "h1-flop-0", remainingMs: 14_000, active: false }); // someone else acts
+    await hook.rerender({ id: "h1-flop-0", remainingMs: 30_000, active: true }); // back to the hero
+    await hook.rerender({ id: "h1-flop-0", remainingMs: 14_000, active: true });
+    await hook.rerender({ id: "h1-flop-0", remainingMs: 5_000, active: true });
+  }
+  const [street, first, second] = played();
+  expect(played()).toHaveLength(3);
+  expect(street).toBe(2);
+  expect(NUDGES).toContain(first);
+  expect(NUDGES).toContain(second);
+  expect(first).not.toBe(second);
+});
+
+test("the next street speaks its street line again", async () => {
+  const hook = await render({ id: "h1-flop-0", remainingMs: 20_000, active: true });
   await hook.rerender({ id: "h1-flop-0", remainingMs: 14_000, active: true });
-  expect(mockPlay).toHaveBeenCalledTimes(1);
+  await hook.rerender({ id: "h1-turn-0", remainingMs: 30_000, active: true });
+  await hook.rerender({ id: "h1-turn-0", remainingMs: 14_000, active: true });
+  expect(played()).toEqual([2, 2]);
 });
 
-test("speaks again on the next street", async () => {
-  const hook = await render({ id: "t1", remainingMs: 14_000, active: true });
-  await hook.rerender({ id: "t2", remainingMs: 30_000, active: true });
-  await hook.rerender({ id: "t2", remainingMs: 14_000, active: true });
-  expect(mockPlay).toHaveBeenCalledTimes(2);
+test("a pause under the cue doesn't make the same turn speak twice", async () => {
+  const hook = await render({ id: "h1-flop-0", remainingMs: 20_000, active: true });
+  await hook.rerender({ id: "h1-flop-0", remainingMs: 14_000, active: true });
+  await hook.rerender({ id: "h1-flop-0", remainingMs: 12_000, active: true, paused: true });
+  await hook.rerender({ id: "h1-flop-0", remainingMs: 12_000, active: true });
+  expect(played()).toHaveLength(1);
 });
 
 test("stays silent off-turn, paused, or when the turn opens at or under the cue", async () => {
-  await render({ id: "a", remainingMs: 14_000, active: false });
-  await render({ id: "b", remainingMs: 14_000, active: true, paused: true });
-  await render({ id: "c", remainingMs: 14_000, active: true, totalMs: 15_000 });
-  expect(mockPlay).not.toHaveBeenCalled();
-});
-
-describe("hurry-up nudge", () => {
-  type NudgeProps = { remainingMs: number; urgency?: "calm" | "warn" | "critical"; active?: boolean; paused?: boolean };
-  const renderNudge = (initial: NudgeProps) =>
-    renderHook(
-      ({ remainingMs, urgency = "critical", active = true, paused = false }: NudgeProps) =>
-        useCountdownNudge({ remainingMs, urgency, paused, expired: remainingMs <= 0 }, active),
-      { initialProps: initial },
-    );
-  const sources = () => jest.mocked(createAudioPlayer).mock.calls.map(([source]) => source as number);
-
-  test("speaks once as the clock goes red, not again while it stays red", async () => {
-    const hook = await renderNudge({ remainingMs: 10_000, urgency: "warn" });
-    await hook.rerender({ remainingMs: 8_900 });
-    await hook.rerender({ remainingMs: 5_000 });
-    await hook.rerender({ remainingMs: 1_000 });
-    expect(mockPlay).toHaveBeenCalledTimes(1);
-  });
-
-  test("speaks on every turn that goes red, a different line each time", async () => {
-    const hook = await renderNudge({ remainingMs: 5_000 });
-    await hook.rerender({ remainingMs: 5_000, active: false });
-    await hook.rerender({ remainingMs: 5_000 });
-    await hook.rerender({ remainingMs: 5_000, active: false });
-    await hook.rerender({ remainingMs: 5_000 });
-    expect(mockPlay).toHaveBeenCalledTimes(3);
-    const [a, b, c] = sources().slice(-3);
-    expect(a).not.toBe(b);
-    expect(b).not.toBe(c);
-  });
-
-  test("stays silent while calm, warned, paused, off-turn or out of time", async () => {
-    await renderNudge({ remainingMs: 20_000, urgency: "calm" });
-    await renderNudge({ remainingMs: 12_000, urgency: "warn" });
-    await renderNudge({ remainingMs: 5_000, paused: true });
-    await renderNudge({ remainingMs: 5_000, active: false });
-    await renderNudge({ remainingMs: 0 });
-    expect(mockPlay).not.toHaveBeenCalled();
-  });
+  const a = await render({ id: "a", remainingMs: 20_000, active: false });
+  await a.rerender({ id: "a", remainingMs: 14_000, active: false });
+  const b = await render({ id: "b", remainingMs: 20_000, active: true });
+  await b.rerender({ id: "b", remainingMs: 14_000, active: true, paused: true });
+  await render({ id: "c", remainingMs: 14_000, active: true });
+  await render({ id: "d", remainingMs: 14_000, active: true, totalMs: 15_000 });
+  expect(played()).toEqual([]);
 });

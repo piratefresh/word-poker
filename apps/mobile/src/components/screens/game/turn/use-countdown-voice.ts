@@ -15,7 +15,7 @@ const LINES: Partial<Record<RoundPhase, number>> = {
   river: require("../../../../../assets/sounds/countdown/river.mp3"),
 };
 
-/** The coach's hurry-up lines, any street: one plays each time a hero turn's clock goes red, in turn. */
+/** The coach's hurry-up lines, any street: a turn whose street line was already said gets one of these, in turn. */
 const NUDGES: readonly number[] = [
   require("../../../../../assets/sounds/countdown/nudge-1.mp3"), // "Clock's running!"
   require("../../../../../assets/sounds/countdown/nudge-2.mp3"), // "Make your move!"
@@ -39,10 +39,11 @@ function play(source: number, volume: number): void {
 }
 
 /**
- * Speaks once per street, as the hero's countdown crosses the cue. The turn id is hand + street +
- * seat, so the action coming back round on the same street keeps the coach quiet: the nudge
- * (`useCountdownNudge`) is the call that repeats. A turn that opens at or under the cue never
- * crossed it, so it stays silent; a paused clock never crosses anything.
+ * One voice line per hero turn at most, as its countdown crosses the cue. The first turn on a
+ * street gets that street's line; the action coming back round on the same street (the turn id is
+ * hand + street + seat, so it repeats) gets a hurry-up nudge instead, the nudges taking turns. A
+ * turn that opens at or under the cue never crossed it, so it stays silent, and a pause can't
+ * make one turn speak twice: only time above the cue re-arms the call.
  */
 export function useCountdownVoice(
   turnId: string,
@@ -50,35 +51,27 @@ export function useCountdownVoice(
   view: Pick<TurnTimerView, "remainingMs" | "totalMs" | "paused" | "expired">,
   active: boolean,
 ): void {
-  const spokenFor = useRef<string | null>(null);
+  const armed = useRef(false);
+  const streetSpokenFor = useRef<string | null>(null);
+  const above = active && view.remainingMs > COUNTDOWN_VOICE_AT_MS;
   const crossed =
+    active &&
     view.totalMs > COUNTDOWN_VOICE_AT_MS &&
     view.remainingMs <= COUNTDOWN_VOICE_AT_MS &&
     !view.expired &&
     !view.paused;
 
   useEffect(() => {
-    if (!active || !crossed || spokenFor.current === turnId) return;
-    spokenFor.current = turnId;
-    const source = LINES[phase];
-    if (source != null) play(source, 0.9);
-  }, [active, crossed, phase, turnId]);
-}
-
-/**
- * One hurry-up line as the hero's clock enters its critical band (the red ring), on every turn
- * that gets that low, however often the action comes back. The lines take turns, so back-to-back
- * calls never repeat.
- */
-export function useCountdownNudge(
-  view: Pick<TurnTimerView, "remainingMs" | "urgency" | "paused" | "expired">,
-  active: boolean,
-): void {
-  const red = active && view.urgency === "critical" && !view.paused && !view.expired && view.remainingMs > 0;
-
-  useEffect(() => {
-    if (!red) return;
-    play(NUDGES[nextNudge % NUDGES.length], 0.9);
-    nextNudge += 1;
-  }, [red]);
+    if (above) armed.current = true;
+    if (!crossed || !armed.current) return;
+    armed.current = false;
+    if (streetSpokenFor.current !== turnId) {
+      streetSpokenFor.current = turnId;
+      const source = LINES[phase];
+      if (source != null) play(source, 0.9);
+    } else {
+      play(NUDGES[nextNudge % NUDGES.length], 0.9);
+      nextNudge += 1;
+    }
+  }, [above, crossed, phase, turnId]);
 }
