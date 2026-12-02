@@ -76,7 +76,7 @@ import {
   tableSeating,
   tabletopSeatBounds,
 } from "./seat-metrics";
-import { DEVICE_CLOCK_SAMPLE, heroTurnPhrase, useHandTurn } from "./turn";
+import { DEVICE_CLOCK_SAMPLE, heroTurnPhrase, useCountdownVoice, useHandTurn } from "./turn";
 
 export interface GameScreenProps {
   game: GameScreenState;
@@ -313,6 +313,7 @@ function GameScreenBody({
     !waiting &&
     game.players.find((player) => player?.isHero)?.status === "your-turn";
   const rowIsHeros = heroActing || game.betting.primary === "confirm";
+  useCountdownVoice(game.id, game.phase, view, rowIsHeros && !waiting && !lesson);
 
   const goBack = useCallback(() => {
     if (onBack) onBack();
