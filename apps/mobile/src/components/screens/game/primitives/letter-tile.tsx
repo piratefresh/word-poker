@@ -15,6 +15,7 @@ export function LetterTile({
   size,
   dimmed = false,
   dealDelayMs = 0,
+  animation = "deal",
   scale = 1,
   testID,
 }: {
@@ -23,13 +24,15 @@ export function LetterTile({
   dimmed?: boolean;
   /** The beat this tile waits for before it deals, from the row it sits in. */
   dealDelayMs?: number;
+  /** `none` when a wrapper plays the tile's entrance itself. */
+  animation?: "deal" | "none";
   /** Grows the tile past its size's metrics, for a window larger than a phone. */
   scale?: number;
   testID?: string;
 }) {
   return (
     <Tile
-      animation="deal"
+      animation={animation}
       dealDelayMs={dealDelayMs}
       dimmed={dimmed}
       ownership="neutral"
