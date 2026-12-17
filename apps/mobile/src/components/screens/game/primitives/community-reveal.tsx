@@ -1,4 +1,3 @@
-import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
@@ -14,9 +13,8 @@ import Animated, {
 } from "react-native-reanimated";
 
 /**
- * A community tile's reveal, in four beats on one clock (ms):
- * a gold comet sweeps past, the tile pops up large and tilted for a look, spins edge-on as it
- * drops into its slot, and lands white-hot gold that cools to its face with a burst of sparks.
+ * A community tile's reveal, in three beats on one clock (ms):
+ * the tile pops up large and tilted for a look, spins edge-on as it drops into its slot, and lands white-hot gold that cools to its face with a burst of sparks.
  */
 const POP = 180;
 const HOLD = 440;
@@ -149,37 +147,8 @@ export function CommunityReveal({
     };
   });
 
-  // The comet: a gold streak that sweeps across the slot just before the tile pops.
-  const cometStyle = useAnimatedStyle(() => {
-    const t = interpolate(progress.get(), [0, at(POP) + 0.05], [0, 1], "clamp");
-    return {
-      opacity: interpolate(t, [0, 0.2, 0.7, 1], [0, 1, 0.8, 0]),
-      transform: [
-        { translateY: lift },
-        { translateX: interpolate(t, [0, 1], [-width * 2.4, width * 1.2]) },
-        { rotateZ: "-18deg" },
-        { scaleX: interpolate(t, [0, 0.5, 1], [0.5, 1.2, 0.3]) },
-      ],
-    };
-  });
-
   return (
     <View style={styles.root}>
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.comet,
-          { width: width * 3, top: height / 2 - 11 },
-          cometStyle,
-        ]}
-      >
-        <LinearGradient
-          colors={["rgba(246,211,107,0)", "rgba(246,211,107,0.7)", "#fff6d8"]}
-          end={{ x: 1, y: 0.5 }}
-          start={{ x: 0, y: 0.5 }}
-          style={StyleSheet.absoluteFill}
-        />
-      </Animated.View>
       <Animated.View pointerEvents="none" style={[styles.ring, ringStyle]} />
       <Animated.View style={tileStyle}>
         <Animated.View pointerEvents="none" style={[styles.halo, haloStyle]} />
@@ -211,14 +180,6 @@ export function CommunityReveal({
 const styles = StyleSheet.create({
   // Above its neighbours, so the shown-off tile is never under the next slot.
   root: { zIndex: 10 },
-  comet: {
-    borderRadius: 11,
-    height: 22,
-    boxShadow: "0 0 16px 4px rgba(246,211,107,0.6)",
-    left: 0,
-    overflow: "hidden",
-    position: "absolute",
-  },
   halo: {
     borderColor: GOLD,
     borderRadius: 10,
