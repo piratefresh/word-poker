@@ -3,14 +3,14 @@ import { type ReactNode } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 
 import { haptic } from "@/components/word-builder/haptics";
-import { fonts, nightLobby } from "@/constants/theme";
+import { colors, fonts, nightLobby } from "@/constants/theme";
 
 interface NightLobbyButtonProps {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   /**
-   * gold: the action. cream: the way back to your own seat. dashed: a Join that cannot be pressed.
+   * gold: the action. cream: returning to a seat or picking a Solo game. dashed: a Join that cannot be pressed.
    * outline: a small secondary way out (STORE, QUESTS). A disabled gold button draws as dashed.
    */
   tone?: "gold" | "cream" | "dashed" | "outline";
@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
   outline: { borderColor: "rgba(243,230,196,0.45)", borderWidth: 2, minHeight: 44, paddingVertical: 8 },
   label: { color: nightLobby.gold.buttonText, fontFamily: fonts.arcade, fontSize: 21, letterSpacing: 0.6, textAlign: "center" },
   goldLabel: {},
-  creamLabel: { color: nightLobby.cream.seatInk },
+  creamLabel: { color: colors.menuInk },
   dashedLabel: { color: nightLobby.text.dashed, fontSize: 17 },
   outlineLabel: { color: nightLobby.text.cream, fontSize: 15 },
   busy: { opacity: 0.85 },

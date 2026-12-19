@@ -4,13 +4,15 @@ import { type ReactElement } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
+import { useScreenZoom } from "@/components/screens/game/screen-scale";
 import { formatCoins } from "@/lib/ui/format";
 import { border, fonts, fontSize, layout, nightLobby, radius, spacing } from "@/constants/theme";
 
 export interface ParlorNavProps {
   onBack: () => void;
   me?: string | null;
-  readout: string;
+  title?: string;
+  readout?: string;
   level?: number | null;
   coins?: number | null;
   /** A guest has no Wallet: the chip says so instead of a balance. */
@@ -19,12 +21,14 @@ export interface ParlorNavProps {
   gained?: number | null;
 }
 
-export function ParlorNav({ onBack, me, readout, level, coins, guest = false, gained = null }: ParlorNavProps): ReactElement {
+export function ParlorNav({ onBack, me, title = "ONLINE", readout, level, coins, guest = false, gained = null }: ParlorNavProps): ReactElement {
   const name = me?.trim();
   const initial = name === undefined || name.length === 0 ? null : Array.from(name)[0]?.toUpperCase();
 
+  const zoom = useScreenZoom();
+
   return (
-    <View style={styles.nav}>
+    <View style={[styles.nav, zoom]}>
       <View style={styles.left}>
         <Pressable
           accessibilityLabel="Back"
@@ -42,8 +46,8 @@ export function ParlorNav({ onBack, me, readout, level, coins, guest = false, ga
           <Text style={styles.initial}>{initial ?? "·"}</Text>
         </View>
         <View style={styles.titleBlock}>
-          <Text style={styles.title}>ONLINE</Text>
-          <Text numberOfLines={1} style={styles.readout}>{readout}</Text>
+          <Text style={styles.title}>{title}</Text>
+          {readout ? <Text numberOfLines={1} style={styles.readout}>{readout}</Text> : null}
         </View>
       </View>
 

@@ -21,9 +21,25 @@ export const STREETS = {
 
 export type Street = (typeof STREETS)[keyof typeof STREETS];
 
+/** The Solo menu's saucer lounge; `padTop` is where the landing pad's rim starts under the beam. */
+export const SAUCERS = {
+  portrait: {
+    source: require("@/assets/images/ui/v2/bgs/solo-saucer-portrait.webp"),
+    width: 941,
+    height: 1672,
+    padTop: 880,
+  },
+  landscape: {
+    source: require("@/assets/images/ui/v2/bgs/solo-saucer-landscape.webp"),
+    width: 1672,
+    height: 941,
+    padTop: 590,
+  },
+} as const;
+
 /** Where a point of the art lands in a box the art covers (centred and cropped to fill). */
 export function artPoint(
-  art: Street,
+  art: { width: number; height: number },
   box: { width: number; height: number },
   point: { x: number; y: number },
 ) {

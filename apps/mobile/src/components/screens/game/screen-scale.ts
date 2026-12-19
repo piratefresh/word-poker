@@ -8,7 +8,7 @@
  * this factor instead of keeping a threshold of its own, so they move together.
  */
 
-import { useWindowDimensions } from "react-native";
+import { Platform, useWindowDimensions, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { layout } from "@/constants/theme";
@@ -48,6 +48,21 @@ export function stageMaxWidth(window: Window): number | undefined {
 /** The window's screen scale, read where it is drawn. */
 export function useScreenScale(): number {
   return screenScale(useWindowDimensions());
+}
+
+/**
+ * Grows a tap-only piece of UI by `scale` on the web, with CSS zoom: its flex layout and the
+ * browser's hit-testing carry on as at 1. Nothing that pans goes inside, since pointer deltas
+ * stay in window pixels, and nothing inside may size itself from the window (divide by `scale`).
+ * Native windows are phone-sized, so the factor there is always 1.
+ */
+export function zoomStyle(scale: number): ViewStyle | undefined {
+  return Platform.OS === "web" && scale !== 1 ? ({ zoom: scale } as ViewStyle) : undefined;
+}
+
+/** `screenScale` as a zoom for a menu screen's tap-only UI. */
+export function useScreenZoom(): ViewStyle | undefined {
+  return zoomStyle(useScreenScale());
 }
 
 /** Below these a window is an iPhone SE-class screen and the bottom controls tighten. */
