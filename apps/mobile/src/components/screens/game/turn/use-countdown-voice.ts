@@ -7,12 +7,18 @@ import type { TurnTimerView } from "@/components/hud/turn-clock";
 /** Remaining time at which the coach calls the clock. The lines name no number, so this can move freely. */
 export const COUNTDOWN_VOICE_AT_MS = 15_000;
 
-/** The coach's running-out call, one line per betting round; the river's asks for the word. */
-const LINES: Partial<Record<RoundPhase, number>> = {
+/** Which line a turn's clock calls: a betting round, or §19's word window after the river. */
+export type CountdownStage = RoundPhase | "word";
+
+/**
+ * The coach's running-out call, one line per stage. The river clip asks for the word, so it belongs
+ * to the word window; river betting has no line of its own and gets a nudge.
+ */
+const LINES: Partial<Record<CountdownStage, number>> = {
   preflop: require("../../../../../assets/sounds/countdown/preflop.mp3"),
   flop: require("../../../../../assets/sounds/countdown/flop.mp3"),
   turn: require("../../../../../assets/sounds/countdown/turn.mp3"),
-  river: require("../../../../../assets/sounds/countdown/river.mp3"),
+  word: require("../../../../../assets/sounds/countdown/river.mp3"),
 };
 
 /** The coach's hurry-up lines, any street: a turn whose street line was already said gets one of these, in turn. */
@@ -47,7 +53,7 @@ function play(source: number, volume: number): void {
  */
 export function useCountdownVoice(
   turnId: string,
-  phase: RoundPhase,
+  stage: CountdownStage,
   view: Pick<TurnTimerView, "remainingMs" | "totalMs" | "paused" | "expired">,
   active: boolean,
 ): void {
@@ -65,13 +71,13 @@ export function useCountdownVoice(
     if (above) armed.current = true;
     if (!crossed || !armed.current) return;
     armed.current = false;
-    if (streetSpokenFor.current !== turnId) {
+    const line = LINES[stage];
+    if (streetSpokenFor.current !== turnId && line != null) {
       streetSpokenFor.current = turnId;
-      const source = LINES[phase];
-      if (source != null) play(source, 0.9);
+      play(line, 0.9);
     } else {
       play(NUDGES[nextNudge % NUDGES.length], 0.9);
       nextNudge += 1;
     }
-  }, [above, crossed, phase, turnId]);
+  }, [above, crossed, stage, turnId]);
 }

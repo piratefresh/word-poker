@@ -1,10 +1,11 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect } from "react";
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Text as SvgText } from "react-native-svg";
 
+import { screenScale, zoomStyle } from "@/components/screens/game/screen-scale";
 import { ChipSprite, type ChipSpriteTone } from "@/components/chip/chip-sprite";
 import { useReduceMotion } from "@/components/hud/use-reduce-motion";
 import { ShadowBox } from "@/components/ui/shadow-box";
@@ -14,11 +15,16 @@ import { webTestID } from "@/lib/ui/web-id";
 
 const CHIP = 48;
 export const HOME_NAV_RACK_HEIGHT = 80;
-// Labels may sit inside most of the home-indicator inset; keep only a sliver of it.
-export const homeNavBottomInset = (bottom: number) => Math.round(bottom / 3);
+// Labels may sit inside most of iOS's home-indicator inset; keep only a sliver of it. Android's
+// inset is its system nav bar (three buttons or the gesture pill), which draws over the labels.
+export const homeNavBottomInset = (bottom: number) =>
+  Platform.OS === "android" ? bottom : Math.round(bottom / 3);
 export const HOME_NAV_RACK_OVERLAP = 14;
 export const HOME_NAV_SHORT_HEIGHT = 700;
 export const HOME_NAV_SHORT_SCALE = 0.8;
+/** The rack's size factor: tighter on a short window, the screen scale on a large one. */
+export const homeNavScale = (window: { width: number; height: number }) =>
+  window.height < HOME_NAV_SHORT_HEIGHT ? HOME_NAV_SHORT_SCALE : screenScale(window);
 const CREAM = "#f7e7b5";
 const GLOW = [
   { dy: 4, blur: 10, color: "rgba(0,0,0,0.6)" },
@@ -77,12 +83,14 @@ function Chip({ tone, color, suit, selected = false, k = 1 }: {
 export function HomeNavRack({ active = null, friendsBadge, onNavigate, onLongPress }: HomeNavRackProps) {
   const insets = useSafeAreaInsets();
   const storeEnabled = coinStoreEnabled();
-  const k = useWindowDimensions().height < HOME_NAV_SHORT_HEIGHT ? HOME_NAV_SHORT_SCALE : 1;
+  const k = homeNavScale(useWindowDimensions());
+  // A short window shrinks the chips; a large one zooms the whole row.
+  const chipK = Math.min(k, 1);
 
   return (
     <View style={[styles.rack, { height: HOME_NAV_RACK_HEIGHT * k + homeNavBottomInset(insets.bottom) }]} testID="home-nav-rack">
       <LinearGradient colors={["#b77a42", "#82451e", "#6a3619"]} locations={[0, 0.28, 1]} style={[StyleSheet.absoluteFill, styles.tray]} />
-      <View style={styles.tabs}>
+      <View style={[styles.tabs, zoomStyle(Math.max(k, 1))]}>
         {ORDER.map((destination) => {
           const store = destination === "store";
           const tab = store ? { label: "Store", color: "#29251e", suit: "♦" } : TABS[destination];
@@ -103,9 +111,9 @@ export function HomeNavRack({ active = null, friendsBadge, onNavigate, onLongPre
               onLongPress={() => onLongPress?.(destination)}
               style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
             >
-              <Chip {...tab} k={k} selected={selected} />
+              <Chip {...tab} k={chipK} selected={selected} />
               {badge == null ? null : <View style={styles.badge}><Text style={styles.badgeText}>{badge}</Text></View>}
-              <Text maxFontSizeMultiplier={1.2} style={[styles.label, k !== 1 && styles.labelShort, selected && styles.selectedLabel, disabled && styles.disabledLabel]}>{tab.label.toUpperCase()}</Text>
+              <Text maxFontSizeMultiplier={1.2} style={[styles.label, chipK !== 1 && styles.labelShort, selected && styles.selectedLabel, disabled && styles.disabledLabel]}>{tab.label.toUpperCase()}</Text>
             </Pressable>
           );
         })}
@@ -117,8 +125,9 @@ export function HomeNavRack({ active = null, friendsBadge, onNavigate, onLongPre
 const styles = StyleSheet.create({
   rack: { position: "absolute", bottom: 0, left: 0, right: 0, zIndex: 2 },
   tray: { top: 0, borderTopLeftRadius: 14, borderTopRightRadius: 14, borderTopWidth: 2, borderColor: "#d6a56a" },
-  tabs: { position: "absolute", top: 0, left: 16, right: 16, flexDirection: "row" },
-  tab: { flex: 1, alignItems: "center", paddingTop: 8 },
+  tabs: { position: "absolute", top: 0, left: 16, right: 16, flexDirection: "row", justifyContent: "center" },
+  // A desktop's rack would spread four chips over the whole width; they gather in the middle.
+  tab: { flex: 1, maxWidth: 180, alignItems: "center", paddingTop: 8 },
   labelShort: { fontSize: 11, marginTop: 3 },
   pressed: { transform: [{ translateY: 4 }], opacity: 0.8 },
   chip: { width: CHIP, height: CHIP },

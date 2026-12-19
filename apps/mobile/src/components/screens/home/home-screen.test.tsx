@@ -126,14 +126,26 @@ afterEach(() => {
   else process.env.EXPO_PUBLIC_COIN_STORE = saved;
 });
 
-test("shows the five mode slabs", async () => {
+test("groups single-player modes under Play Solo", async () => {
   const view = await render(<HomeScreen />);
   expect(view.getByTestId("street-logo")).toBeTruthy();
   expect(view.queryByTestId("tile-logo")).toBeNull();
 
-  for (const label of ["Play Online", "Play a Friend", "Story", "Tutorial", "Offline"]) {
+  for (const label of ["Play Online", "Play a Friend", "Play Solo", "Tutorial"]) {
     expect(view.getByLabelText(label)).toBeTruthy();
   }
+  expect(view.queryByLabelText("Story")).toBeNull();
+  expect(view.queryByLabelText("Offline")).toBeNull();
+  await fireEvent.press(view.getByLabelText("Play Solo"));
+  expect(view.getByText("SOLO")).toBeTruthy();
+  expect(view.queryByTestId("street-logo")).toBeNull();
+  expect(view.getByLabelText("Story")).toBeTruthy();
+  expect(view.getByLabelText("Offline")).toBeTruthy();
+  expect(view.getByLabelText("Slot Speller")).toBeTruthy();
+  await fireEvent.press(view.getByLabelText("Back"));
+  expect(view.getByTestId("street-logo")).toBeTruthy();
+  expect(view.queryByText("SOLO")).toBeNull();
+  expect(view.getByLabelText("Play Solo")).toBeTruthy();
 });
 
 test("rings the Tutorial slab until the guided hand has been played", async () => {
@@ -144,7 +156,14 @@ test("rings the Tutorial slab until the guided hand has been played", async () =
 
   expect(ringed(await render(<HomeScreen />))).toBe(true);
   mockDisk.set("tutorial-done", "1");
-  expect(ringed(await render(<HomeScreen />))).toBe(false);
+  const view = await render(<HomeScreen />);
+  expect(view.queryByLabelText("Tutorial")).toBeNull();
+  await fireEvent.press(view.getByLabelText("Play Solo"));
+  expect(view.getByLabelText("Tutorial")).toBeTruthy();
+  for (const label of ["OFFLINE", "SLOT SPELLER", "TUTORIAL"]) {
+    expect(view.getByText(label)).toHaveStyle({ color: "#3a2410" });
+  }
+  expect(view.queryByText("+100")).toBeNull();
 });
 
 test("walks through the door, then opens the mode", async () => {
@@ -163,6 +182,7 @@ test("the Story slab opens the chapter map", async () => {
   jest.useFakeTimers();
   const view = await render(<HomeScreen />);
 
+  await fireEvent.press(view.getByTestId("home-slab-solo"));
   await fireEvent.press(view.getByTestId("home-slab-story"));
   await act(async () => jest.runAllTimers());
   expect(router.push).toHaveBeenCalledWith("/story");
@@ -180,6 +200,7 @@ test("greys out the server modes with no internet, but Offline still opens", asy
   expect(view.getByTestId("home-slab-tutorial").props.accessibilityState.disabled).toBe(false);
 
   await fireEvent.press(view.getByTestId("home-slab-online"));
+  await fireEvent.press(view.getByTestId("home-slab-solo"));
   await fireEvent.press(view.getByTestId("home-slab-offline"));
   expect(view.getByTestId("offline-wild")).toBeTruthy();
   expect(router.push).not.toHaveBeenCalled();
@@ -190,6 +211,7 @@ test("opens Offline's choices, and Wild Power starts a wild table", async () => 
   const view = await render(<HomeScreen />);
   expect(view.queryByTestId("offline-wild")).toBeNull();
 
+  await fireEvent.press(view.getByTestId("home-slab-solo"));
   await fireEvent.press(view.getByTestId("home-slab-offline"));
   expect(view.getByTestId("offline-normal").props.accessibilityState.checked).toBe(true);
   await fireEvent.press(view.getByTestId("offline-wild"));
@@ -274,6 +296,7 @@ test("keeps the prompt off a verified player's Home, and a signed-out visitor's"
 for (const testID of ["offline-close", "offline-backdrop"]) {
   test(testID + " dismisses the tray without navigating", async () => {
     const view = await render(<HomeScreen />);
+    await fireEvent.press(view.getByTestId("home-slab-solo"));
     await fireEvent.press(view.getByTestId("home-slab-offline"));
     await fireEvent.press(view.getByTestId(testID));
     expect(view.queryByTestId("offline-tray")).toBeNull();
@@ -283,6 +306,7 @@ for (const testID of ["offline-close", "offline-backdrop"]) {
 
 test("restores the selected mode when the picker opens again", async () => {
   const view = await render(<HomeScreen />);
+  await fireEvent.press(view.getByTestId("home-slab-solo"));
   await fireEvent.press(view.getByTestId("home-slab-offline"));
   await fireEvent.press(view.getByTestId("offline-wild"));
   await fireEvent.press(view.getByTestId("offline-close"));
@@ -294,6 +318,7 @@ test("restores the selected mode when the picker opens again", async () => {
 test("DEAL defaults to the normal offline route on 1,000 practice chips, and says it is free", async () => {
   jest.useFakeTimers();
   const view = await render(<HomeScreen />);
+  await fireEvent.press(view.getByTestId("home-slab-solo"));
   await fireEvent.press(view.getByTestId("home-slab-offline"));
   expect(view.getByTestId("offline-chips-1000").props.accessibilityState.checked).toBe(true);
   expect(view.getByLabelText("1,000 practice chips")).toBeTruthy();
@@ -308,6 +333,7 @@ test("DEAL defaults to the normal offline route on 1,000 practice chips, and say
 test("STARTING CHIPS deals the picked stack and remembers it", async () => {
   jest.useFakeTimers();
   const view = await render(<HomeScreen />);
+  await fireEvent.press(view.getByTestId("home-slab-solo"));
   await fireEvent.press(view.getByTestId("home-slab-offline"));
   await fireEvent.press(view.getByLabelText("2,500 practice chips"));
   expect(view.getByTestId("offline-chips-2500").props.accessibilityState.checked).toBe(true);
@@ -327,6 +353,7 @@ test("STARTING CHIPS deals the picked stack and remembers it", async () => {
 test("KEEP CHIPS deals a table whose stacks carry, and remembers it", async () => {
   jest.useFakeTimers();
   const view = await render(<HomeScreen />);
+  await fireEvent.press(view.getByTestId("home-slab-solo"));
   await fireEvent.press(view.getByTestId("home-slab-offline"));
   expect(view.getByTestId("offline-chips-reset").props.accessibilityState.checked).toBe(true);
   await fireEvent.press(view.getByLabelText("Keep chips between hands"));
@@ -343,6 +370,7 @@ test("KEEP CHIPS deals a table whose stacks carry, and remembers it", async () =
 test("a stored pick the picker no longer offers falls back to 1,000", async () => {
   mockDisk.set("offline-starting-chips", "777");
   const view = await render(<HomeScreen />);
+  await fireEvent.press(view.getByTestId("home-slab-solo"));
   await fireEvent.press(view.getByTestId("home-slab-offline"));
   expect(view.getByTestId("offline-chips-1000").props.accessibilityState.checked).toBe(true);
 });
@@ -351,6 +379,7 @@ test("device back dismisses the tray and removes its listener", async () => {
   const remove = jest.fn();
   const listener = jest.spyOn(BackHandler, "addEventListener").mockReturnValue({ remove });
   const view = await render(<HomeScreen />);
+  await fireEvent.press(view.getByTestId("home-slab-solo"));
   await fireEvent.press(view.getByTestId("home-slab-offline"));
   const focus = jest.mocked(useFocusEffect).mock.calls.at(-1)?.[0];
   const cleanup = focus?.();
@@ -365,6 +394,7 @@ test("device back dismisses the tray and removes its listener", async () => {
 test("leaving the Home tab closes the tray", async () => {
   const view = await render(<HomeScreen />);
   const blur = jest.mocked(useFocusEffect).mock.calls[0]?.[0]();
+  await fireEvent.press(view.getByTestId("home-slab-solo"));
   await fireEvent.press(view.getByTestId("home-slab-offline"));
   await act(async () => { if (typeof blur === "function") blur(); });
   expect(view.queryByTestId("offline-tray")).toBeNull();
@@ -374,6 +404,7 @@ test("leaving mid-zoom drops the slab's push", async () => {
   jest.useFakeTimers();
   const view = await render(<HomeScreen />);
   const blur = jest.mocked(useFocusEffect).mock.calls[0]?.[0]();
+  await fireEvent.press(view.getByTestId("home-slab-solo"));
   await fireEvent.press(view.getByTestId("home-slab-story"));
   await act(async () => { if (typeof blur === "function") blur(); });
   await act(async () => jest.advanceTimersByTime(2000));
@@ -385,6 +416,7 @@ test("staying through the zoom still pushes the slab's screen", async () => {
   jest.useFakeTimers();
   const view = await render(<HomeScreen />);
   jest.mocked(useFocusEffect).mock.calls[0]?.[0]();
+  await fireEvent.press(view.getByTestId("home-slab-solo"));
   await fireEvent.press(view.getByTestId("home-slab-story"));
   await act(async () => jest.advanceTimersByTime(2000));
   expect(router.push).toHaveBeenCalledWith("/story");

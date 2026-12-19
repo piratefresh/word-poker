@@ -313,7 +313,12 @@ function GameScreenBody({
     !waiting &&
     game.players.find((player) => player?.isHero)?.status === "your-turn";
   const rowIsHeros = heroActing || game.betting.primary === "confirm";
-  useCountdownVoice(game.id, game.phase, view, rowIsHeros && !waiting && !lesson);
+  useCountdownVoice(
+    game.id,
+    game.betting.primary === "confirm" ? "word" : game.phase,
+    view,
+    rowIsHeros && !waiting && !lesson,
+  );
 
   const goBack = useCallback(() => {
     if (onBack) onBack();

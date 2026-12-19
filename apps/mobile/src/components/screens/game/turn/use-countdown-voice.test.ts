@@ -31,10 +31,10 @@ const clock = (remainingMs: number, extra: { totalMs?: number; paused?: boolean 
 
 type Props = { id: string; remainingMs: number; active: boolean; totalMs?: number; paused?: boolean };
 
-function render(initial: Props, phase: "flop" | "river" = "flop") {
+function render(initial: Props, stage: "flop" | "river" | "word" = "flop") {
   return renderHook(
     ({ id, remainingMs, active, totalMs, paused }: Props) =>
-      useCountdownVoice(id, phase, clock(remainingMs, { totalMs, paused }), active),
+      useCountdownVoice(id, stage, clock(remainingMs, { totalMs, paused }), active),
     { initialProps: initial },
   );
 }
@@ -55,10 +55,17 @@ test("the first turn on a street speaks its street line once, as the clock cross
   expect(played()).toEqual([2]);
 });
 
-test("the river plays its own line", async () => {
+test("the word window plays the build-your-word line", async () => {
+  const hook = await render({ id: "h1-river-drafting", remainingMs: 20_000, active: true }, "word");
+  await hook.rerender({ id: "h1-river-drafting", remainingMs: 14_000, active: true });
+  expect(played()).toEqual([4]);
+});
+
+test("river betting never asks for the word: it gets a nudge", async () => {
   const hook = await render({ id: "h1-river-0", remainingMs: 20_000, active: true }, "river");
   await hook.rerender({ id: "h1-river-0", remainingMs: 14_000, active: true });
-  expect(played()).toEqual([4]);
+  expect(NUDGES).toContain(played()[0]);
+  expect(played()).toHaveLength(1);
 });
 
 test("the action coming back on the same street gets one nudge per turn instead, never the same twice running", async () => {

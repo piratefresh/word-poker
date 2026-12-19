@@ -328,9 +328,9 @@ export function PokerTable<TSeat, TCard>({
               : null}
           </View>
 
-          {/* HUD overlay — above the felt, does not swallow seat taps. */}
+          {/* HUD overlay — above the felt and seats, does not swallow seat taps. */}
           {hud ? (
-            <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+            <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.hud]}>
               {hud}
             </View>
           ) : null}
@@ -416,6 +416,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     zIndex: 1,
   },
+  // Above the seats' layer, so the community reveal's popped-up tile clears their name tags and status pills (elevation 4); under the overlay.
+  hud: { elevation: 5, zIndex: 5 },
   // Above the seats' layer (and their status pills, which carry an elevation of their own).
   overlay: { elevation: 30, zIndex: 30 },
   anchor: {

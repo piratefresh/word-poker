@@ -110,6 +110,7 @@ export type ChipTone = keyof typeof chipTones;
 /* ── semantic colors ─────────────────────────────────────────────── */
 
 export const colors = {
+  menuInk: "#3a2410",
   // surfaces
   bg: palette.felt500,
   bgElevated: palette.felt600,
@@ -196,7 +197,7 @@ export const nightLobby = {
   border: { subtle: "rgba(243,230,196,0.12)", row: "rgba(243,230,196,0.3)" },
   status: { open: "#8fd19e", live: "#ff5a4a", full: "#7d86a8", seat: "#8fe3b0" },
   /** Design 1a's cream face: the way back to your seat. */
-  cream: { face: "#fbefd6", edge: "#b8703a", seatInk: "#2a7a4b" },
+  cream: { face: "#fbefd6", edge: "#b8703a" },
   /** Design 1a's alert banner: a join the server refused. */
   alert: { background: "#3b1620", border: "#e5604a", text: "#ffb3a7" },
   sky: ["#02030a", "#050a1c", "#0a1532", "#0d1a3c"],
