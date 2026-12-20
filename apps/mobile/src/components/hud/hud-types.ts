@@ -52,17 +52,12 @@ export type BalanceView =
 export const FREE_PLAY: BalanceView = { state: "free-play" };
 
 /**
- * Whether the header hangs the table's mode under the phase capsule, rather than keeping it in
- * the corner group beside the readouts.
- *
- * Only a free-play table has a mode to name, and only a portrait bar has the column for the
- * tag: a landscape bar has the width to keep it beside the clock, and its middle seat is drawn
- * right under the capsule. Both the bar and whatever hangs below it (the room's seats) ask
- * here, so the tag and the room it hangs into cannot disagree.
+ * Portrait reserves the same band below the clock for PRACTICE and all Wallet readouts,
+ * including while loading. The sign-in button needs the interactive corner.
  */
 export function hangsModeTag(
   balance: BalanceView,
   window: { width: number; height: number },
 ): boolean {
-  return balance.state === "free-play" && window.height >= window.width;
+  return balance.state !== "signed-out" && window.height >= window.width;
 }

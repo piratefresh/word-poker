@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
 import {
@@ -187,6 +187,7 @@ describe("the rendered seat", () => {
     tableWidth: number,
     player: GamePlayer | null = hero,
     anchor: SeatAnchor = heroAnchor,
+    tabletop = false,
   ) {
     return render(
       <PlayerSeat
@@ -195,10 +196,30 @@ describe("the rendered seat", () => {
         scale={tableWidth / 640}
         seat={player}
         seatCount={4}
+        tabletop={tabletop}
         size={{ width: tableWidth, height: tableWidth / 1.46 }}
       />,
     );
   }
+
+  test("gives YOUR TURN the full seat width on a narrow tabletop", async () => {
+    const view = await renderSeat(360, hero, heroAnchor, true);
+    const pill = view.getByTestId(`seat-status-${hero.id}`);
+    expect(pill).toHaveStyle({ width: seatMetrics(360, true).width });
+    expect(view.getByText("YOUR TURN")).toHaveStyle({ textAlign: "center" });
+  });
+
+  test.each([20, 520, 1200])("fits a bet of %i on one centred line", async (bet) => {
+    const jay = FOUR_PLAYER_FLOP_FIXTURE.players[2] as GamePlayer;
+    const view = await renderSeat(360, { ...jay, bet }, sideAnchor, true);
+    const value = view.getByText(String(bet));
+    expect(value.props.numberOfLines).toBe(1);
+    expect(value.props.adjustsFontSizeToFit).toBe(true);
+    expect(value).toHaveStyle({ textAlign: "center" });
+    const exact = bet.toLocaleString("en-US");
+    await fireEvent.press(view.getByLabelText(`Jay's bet this round, ${exact} chips`));
+    expect(view.getByText(`${exact} chips`)).toBeOnTheScreen();
+  });
 
   test("prints a power's tag beside the street's action, and nothing without one (§44)", async () => {
     const tagged = await renderSeat(640, { ...hero, status: "call", powerTag: "WILD" }, sideAnchor);

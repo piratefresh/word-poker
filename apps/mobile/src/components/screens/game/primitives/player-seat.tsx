@@ -362,6 +362,7 @@ export function PlayerSeat({
                 styles.statusPill,
                 scaled.statusPill,
                 styles.actionPill,
+                active && { width: metrics.width },
                 lit && { backgroundColor: statusColor, borderColor: statusColor },
               ]}
               id={webTestID(`seat-status-${seat.id}`)}
@@ -470,7 +471,7 @@ function BetChip({
       <View style={StyleSheet.absoluteFill}>
         <ChipSprite tone={chipToneForAmount(amount)} size={metrics.chip} />
       </View>
-      <Text style={textStyle}>{amount}</Text>
+      <Text adjustsFontSizeToFit numberOfLines={1} style={textStyle}>{amount}</Text>
       {open ? (
         <View
           pointerEvents="none"
@@ -591,7 +592,7 @@ const styles = StyleSheet.create({
     borderColor: "#e6d7c0",
     boxShadow: "inset 0 1px 1px #ffffff18, inset 0 -2px 3px #00000080, 0 2px 3px #30150770",
   },
-  statusText: { color: "#fff8e9", fontFamily: fonts.arcade },
+  statusText: { color: "#fff8e9", fontFamily: fonts.arcade, textAlign: "center" },
   statusTextLit: { color: colors.onGold },
   // Above the rack's lip (zIndex 3), so the pill overlaps the rack's bottom rail.
   statusRow: { alignItems: "center", flexDirection: "row", zIndex: 4, elevation: 4 },
@@ -650,7 +651,8 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansBlack,
     backgroundColor: "rgba(40, 5, 5, 0.85)",
     borderRadius: 3,
-    paddingHorizontal: 2,
+    textAlign: "center",
+    width: "100%",
   },
   // The rack's sibling z-order with the plate (zIndex 1): the wood ducks under its edge,
   // the standing tiles and the lip rise above it.
