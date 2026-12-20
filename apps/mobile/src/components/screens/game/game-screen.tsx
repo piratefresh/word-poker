@@ -680,7 +680,9 @@ function GameScreenBody({
             style={styles.sliderOrigin}
           />
           {waiting ? null : (
+            // Android needs a native parent for the slide-in, or it draws at the screen origin.
             <View
+              collapsable={false}
               pointerEvents={sliderLocked ? "none" : "box-none"}
               style={{
                 // The tube stands on the raise button, centred over it; the pills hang to its right.

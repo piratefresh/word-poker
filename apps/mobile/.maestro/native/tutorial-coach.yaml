@@ -9,7 +9,7 @@ tags:
 - launchApp:
     clearState: false
 - extendedWaitUntil:
-    visible: "Offline"
+    visible: "Play Solo"
     timeout: 30000
 - runFlow: _ensure-session.yaml
 - openLink: wordpoker://tutorial
@@ -31,3 +31,23 @@ tags:
 - extendedWaitUntil:
     visible: "The flop"
     timeout: 20000
+- tapOn:
+    id: "coach-next"
+- extendedWaitUntil:
+    visible: "Raise"
+    timeout: 20000
+- tapOn:
+    id: "action-raise"
+- extendedWaitUntil:
+    visible: "Pick the amount"
+    timeout: 20000
+# Android can draw the slider at the screen origin while the coach highlights the correct spot.
+- assertVisible:
+    id: "wager-slider"
+    above:
+      id: "action-raise"
+    rightOf:
+      id: "action-fold"
+- tapOn:
+    id: "wager-preset-maximum"
+- assertVisible: "Make the raise"

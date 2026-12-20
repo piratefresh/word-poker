@@ -5,12 +5,12 @@ appId: com.wordpoker.wordpoker
     clearState: false
 - openLink: wordpoker://
 - extendedWaitUntil:
-    visible: "Offline|TAKE YOUR SEAT"
+    visible: "Play Solo|TAKE YOUR SEAT"
     timeout: 60000
 - runFlow:
     when:
       visible: "TAKE YOUR SEAT"
     file: _sign-in.yaml
 - extendedWaitUntil:
-    visible: "Offline"
+    visible: "Play Solo"
     timeout: 60000
