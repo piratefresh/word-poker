@@ -11,11 +11,13 @@ const streaks = Array.from({ length: 40 }, (_, i) => {
   const radius = 50 + (i * 73) % 365;
   const length = 12 + (i * 47) % 145;
   const color = ["#fff6ba", "#79faff", "#f791ff", "#ccfcff"][i % 4];
+  // Android allocates a full-canvas bitmap for every translucent SVG group.
+  const alpha = 0.42 + (i % 5) * 0.13;
   return (
-    <G key={i} rotation={angle} opacity={0.42 + (i % 5) * 0.13}>
-      <Path d={`M${radius} 0 l${length} -5 v10 Z`} fill={color} opacity={0.24} />
-      <Path d={`M${radius} 0 l${length} -1.4 v2.8 Z`} fill={color} />
-      <Circle cx={radius + length} cy={0} r={i % 3 + 1} fill="#ffffff" />
+    <G key={i} rotation={angle}>
+      <Path d={`M${radius} 0 l${length} -5 v10 Z`} fill={color} fillOpacity={alpha * 0.24} />
+      <Path d={`M${radius} 0 l${length} -1.4 v2.8 Z`} fill={color} fillOpacity={alpha} />
+      <Circle cx={radius + length} cy={0} r={i % 3 + 1} fill="#ffffff" fillOpacity={alpha} />
     </G>
   );
 });
@@ -40,8 +42,8 @@ function Trails({ progress, delay, size }: Pick<BeamProps, "progress"> & { delay
 
 export const SoloBeam = memo(function SoloBeam({ progress, width, height }: BeamProps) {
   const size = Math.max(width, height);
+  // Keep the beam laid out between trips so Android doesn't rebuild it on the first frame.
   const veil = useAnimatedStyle(() => ({
-    display: progress.get() === 0 || progress.get() === 1 ? "none" : "flex",
     opacity: interpolate(progress.get(), [0.02, 0.19, 0.64, 0.91], [0, 1, 1, 0], "clamp"),
   }));
   const light = useAnimatedStyle(() => ({
