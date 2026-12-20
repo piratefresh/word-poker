@@ -69,6 +69,31 @@ test("shows one header, the HUD's own, and none of the header it replaced", asyn
   expect(view.queryAllByLabelText(/chat/)).toHaveLength(0);
 });
 
+test("keeps the waiting wallet under the banner and the corner buttons active", async () => {
+  const original = Dimensions.get("window");
+  const window = { ...original, width: 375, height: 667 };
+  Dimensions.set({ window, screen: window });
+  try {
+    const onBack = jest.fn();
+    const onHelp = jest.fn();
+    const view = await renderScreen({
+      balance: { state: "ready", amount: 2880 },
+      waiting: { stamp: "WAITING FOR PLAYERS", controls: null },
+      onBack,
+      onHelp,
+    });
+    expect(view.getByText("WAITING FOR PLAYERS")).toBeOnTheScreen();
+    expect(view.getByTestId("hud-mode-tag")).toHaveTextContent("$2.9K");
+    expect(view.getAllByLabelText("Balance $2,880")).toHaveLength(1);
+    await fireEvent.press(view.getByRole("button", { name: "How to play" }));
+    await fireEvent.press(view.getByRole("button", { name: "Leave the table" }));
+    expect(onHelp).toHaveBeenCalledTimes(1);
+    expect(onBack).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(() => Dimensions.set({ window: original, screen: original }));
+  }
+});
+
 test("keeps the PRACTICE pill hanging on a short portrait phone after the controls are measured", async () => {
   const original = Dimensions.get("window");
   const window = { ...original, width: 375, height: 667 };
@@ -289,9 +314,15 @@ test.each([[375, 667], [800, 390], [1440, 900]])("shows the final submission sta
       betting: { ...FOUR_PLAYER_FLOP_FIXTURE.betting, primary: "confirm" as const, canCheck: true, callAmount: undefined, canBet: false, canRaise: false },
     };
     const onSubmit = jest.fn();
-    const view = await renderScreen({ game, onCheckOrCall: onSubmit });
+    const view = await renderScreen({ game, balance: { state: "ready", amount: 2880 }, onCheckOrCall: onSubmit });
     // The HUD names the stage; the row is the one Submit, in portrait and on its side alike.
     expect(view.getByText("FINAL STAGE")).toBeOnTheScreen();
+    expect(view.getAllByLabelText("Balance $2,880")).toHaveLength(1);
+    if (height >= width) {
+      expect(view.getByTestId("hud-mode-tag")).toHaveTextContent("$2.9K");
+    } else {
+      expect(view.queryByTestId("hud-mode-tag")).toBeNull();
+    }
     expect(view.queryByTestId("action-fold")).toBeNull();
     expect(view.queryByTestId("all-in-button")).toBeNull();
     expect(view.queryByLabelText("Wager amount")).toBeNull();

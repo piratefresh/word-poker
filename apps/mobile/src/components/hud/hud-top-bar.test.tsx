@@ -234,10 +234,11 @@ describe("the banner's size", () => {
     // A landscape bar has the width to keep the tag beside the clock, and its middle seat
     // is drawn right under the capsule.
     expect(hangsModeTag(FREE_PLAY, { width: 844, height: 390 })).toBe(false);
-    // Only a mode: a figure is a readout wherever it is.
-    expect(hangsModeTag({ state: "ready", amount: 1240 }, { width: 390, height: 844 })).toBe(false);
-    expect(hangsModeTag({ state: "loading" }, { width: 390, height: 844 })).toBe(false);
-    expect(hangsModeTag({ state: "unavailable" }, { width: 390, height: 844 })).toBe(false);
+    const phone = { width: 390, height: 844 };
+    expect(hangsModeTag({ state: "ready", amount: 2880 }, phone)).toBe(true);
+    expect(hangsModeTag({ state: "loading" }, phone)).toBe(true);
+    expect(hangsModeTag({ state: "unavailable" }, phone)).toBe(true);
+    expect(hangsModeTag({ state: "signed-out" }, phone)).toBe(false);
   });
 
   test("hangs the tag deep enough under the capsule to clear it", () => {

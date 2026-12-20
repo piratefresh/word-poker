@@ -4,10 +4,8 @@
  * hanging under the capsule) and help on the right, so neither can reach the clock. The pieces live in `top-bar/`: the
  * capsule, its clock, the chip and the buttons.
  *
- * A balance that is the table's mode rather than a figure (free play) is not a readout sharing
- * the corner with the clock: in portrait it hangs under the capsule as its tag, over the room
- * below rather than in the bar's own height — the room's seats are placed clear of it
- * (`MODE_TAG_BLOCK`). A landscape bar keeps it beside the back button.
+ * In portrait, the Wallet or PRACTICE tag hangs below the capsule. The room reserves
+ * `MODE_TAG_BLOCK` so the top seats clear the tag.
  *
  * The capsule rises into place once per phase change, and the digits breathe while the hero
  * is the one on turn. Both hang off the HUD's phase clock and the loop gate rather than off
@@ -248,8 +246,7 @@ export function HudTopBar({
           ) : null}
           {capsule(false)}
         </Animated.View>
-        {/* A tag sits under the capsule, so that one balance is not in this group — the
-            numbers that are readouts, and the one chip that is a control, are. */}
+        {/* Keep the sign-in control outside the non-interactive capsule. */}
         <View style={[styles.corner, styles.trailing]}>
           {modeTag || hideBalance ? null : (
             <BalanceChip balance={balance} onPress={onBalancePress} testID="hud-balance" />
