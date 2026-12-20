@@ -179,7 +179,8 @@ export function BettingControls({
         style={landscapeButton ? { height: landscapeButton.height, minWidth: landscapeButton.width } : styles.action}
       >
       <CoachTarget id="raise-button">
-      <View ref={raiseRef} onLayout={measureRaise}>
+      {/* Not flattened, like the slider's origin: Android can measure a flattened view at 0,0. */}
+      <View ref={raiseRef} collapsable={false} onLayout={measureRaise}>
       <GameButton
         amount={raise.amount}
         disabled={raise.disabled}
