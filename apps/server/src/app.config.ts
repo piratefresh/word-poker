@@ -126,6 +126,11 @@ const server = defineServer({
     // The CommonJS build: expo-server's ESM build uses extensionless imports Node rejects.
     const { createRequestHandler } = createRequire(import.meta.url)("expo-server/adapter/express");
     const web = createRequestHandler({ build: path.join(dist, "server"), environment: process.env.NODE_ENV });
+    // Universal Links / App Links files; mounted on their own because static skips dot folders,
+    // and Apple wants the extensionless association file served as JSON.
+    app.use("/.well-known", express.static(path.join(dist, "client", ".well-known"), {
+      setHeaders: (res) => res.type("application/json"),
+    }));
     app.use(express.static(path.join(dist, "client")));
     app.get("/", web);
     app.use(web);
