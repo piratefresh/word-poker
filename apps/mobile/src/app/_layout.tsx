@@ -176,6 +176,7 @@ export function RootLayout() {
                   <Stack.Screen name="story-hand" />
                   <Stack.Screen name="offline" />
                   <Stack.Screen name="online" />
+                  <Stack.Screen name="hosted" />
                   <Stack.Screen name="friend/[code]" />
                   <Stack.Screen name="online/[roomId]" />
                   {/* The VIP back room brings its own velvet-curtain transition (STO-1170). */}
@@ -222,6 +223,10 @@ export function RootLayout() {
 // On web the guard has already bounced a signed-out visitor to /sign-in by the time an effect asks
 // Linking for the launch URL, so the invite is read here, before the router renders.
 const WEB_LAUNCH_URL = typeof document === "undefined" ? null : document.URL;
+
+function needsAccount(destination: Destination): boolean {
+  return destination.pathname === "/friends" || destination.pathname === "/hosted";
+}
 
 function DeepLinks({
   session,
@@ -271,12 +276,12 @@ function DeepLinks({
     rememberReferral(url);
     const destination = destinationFromURL(url);
     if (!destination) return;
-    if (session && (destination.pathname !== "/friends" || account)) {
+    if (session && (!needsAccount(destination) || account)) {
       router.replace(destination);
       return;
     }
     rememberDestination(destination);
-    if (!session && destination.pathname !== "/friends") playAsGuest();
+    if (!session && !needsAccount(destination)) playAsGuest();
   }, [account, session, playAsGuest]);
 
   useEffect(() => {
@@ -313,7 +318,7 @@ function DeepLinks({
       !session &&
       !initialConsumed.current &&
       initialDestination !== null &&
-      initialDestination.pathname !== "/friends"
+      !needsAccount(initialDestination)
     ) playAsGuest();
   }, [initialDestination, session, playAsGuest]);
 
@@ -323,7 +328,7 @@ function DeepLinks({
     if (!session) return;
     const destination = takeDestination() ?? (initialConsumed.current ? null : initialDestination);
     if (!destination) return;
-    if (destination.pathname === "/friends" && !account) {
+    if (needsAccount(destination) && !account) {
       rememberDestination(destination);
       return;
     }

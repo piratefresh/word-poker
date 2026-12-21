@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text } from "react-native";
 
 import { haptic } from "@/components/word-builder/haptics";
 import { colors, fonts, nightLobby } from "@/constants/theme";
+import { webTestID } from "@/lib/ui/web-id";
 
 interface NightLobbyButtonProps {
   label: string;
@@ -38,6 +39,7 @@ export function NightLobbyButton({ label, onPress, disabled = false, tone = "gol
         busy && styles.busy,
         pressed && drawn !== "dashed" && styles.pressed,
       ]}
+      id={webTestID(testID)}
       testID={testID}
     >
       {drawn === "gold" ? <LinearGradient colors={nightLobby.gold.button} style={StyleSheet.absoluteFill} /> : null}

@@ -25,10 +25,10 @@
  */
 
 import { router } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { GAME_MESSAGES } from "@wordpoker/contracts";
+import { GAME_MESSAGES, isHostedCpu } from "@wordpoker/contracts";
 import type { Dictionary } from "@wordpoker/game-rules";
 
 import {
@@ -176,14 +176,16 @@ export function OnlineFelt({
           onBack={onLeave}
           onBalancePress={goToSignIn}
           onSeatPress={session?.user.isAnonymous ? undefined : (player) => {
-            if (!player.isHero) setFriendSeat(player);
+            if (!player.isHero && !isHostedCpu(player.id)) setFriendSeat(player);
           }}
           waiting={betweenHands ? {
             stamp: countdown ?? "NEXT HAND SOON",
             controls: <SitOutToggle onChange={setSitOut} sitOutNext={sitOutNext} />,
           } : {
             stamp: "WAITING FOR PLAYERS",
-            controls: (
+            controls: waiting.hosted ? (
+              <HostedWaiting closesAt={waiting.hosted.closesAt} sitOutNext={sitOutNext} onSitOut={setSitOut} />
+            ) : (
               <ReadyControls
                 {...waiting}
                 onInvite={roomId === undefined ? undefined : () => setInviting(true)}
@@ -310,6 +312,28 @@ export function OnlineFelt({
       {roomId === undefined ? null : (
         <InviteSheet onClose={() => setInviting(false)} roomId={roomId} visible={inviting} />
       )}
+    </View>
+  );
+}
+
+/** Hosted seats are already ready. Ordinary room links cannot offer private or prepaid seats. */
+function HostedWaiting({ closesAt, sitOutNext, onSitOut }: {
+  closesAt: number | null; sitOutNext: boolean; onSitOut: (value: boolean) => void;
+}) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (closesAt === null) return;
+    const timer = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(timer);
+  }, [closesAt]);
+  const remaining = closesAt === null ? null : Math.max(0, Math.ceil((closesAt - now) / 1000));
+  return (
+    <View style={styles.ready}>
+      <Text style={styles.readyStatus} testID="hosted-waiting">
+        {remaining === null ? "Play starts automatically when everyone is ready."
+          : `Waiting for an opponent. Table closes in ${remaining}s.`}
+      </Text>
+      {sitOutNext && <SitOutToggle onChange={onSitOut} sitOutNext />}
     </View>
   );
 }

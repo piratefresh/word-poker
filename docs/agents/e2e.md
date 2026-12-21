@@ -52,6 +52,7 @@ selection and required room variables; it does not prove that APIs, accounts or 
 | `wild-power` | Hero uses Vowel Magnet; result reveals powered tile | Web |
 | `history` | Completed offline hand, session, hand details and action log; native also reconnects | Web, native |
 | `create-table` | Form validation and reachable footer | Web |
+| `hosted-tables` | Private scheduling, invite code, free interest, prepaid registration and refund | Web |
 | `lobby` | Create/join/leave, live counts, missing-room deep links | Web |
 | `lobby-coins` | Funded, broke and guest lobby states | Web |
 | `online` | Classic seeded multiplayer hand | Web, native |
@@ -61,6 +62,9 @@ selection and required room variables; it does not prove that APIs, accounts or 
 Features needing Colyseus or prepared opponents are excluded from the default suite. Run them
 by name after provisioning their prerequisites (`pnpm smoke --list` shows them). `lobby` and
 `lobby-coins` need `hold-table.ts` holding Node Table; the latter also needs the Wallet personas.
+Run `hosted-tables` only against a migrated test database and development Wallet with at least
+250 Coins. Enable `HOSTED_TABLES_ENABLED=1` on both servers and `EXPO_PUBLIC_HOSTED_TABLES=1`
+in the Expo build. The smoke schedules a private table for tomorrow and refunds its seat.
 `online`, `online-wild` and `guest` require `ROOM_ID`. Each gameplay run needs a fresh room with
 its documented seed; one room ID cannot be reused across those scenarios. Prefer the existing
 `pnpm smoke:online`, `smoke:online:wild`, `smoke:online:guest`, `smoke:online:four`, and

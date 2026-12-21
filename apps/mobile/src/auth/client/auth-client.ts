@@ -19,6 +19,7 @@ export const authClient = createAuthClient({
     inferAdditionalFields({
       user: {
         notifyTableInvite: { type: "boolean", required: false },
+        notifyHostedTables: { type: "boolean", required: false },
         notifyFriendRequest: { type: "boolean", required: false },
         notifyFriendOnline: { type: "boolean", required: false },
         notifyNudge: { type: "boolean", required: false },

@@ -660,6 +660,17 @@ describe("useOnlineGame", () => {
     expect(handle.current.game?.betting.canFold).toBe(false);
   });
 
+  test("uses the room clock for the last hosted player's closing deadline", async () => {
+    const room = makeRoom(HERO, liveState({ phase: "waiting", hosted: true, now: 5000, closesAt: 65000 }));
+    const before = Date.now();
+    const handle = await mount(room);
+    const at = handle.current.waiting?.hosted?.closesAt;
+    expect(at).toBeGreaterThanOrEqual(before + 60000);
+    expect(at).toBeLessThanOrEqual(Date.now() + 60000);
+    await act(async () => room.emitState(liveState({ phase: "waiting", hosted: true, now: 5100, closesAt: 0 })));
+    expect(handle.current.waiting?.hosted?.closesAt).toBeNull();
+  });
+
   test("says the hero is ready, and takes it back", async () => {
     const room = makeRoom(HERO, liveState({ phase: "waiting" }));
     const handle = await mount(room);

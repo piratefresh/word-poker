@@ -1,0 +1,56 @@
+# STO-1311. Use an isolated development Wallet. The flow registers and immediately refunds 250.
+url: "${typeof WEB_URL === 'undefined' ? 'http://localhost:8081' : WEB_URL}/online"
+name: Schedule a private table, show interest, register and unregister
+tags:
+  - web
+  - online
+---
+- runFlow: sign-in.yaml
+- openLink: "${typeof WEB_URL === 'undefined' ? 'http://localhost:8081' : WEB_URL}/online"
+- extendedWaitUntil:
+    visible:
+      id: lobby-hosted-tables
+    timeout: 30000
+- tapOn:
+    id: lobby-hosted-tables
+- tapOn:
+    id: hosted-create
+- tapOn:
+    id: hosted-schedule
+- assertVisible:
+    text: "Give the table a name.*"
+- tapOn:
+    id: hosted-name
+- inputText: "Hosted smoke"
+- tapOn:
+    id: hosted-wild
+- tapOn:
+    id: hosted-schedule
+- extendedWaitUntil:
+    visible:
+      id: hosted-register
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: hosted-invite-code
+    direction: DOWN
+- tapOn:
+    id: hosted-interested
+- extendedWaitUntil:
+    visible:
+      text: "Interested"
+    timeout: 15000
+- tapOn:
+    id: hosted-register
+- extendedWaitUntil:
+    visible:
+      id: hosted-registered
+    timeout: 30000
+- tapOn:
+    id: hosted-unregister
+- extendedWaitUntil:
+    visible:
+      text: "Your buy-in was refunded."
+    timeout: 30000
+- assertVisible:
+    id: hosted-register

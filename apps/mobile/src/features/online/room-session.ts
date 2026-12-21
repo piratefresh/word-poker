@@ -19,7 +19,9 @@ import type { Room } from "@colyseus/sdk";
 import {
   DEFAULT_POWER_UP_SETTINGS,
   GameRoomCreateOptions,
+  type HostedTable,
   GAME_ROOM_NAME,
+  HOSTED_CLOSED_CODE,
   isPowerUpSettings,
   PowerUpSettings,
   RoomPhase,
@@ -222,7 +224,8 @@ function hold(room: Room, taken: number): boolean {
     if (activeRoomId !== room.roomId) return;
     activeRoomId = null;
     // STO-1110: the table gave the seat up after it sat out too many hands in a row.
-    const error = code === SAT_OUT_REMOVED_CODE ? SAT_OUT_REMOVED : SEAT_LOST;
+    const error = code === HOSTED_CLOSED_CODE ? "The table closed after a minute without an opponent. Your remaining chips go back to your Wallet."
+      : code === SAT_OUT_REMOVED_CODE ? SAT_OUT_REMOVED : SEAT_LOST;
     publish({ status: "lost", roomId: room.roomId, error });
   });
 
@@ -348,7 +351,7 @@ export async function createTable(options: GameRoomCreateOptions): Promise<strin
  * join is already in the air for, resolves without a second join. Any other refusal rejects with
  * a sentence the caller can show.
  */
-export async function joinTable(roomId: string): Promise<void> {
+export async function joinTable(roomId: string, purchase?: Pick<HostedTable, "id" | "buyIn" | "code">): Promise<void> {
   // A room counts connections, so a second ask for the same table would take a second seat rather
   // than the first one again (§3's one seat per device). The screen above either ask is showing
   // "taking your seat", so the second one has nothing to wait for.
@@ -364,7 +367,11 @@ export async function joinTable(roomId: string): Promise<void> {
 
   try {
     await authenticateTableClient();
-    const room = await tableClient.joinById(roomId);
+    const room = purchase
+      ? await tableClient.joinById(roomId, {
+        hostedTableId: purchase.id, buyIn: purchase.buyIn, ...(purchase.code && { code: purchase.code }),
+      })
+      : await tableClient.joinById(roomId);
     hold(room, taken);
   } catch (error) {
     if (taken !== attempt) throw error;
