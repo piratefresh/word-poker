@@ -1,7 +1,7 @@
 import { isHostedTable, type HostedTable } from "@wordpoker/contracts";
 import {
-  blindLabel, blindLevelLabel, countdown, hostedTag, hostLine, isKnockoutStanding, knockoutOutcome, localFields, ordinal,
-  prizeText, splitLabel, splitProblem, tablesForTab, utcStart,
+  blindLabel, blindLevelLabel, countdown, hostedTag, hostLine, isKnockoutStanding, knockoutOutcome, knockoutPayouts, localFields, ordinal,
+  prizeText, splitLabel, splitProblem, tablesForTab, utcStart, withKnockoutPlaces,
 } from "./hosted-view";
 
 const startsAt = "2030-04-05T12:00:00.000Z";
@@ -96,3 +96,21 @@ test("tells a knocked-out viewer their place, and their Coins only once the game
   expect(over.places.map((entry) => prizeText(entry.prize))).toEqual(["1,400 Coins", "", "—"]);
   expect(blindLevelLabel(standing)).toBe("Blinds 25/50 · up at hand 9");
 });
+
+test("shows a Knockout's pool so far and each paid place's Coins, by §41's floor math", () => {
+  expect(knockoutPayouts(250, [50, 30, 20], 0)).toEqual({ pool: 0, places: ["1st 50%", "2nd 30%", "3rd 20%"] });
+  // Two humans on 50/30/20 share 80%: 62.5% and 37.5% of 1,000.
+  expect(knockoutPayouts(500, [50, 30, 20], 2)).toEqual({ pool: 1000, places: ["1st 50% · 625 Coins", "2nd 30% · 375 Coins", "3rd 20%"] });
+  expect(knockoutPayouts(250, [50, 30, 20], 3).places).toEqual(["1st 50% · 375 Coins", "2nd 30% · 225 Coins", "3rd 20% · 150 Coins"]);
+  expect(knockoutPayouts(1000, [100], 4)).toEqual({ pool: 4000, places: ["1st 100% · 4,000 Coins"] });
+});
+
+test("marks every knocked-out seat on the felt with its place, and nobody else", () => {
+  const standing = {
+    hand: 6, smallBlind: 25, bigBlind: 50, nextLevelAtHand: 9, pool: 500, earns: true, split: [50, 30, 20], over: false,
+    places: [{ seat: 2, name: "Bea", place: 4, prize: null }],
+  };
+  const seats = [{ playerId: "a", seat: 0 }, { playerId: "b", seat: 2 }];
+  expect(withKnockoutPlaces([{ id: "a" }, null, { id: "b" }], standing, seats)).toEqual([{ id: "a" }, null, { id: "b", outPlace: 4 }]);
+});
+

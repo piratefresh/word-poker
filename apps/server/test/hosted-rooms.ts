@@ -11,7 +11,7 @@ import {
   DEFAULT_PRIZE_SPLIT, GAME_EVENTS, GAME_MESSAGES, isHostedCpu, type HostedTableOptions, type KnockoutStanding,
 } from "@wordpoker/contracts";
 import {
-  closeOrm, createHostedTable, readHostedTables, settleWalletEvent, updateHostedSignup,
+  closeOrm, createHostedTable, readHistoryHands, readHostedTables, settleWalletEvent, updateHostedSignup,
 } from "@wordpoker/db";
 
 import type appConfig from "../src/app.config.js";
@@ -418,6 +418,18 @@ export function hostedRoomTests(server: () => ColyseusTestServer<typeof appConfi
         "select amount from hosted_table_stack where table_id = ? and user_id is not null order by amount", [tableId],
       );
       assert.deepEqual(stacks.map((row) => row.amount), [187, 313]);
+      // STO-1320/1324: each human's place and prize is in their history, the one who left included.
+      await settle(room);
+      const results = await orm.em.getConnection().execute<{ user_id: string; place: number; prize: number }[]>(
+        "select user_id, place, prize from knockout_result where session_id = ? order by place", [room["sessionId"]],
+      );
+      assert.deepEqual(results.map((row) => [row.user_id, row.place, row.prize]),
+        [["second-account", knockout.places[second.sessionId], 313], ["same-account", 4, 187]]);
+      const leaver = (await readHistoryHands("same-account", null, { orm, limit: 50 })).hands
+        .filter((hand) => hand.sessionId === room["sessionId"]);
+      assert.ok(leaver.length > 0);
+      assert.ok(leaver.every((hand) => hand.format === "knockout"));
+      assert.deepEqual(leaver.at(-1)?.knockoutResult, { place: 4, prize: 187 });
     });
 
     it("knockout: one human with three CPUs gets the whole pool back", async () => {

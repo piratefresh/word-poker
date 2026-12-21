@@ -1,7 +1,7 @@
 import { createDictionary, DICTIONARIES, reduce, startHand } from "@wordpoker/game-rules";
 import { historyHand, type HandRecord } from "@wordpoker/contracts";
 import { OfflineHandRecorder } from "./hand-recorder";
-import { acceptHistoryHand, captureHistoryHand, historyRetry, localHistoryId, sessionStatus, type HistorySession } from "./history-store";
+import { acceptHistoryHand, captureHistoryHand, handTableName, historyRetry, knockoutResultLabel, localHistoryId, sessionStatus, type HistorySession } from "./history-store";
 import { syncHistory } from "./history-sync";
 import { authClient } from "@/auth/client/auth-client";
 
@@ -108,4 +108,13 @@ test("sessionStatus maps all five states, including an older rejection and only 
   expect(sessionStatus(session("offline", { pending: true }), "another-session")).toBe("onDevice");
   expect(sessionStatus(session("offline"))).toBe("verified");
   expect(sessionStatus(session("offline", { pending: true, rejected: [{ handNo: 1, reason: "Mismatch" }] }), "s")).toBe("rejected");
+});
+
+test("names a Knockout's hands and reads its final place and prize", () => {
+  const hand = { ...historyHand(settled(), "id", "hero"), mode: "online" as const, tableName: "Friday words" };
+  expect(handTableName(hand)).toBe("Friday words");
+  expect(handTableName({ ...hand, format: "knockout" })).toBe("Knockout · Friday words");
+  expect(knockoutResultLabel(hand)).toBeNull();
+  expect(knockoutResultLabel({ ...hand, knockoutResult: { place: 2, prize: 375 } })).toBe("2nd · +375 Coins");
+  expect(knockoutResultLabel({ ...hand, knockoutResult: { place: 4, prize: 0 } })).toBe("4th · no prize");
 });

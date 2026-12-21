@@ -48,6 +48,8 @@ export interface GamePlayer {
    * its status. Never what the power gave it.
    */
   powerTag?: string;
+  /** A Knockout seat that is out (§41): its finishing place, shown on the felt to everyone. */
+  outPlace?: number;
 }
 
 /**

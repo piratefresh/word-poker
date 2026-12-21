@@ -51,7 +51,8 @@ export interface ResultsActionsProps {
 export interface NextHandProps {
   readonly at: number | null;
   readonly sitOutNext: boolean;
-  readonly onSitOut: (sitOut: boolean) => void;
+  /** Absent where a seat cannot sit out (a Knockout, §41): no toggle shows. */
+  readonly onSitOut?: (sitOut: boolean) => void;
 }
 
 export function ResultsActions({ clock, ready, replay, nextHand, onDeal, onExit }: ResultsActionsProps): ReactElement {
@@ -100,7 +101,7 @@ export function ResultsActions({ clock, ready, replay, nextHand, onDeal, onExit 
           </LinearGradient>
         </Pressable>
       </View>
-      {nextHand === undefined ? null : (
+      {nextHand?.onSitOut === undefined ? null : (
         <SitOutToggle onChange={nextHand.onSitOut} sitOutNext={nextHand.sitOutNext} />
       )}
     </Animated.View>

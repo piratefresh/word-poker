@@ -129,6 +129,17 @@ describe("hand record boundary", () => {
     assert.equal(isHistoryCursor("h1:7"), true);
   });
 
+  it("marks a Knockout's hands and accepts only a whole place and prize as its result", () => {
+    const input = record();
+    const hand = historyHand({ ...input, config: { ...input.config, format: "knockout" } }, "server-id", "hero");
+    assert.equal(hand.format, "knockout");
+    assert.ok(isHistoryHand({ ...hand, knockoutResult: { place: 2, prize: 375 } }));
+    assert.equal(isHistoryHand({ ...hand, knockoutResult: { place: 0, prize: 375 } }), false);
+    assert.equal(isHistoryHand({ ...hand, knockoutResult: { place: 1, prize: -1 } }), false);
+    assert.equal(isHistoryHand({ ...hand, format: "cash" }), false);
+    assert.equal(historyHand(input, "server-id", "hero").format, undefined);
+  });
+
   it("rejects invalid identities, versions, bounds, seat references and ordering", () => {
     const base = record();
     const invalid: unknown[] = [

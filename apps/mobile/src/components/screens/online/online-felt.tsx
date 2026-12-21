@@ -184,7 +184,7 @@ export function OnlineFelt({
           }}
           waiting={betweenHands ? {
             stamp: countdown ?? "NEXT HAND SOON",
-            controls: <SitOutToggle onChange={setSitOut} sitOutNext={sitOutNext} />,
+            controls: knockout === null ? <SitOutToggle onChange={setSitOut} sitOutNext={sitOutNext} /> : null,
           } : {
             stamp: "WAITING FOR PLAYERS",
             controls: waiting.hosted ? (
@@ -296,7 +296,7 @@ export function OnlineFelt({
             room.send(GAME_MESSAGES.resultsSeen);
           }}
           onExit={onLeave}
-          nextHand={{ at: nextHandAt, sitOutNext, onSitOut: setSitOut }}
+          nextHand={{ at: nextHandAt, sitOutNext, ...(knockout === null ? { onSitOut: setSitOut } : {}) }}
           replay={replay ?? undefined}
           review={reviewOf(powers?.review, game)}
           snapshot={results}
@@ -306,9 +306,9 @@ export function OnlineFelt({
         onClose={() => setSaveDismissed(true)}
         visible={!saveDismissed && showingResults && !!session?.user.isAnonymous}
       />
-      {reconnecting || showingResults || waiting !== null ? null : (
-        // A knocked-out Knockout seat has no chips to buy: the overlay names its place instead.
-        <SitOutBanner onSitOut={setSitOut} outOfChips={outOfChips && knockout === null} sitOutNext={sitOutNext} sittingOut={sittingOut} />
+      {reconnecting || showingResults || waiting !== null || knockout !== null ? null : (
+        // §41: a Knockout has no sit-out and no re-buy: the overlay and the seat name a place instead.
+        <SitOutBanner onSitOut={setSitOut} outOfChips={outOfChips} sitOutNext={sitOutNext} sittingOut={sittingOut} />
       )}
       {knockout === null || (reconnecting && !knockout.over) ? null : (
         <KnockoutOverlay covered={showingResults} heroSeat={heroSeat} onLeave={onLeave} standing={knockout} />

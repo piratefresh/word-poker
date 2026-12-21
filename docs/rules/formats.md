@@ -156,7 +156,8 @@ Continuous Play's sit-out and idle rules (§5) and §29's removal do not apply t
   hand, except betting points (§47.1): tournament chips are not Coins.
 - No Knockout hand counts for rankings: every Knockout seats CPUs, and a hand with a CPU is
   unranked.
-- A Knockout's hands are marked as Knockout hands in history.
+- A Knockout's hands are marked as Knockout hands in history. Once it ends, each player's
+  finishing place and prize show on that session in their history, a player who left included.
 - The rule is shown on the table's details before registering.
 
 <!-- In code: game-rules table/knockout.ts (places, blinds, prizes, knockoutEarns); apps/server rooms/knockout-table.ts runs a hosted Knockout, and GameRoom pays prizes as cash-outs under each buy-in ref. -->

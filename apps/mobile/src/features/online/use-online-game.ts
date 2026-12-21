@@ -84,7 +84,7 @@ import {
   type OptimisticPill,
 } from "@/features/table/hero-view";
 import type { PowerView } from "@/features/table/power-view";
-import { isKnockoutStanding } from "@/features/online/hosted/hosted-view";
+import { isKnockoutStanding, withKnockoutPlaces } from "@/features/online/hosted/hosted-view";
 
 /** The felt draws 4–6 seats; a smaller table still shows as a four-seat felt with empty places. */
 const MIN_FELT_SEATS = 4;
@@ -656,7 +656,11 @@ export function useOnlineGame({
         : heroView(perspective, { draft: heroDraft, refusal, pendingPill, pendingWagerAmount, pendingConfirm }),
     [heroDraft, pendingConfirm, pendingPill, pendingWagerAmount, perspective, refusal],
   );
-  const game = hero?.game ?? null;
+  const game = useMemo(() => {
+    const base = hero?.game ?? null;
+    return base === null || knockout === null || view === null
+      ? base : { ...base, players: withKnockoutPlaces(base.players, knockout, view.seats) };
+  }, [hero, knockout, view]);
 
   // The paid-out hand as the results screen draws it, off the room's own reveal. Live only while
   // the table sits on its payout: the next deal clears the broadcast's result, and with it this.

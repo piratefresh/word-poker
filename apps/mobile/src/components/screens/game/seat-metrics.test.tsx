@@ -243,6 +243,11 @@ describe("the rendered seat", () => {
     expect(view.getByText("RAISE")).toBeTruthy();
   });
 
+  test("marks a knocked-out Knockout seat as out, with its place (§41)", async () => {
+    const view = await renderSeat(380, { ...hero, status: "busted", outPlace: 3 }, sideAnchor);
+    expect(view.getByText("OUT · 3RD")).toBeTruthy();
+  });
+
   test.each([380, 640, 960, 1280])(
     "centres a side seat's avatar on its anchor at a %i-point felt",
     async (tableWidth) => {

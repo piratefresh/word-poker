@@ -75,7 +75,7 @@ import { KnockoutTable } from "./knockout-table.js";
 import { HistoryService } from "../history/history-service.js";
 import { SettlementRecorder } from "../history/settlement-recorder.js";
 import { onlineAccount, type OnlineAccount } from "../auth/online-account.js";
-import { attachHostedRoom, displayName, finishHostedRoom, hostedPlan, notifyUsers, requestFriend } from "@wordpoker/db";
+import { attachHostedRoom, displayName, finishHostedRoom, hostedPlan, notifyUsers, requestFriend, saveKnockoutResults } from "@wordpoker/db";
 import { serverOrm } from "../database.js";
 import { tableWalletFromEnv, type TableWallet } from "../wallet/table-wallet.js";
 import { vipAwarderFromEnv, type VipAwarder } from "../vip/vip-awarder.js";
@@ -865,6 +865,12 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       const prize = prizes[binding.playerId] ?? 0;
       if (prize > 0 && this.wallet) this.trackCashOut(this.wallet.cashOut(binding.userId, prize, binding.walletRef));
     }
+    // Each human's place and prize goes into their history, those who left included (STO-1320/1324).
+    const places = this.knockout!.places;
+    const results = [...this.bindings.values()].map((binding) =>
+      ({ userId: binding.userId, place: places[binding.playerId]!, prize: prizes[binding.playerId] ?? 0 }));
+    this.trackCashOut(saveKnockoutResults(this.sessionId, results, { orm: this.hosted!.orm })
+      .catch((error) => console.error("knockout: result write failed", error)));
     this.broadcastKnockout();
   }
 

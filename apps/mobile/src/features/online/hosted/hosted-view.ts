@@ -1,4 +1,5 @@
 import { blindsFor, hostedTableWindow, isPrizeSplit, type HostedTable, type KnockoutStanding } from "@wordpoker/contracts";
+import { knockoutPrizes } from "@wordpoker/game-rules";
 
 import { formatCoins } from "@/lib/ui/format";
 
@@ -118,3 +119,35 @@ export function prizeText(prize: number | null): string {
 export function blindLevelLabel(standing: KnockoutStanding): string {
   return `Blinds ${standing.smallBlind}/${standing.bigBlind} · up at hand ${standing.nextLevelAtHand}`;
 }
+
+/** §41: each knocked-out seat on the felt carries its place, whoever is watching. */
+export function withKnockoutPlaces<T extends { id: string; outPlace?: number }>(
+  players: readonly (T | null)[],
+  standing: KnockoutStanding,
+  seats: readonly { playerId: string; seat: number }[],
+): (T | null)[] {
+  return players.map((player) => {
+    if (!player) return player;
+    const seat = seats.find((entry) => entry.playerId === player.id)?.seat;
+    const out = standing.places.find((entry) => entry.seat === seat);
+    return out ? { ...player, outPlace: out.place } : player;
+  });
+}
+
+/**
+ * A Knockout's pool so far and each paid place's Coins if it ended with the humans held now
+ * (§41): "1st 50% · 313 Coins". A place no human can reach yet shows its share alone.
+ */
+export function knockoutPayouts(buyIn: number, split: readonly number[], humans: number): { pool: number; places: string[] } {
+  const pool = buyIn * humans;
+  const ids = Array.from({ length: humans }, (_, index) => String(index));
+  const prizes = knockoutPrizes(pool, split, ids, Object.fromEntries(ids.map((id, index) => [id, index + 1])), () => true);
+  return {
+    pool,
+    places: split.map((share, index) => {
+      const coins = prizes[String(index)];
+      return `${ordinal(index + 1)} ${share}%${coins ? ` · ${formatCoins(coins)} Coins` : ""}`;
+    }),
+  };
+}
+

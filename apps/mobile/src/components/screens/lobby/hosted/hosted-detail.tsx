@@ -6,7 +6,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { fonts, nightLobby as night } from "@/constants/theme";
 import { changeSignup, type TableLookup } from "@/features/online/hosted/hosted-client";
-import { blindLabel, countdown, hostLine, splitLabel, startLabel } from "@/features/online/hosted/hosted-view";
+import { blindLabel, countdown, hostLine, knockoutPayouts, startLabel } from "@/features/online/hosted/hosted-view";
 import { useHostedTables } from "@/features/online/hosted/use-hosted-tables";
 import { joinTable, useRoomSession } from "@/features/online/room-session";
 import { useQuests } from "@/lib/quests/quests-provider";
@@ -30,6 +30,7 @@ function TableFacts({ table, now, busy, onRemind }: {
       : `Starts in ${countdown(table.startsAt, now)}`;
   const knockout = table.format === "knockout";
   const opening = knockoutBlinds(1);
+  const payouts = knockoutPayouts(table.buyIn, table.split, table.seats.length);
   return (
     <>
       <View style={s.row}>
@@ -64,7 +65,10 @@ function TableFacts({ table, now, busy, onRemind }: {
       {knockout && (
         <View style={s.card} testID="hosted-knockout-split">
           <Text style={s.label}>Prize split</Text>
-          <Text style={s.text}>{splitLabel(table.split)}</Text>
+          <Text style={s.text} testID="hosted-knockout-pool">
+            Prize pool {table.status === "done" ? "" : "so far "}· {formatCoins(payouts.pool)} Coins ({table.seats.length} × {formatCoins(table.buyIn)})
+          </Text>
+          {payouts.places.map((place) => <Text key={place} style={s.text}>{place}</Text>)}
           <Text style={s.caption}>Every seat starts on {formatCoins(KNOCKOUT_STARTING_STACK)} chips. Blinds rise every {KNOCKOUT_HANDS_PER_LEVEL} hands. No re-buys. The buy-ins make the prize pool. CPUs never take a prize.</Text>
           <Text style={s.caption} testID="hosted-knockout-solo">With only one player, a Knockout earns no XP, quests or VIP Points.</Text>
         </View>
