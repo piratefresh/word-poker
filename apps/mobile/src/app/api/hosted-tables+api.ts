@@ -14,6 +14,7 @@ const REFUSALS: Record<HostedRefusal, string> = {
   locked: "Check-in is open. You can no longer unregister.",
   too_early: "Check-in opens 10 minutes before the start.",
   not_registered: "Register for a seat first.",
+  reminder_closed: "Check-in is already open.",
 };
 
 function json(body: unknown, status = 200): Response {

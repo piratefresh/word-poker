@@ -47,6 +47,9 @@ export interface HostedTable extends HostedTableOptions {
   readonly seats: readonly HostedSeat[];
   readonly interestedCount: number;
   readonly interested: boolean;
+  /** Per-table preference, independent of the account's notification setting and devices. */
+  readonly reminder: boolean;
+  readonly pushStatus: "muted" | "no-device" | "enabled";
   readonly pending: boolean;
   /** The viewer's registration version. A late retry cannot purchase or release a later seat. */
   readonly version: number;
@@ -57,6 +60,7 @@ export type HostedSignupRequest = {
   readonly code?: string;
 } & (
   | { readonly action: "interested"; readonly interested: boolean }
+  | { readonly action: "reminder"; readonly reminder: boolean }
   | { readonly action: "register" | "unregister" | "check-in"; readonly version: number }
 );
 
@@ -84,6 +88,7 @@ export function isHostedSignupRequest(value: unknown): value is HostedSignupRequ
   const input = value as Record<string, unknown>;
   if (!isHostedId(input.tableId) || (input.code !== undefined && !isHostedCode(input.code))) return false;
   if (input.action === "interested") return typeof input.interested === "boolean";
+  if (input.action === "reminder") return typeof input.reminder === "boolean";
   return (input.action === "register" || input.action === "unregister" || input.action === "check-in") &&
     count(input.version);
 }
@@ -143,5 +148,7 @@ export function isHostedTable(value: unknown): value is HostedTable {
     !table.seats.some((seat) => table.cpuSeats?.includes(seat.seat)) &&
     new Set(table.seats.map((seat) => seat.seat)).size === table.seats.length &&
     count(table.interestedCount) && typeof table.interested === "boolean" &&
+    typeof table.reminder === "boolean" &&
+    (table.pushStatus === "muted" || table.pushStatus === "no-device" || table.pushStatus === "enabled") &&
     typeof table.pending === "boolean" && count(table.version);
 }

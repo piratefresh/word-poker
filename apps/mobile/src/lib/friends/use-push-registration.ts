@@ -7,8 +7,8 @@
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
-import { useEffect } from "react";
-import { Platform } from "react-native";
+import { useEffect, useSyncExternalStore } from "react";
+import { AppState, Platform } from "react-native";
 
 import { registerPushToken, unregisterPushToken } from "@/lib/friends/friends-client";
 import { cancelStreakReminder } from "@/lib/quests/streak-reminder";
@@ -30,36 +30,81 @@ const TOKEN_KEY = "push-token";
 
 /** The registration in flight, so sign-out can wait for it instead of racing it. */
 let pending: Promise<void> | null = null;
+let stopRegistration: (() => void) | undefined;
 
-export function usePushRegistration(account: boolean): void {
+type PushDevice = "checking" | "ready" | "denied" | "unavailable" | "web";
+let device: PushDevice = "checking";
+const listeners = new Set<() => void>();
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+function setDevice(next: PushDevice) {
+  if (next === device) return;
+  device = next;
+  for (const listener of listeners) listener();
+}
+
+/** A token on another phone doesn't tell us whether this device can receive a push. */
+export function usePushDevice(): PushDevice {
+  return useSyncExternalStore(subscribe, () => device);
+}
+
+export function usePushRegistration(accountId: string | undefined): void {
   useEffect(() => {
-    if (!account) return;
+    if (!accountId) return;
     let active = true;
-    const run = (async () => {
-      if (Platform.OS === "android") {
+    let busy = false;
+    async function register(initial: boolean) {
+      if (initial && Platform.OS === "android") {
         // Android 13+ only asks for permission once a channel exists.
         await Notifications.setNotificationChannelAsync("default", {
-          name: "Friends",
+          name: "Word Poker",
           importance: Notifications.AndroidImportance.DEFAULT,
         });
       }
-      const { status } = await Notifications.requestPermissionsAsync();
-      if (status !== "granted") return;
+      if (!active) return;
+      const { status } = initial
+        ? await Notifications.requestPermissionsAsync()
+        : await Notifications.getPermissionsAsync();
+      if (!active) return;
+      if (status !== "granted") return setDevice("denied");
+      if (!initial && device === "ready") return;
+      setDevice("checking");
       const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
       const { data } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
       if (!active) return;
       await registerPushToken(data);
       await SecureStore.setItemAsync(TOKEN_KEY, data);
-    })().catch((error: unknown) => console.warn("[push] registration failed:", error));
-    pending = run;
-    return () => {
+      if (active) setDevice("ready");
+    }
+    function sync(initial: boolean) {
+      if (!active || busy) return;
+      busy = true;
+      pending = register(initial).catch((error: unknown) => {
+        if (active) setDevice("unavailable");
+        console.warn("[push] registration failed:", error);
+      }).finally(() => { busy = false; });
+    }
+    sync(true);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") sync(false);
+    });
+    const stop = () => {
+      if (!active) return;
       active = false;
+      subscription.remove();
+      setDevice("checking");
+      stopRegistration = undefined;
     };
-  }, [account]);
+    stopRegistration = stop;
+    return stop;
+  }, [accountId]);
 }
 
 /** Sign-out: stop pushes (and the local streak reminder) to this device. Call it before the session goes, the API needs it. */
 export async function unregisterPush(): Promise<void> {
+  stopRegistration?.();
   await cancelStreakReminder();
   await pending;
   const token = await SecureStore.getItemAsync(TOKEN_KEY);

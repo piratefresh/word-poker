@@ -165,6 +165,59 @@ describe("hosted tables", { skip: !serverUrl && "no TEST_DATABASE_URL or DATABAS
     return tableId;
   }
 
+  it("allows a private reminder with the code, without a seat, public interest or a Wallet change", async () => {
+    const tableId = await createHostedTable("A", { ...options, visibility: "private" }, { orm });
+    const { code } = await view("A", tableId);
+    assert.ok(code);
+    const set = { tableId, action: "reminder", reminder: true } as const;
+    assert.deepEqual(await updateHostedSignup("C", set, { orm }), { ok: false, reason: "not_found" });
+    for (const reminder of [true, true, false, true]) {
+      const result = await updateHostedSignup("C", { ...set, code, reminder }, { orm });
+      assert.deepEqual(result, { ok: true, event: null });
+      const [mine] = await readHostedTables("C", { code }, { orm });
+      assert.equal(mine?.reminder, reminder);
+      assert.equal(mine.version, 0);
+      assert.equal(mine.interestedCount, 0);
+      assert.deepEqual(mine.seats, []);
+    }
+    assert.equal((await view("A", tableId)).reminder, false);
+    assert.deepEqual(await readHostedTables("C", { tableId }, { orm }), []);
+    const events = await orm.em.getConnection().execute("select id from wallet_event where ref like ?", [`hosted:${tableId}:%`]);
+    assert.deepEqual(events, []);
+    assert.equal(await claimCheckInReminder(orm), null);
+    await orm.em.getConnection().execute("update hosted_table set starts_at = now() + interval '10 minutes'");
+    assert.deepEqual(await updateHostedSignup("C", { ...set, code }, { orm }), { ok: false, reason: "reminder_closed" });
+    const reminder = await claimCheckInReminder(orm);
+    assert.deepEqual(reminder?.players, ["C"]);
+    assert.equal(reminder.code, code);
+    assert.equal(reminder.expiresAt, Math.floor(Date.parse((await view("A", tableId)).startsAt) / 1000));
+  });
+
+  it("follows interest or payment by default and keeps a per-table opt-out through registration", async () => {
+    const tableId = await createHostedTable("A", options, { orm });
+    const interest = { tableId, action: "interested", interested: true } as const;
+    for (const interested of [true, false, true]) {
+      await updateHostedSignup("A", { ...interest, interested }, { orm });
+      assert.equal((await view("A", tableId)).reminder, interested);
+    }
+    await updateHostedSignup("A", { tableId, action: "reminder", reminder: false }, { orm });
+    for (const id of ["A", "B", "D"]) {
+      const paid = await updateHostedSignup(id, { tableId, action: "register", version: 0 }, { orm });
+      assert.ok(paid.ok && paid.event);
+      assert.equal((await view(id, tableId)).reminder, false);
+      await settleWalletEvent(paid.event.id, { status: "applied" }, { orm });
+      assert.equal((await view(id, tableId)).reminder, id !== "A");
+    }
+    await updateHostedSignup("D", { tableId, action: "unregister", version: 1 }, { orm });
+    assert.equal((await view("D", tableId)).reminder, false);
+    assert.equal((await view("A", tableId)).interested, true);
+    const other = await createHostedTable("A", options, { orm });
+    await updateHostedSignup("A", { ...interest, tableId: other }, { orm });
+    assert.equal((await view("A", other)).reminder, true);
+    await orm.em.getConnection().execute("update hosted_table set starts_at = now() + interval '5 minutes' where id = ?", [tableId]);
+    assert.deepEqual((await claimCheckInReminder(orm))?.players, ["B"]);
+  });
+
   it("claims one reminder for interested and paid players, including a player in both groups only once", async () => {
     const tableId = await readyTable(1, "off");
     for (const userId of ["A", "E"]) {

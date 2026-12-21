@@ -132,10 +132,15 @@ fractions of a chip.
 - **Unregister** returns the full buy-in until ten minutes before the start. At
   exactly ten minutes, unregister closes and **Check in** opens. A late registration
   still needs check-in before the scheduled time.
-- Interested and registered players can receive a check-in reminder. When a table
-  opens, registered players get a seat invitation or, if they missed check-in,
-  a refund notice. The **Hosted tables** setting controls
-  both. Direct friend invitations use **Table invites**.
+- **Remind me** sends a mobile push when check-in opens, ten minutes before play.
+  It is free, reserves no seat and leaves the interest count unchanged. It follows
+  **Interested** or a paid seat until a player explicitly turns it on or off for
+  that table. The choice lasts for that table, even if the player later registers
+  or unregisters. The switch closes when check-in opens.
+- When a table opens, registered players get a separate seat invitation or, if they
+  missed check-in, a refund notice. The **Hosted tables** account setting controls
+  both types of push. Direct friend invitations use **Table invites**. The web app
+  can save a reminder for a phone signed in to the same account.
 
 ## Opening and play
 

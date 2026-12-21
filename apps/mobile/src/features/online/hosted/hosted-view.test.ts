@@ -7,6 +7,7 @@ const table: HostedTable = {
   id: "591d9fd2-c188-4e18-9228-d78d33137029", name: "Morning words", buyIn: 250, deal: "off",
   visibility: "public", hostName: null, hosting: false, startsAt, status: "scheduled", version: 0,
   roomId: null, joinable: false, cpuSeats: [], code: null, interestedCount: 0, interested: false, pending: false, seats: [],
+  reminder: false, pushStatus: "no-device",
 };
 const mine = { seat: 0, mine: true, name: "Ada", checkedIn: false, pending: false };
 const registered = { ...table, seats: [mine] };
@@ -25,6 +26,16 @@ test("keeps hosting and playing distinct from free interest across Upcoming, Liv
   expect(isHostedTable(playing)).toBe(true);
   expect(isHostedTable({ ...playing, cpuSeats: [0, 1] })).toBe(false);
   expect(isHostedTable({ ...playing, cpuSeats: [2, 2] })).toBe(false);
+});
+
+test("shows a reminder tag until check-in without turning reminders into a reservation", () => {
+  const reminded = { ...table, reminder: true };
+  expect(hostedTag(reminded, start - 600_001)).toBe("Reminder");
+  expect(hostedTag(reminded, start - 600_000)).toBe("Starts soon");
+  expect(hostedTag({ ...registered, reminder: true }, start - 600_001)).toBe("Registered");
+  expect(tablesForTab([reminded], "Mine")).toEqual([]);
+  expect(isHostedTable({ ...reminded, reminder: "true" })).toBe(false);
+  expect(isHostedTable({ ...reminded, pushStatus: "unknown" })).toBe(false);
 });
 
 test("uses the same exact check-in cutoff as the server, down to the final second", () => {

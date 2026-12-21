@@ -5,6 +5,7 @@ import { claimCheckInReminder, claimHostedStart, notifyUsers, recoverHostedRoom,
 import { retryPending, type WalletDeps } from "@wordpoker/economy";
 
 import { serverOrm } from "./database.js";
+import { HOSTED_ARRIVAL_MS } from "./rooms/hosted-seats.js";
 import { walletStoreFor } from "./wallet/table-wallet.js";
 
 type OpenRoom = (key: string) => Promise<unknown>;
@@ -25,6 +26,7 @@ export async function runHostedSchedule(
   orm: MikroORM,
   create: OpenRoom = openRoom,
   wallet: WalletDeps = { store: walletStoreFor(orm) },
+  push: typeof notifyUsers = notifyUsers,
 ): Promise<void> {
   for (let count = 0; count < 20; count++) {
     const due = await claimHostedStart(orm);
@@ -33,13 +35,14 @@ export async function runHostedSchedule(
     if (!due.key) continue;
     try {
       await create(due.key);
-      void notifyUsers(due.players, "hostedTables", {
+      void push(due.players, "hostedTables", {
         title: "Your table is open", body: `Take your seat at ${due.name} within a minute.`,
         url: `wordpoker://hosted?tableId=${due.id}`,
+        expiration: Math.floor((Date.now() + HOSTED_ARRIVAL_MS) / 1000),
       }, { orm });
       // No-shows no longer have a seat. Preserve a private invitation without auto-buying another.
       const query = due.code ? `code=${due.code}` : `tableId=${due.id}`;
-      void notifyUsers(due.missed, "hostedTables", {
+      void push(due.missed, "hostedTables", {
         title: `${due.name} is open`, body: "You missed check-in. Your buy-in is being returned.",
         url: `wordpoker://hosted?${query}`,
       }, { orm });
@@ -56,9 +59,11 @@ export async function runHostedSchedule(
     const reminder = await claimCheckInReminder(orm);
     if (!reminder) break;
     const query = reminder.code ? `code=${reminder.code}` : `tableId=${reminder.id}`;
-    void notifyUsers(reminder.players, "hostedTables", {
-      title: "Check-in is open", body: `${reminder.name} starts soon. Registered players can check in now.`,
-      url: `wordpoker://hosted?${query}`,
+    const minutes = Math.ceil((reminder.expiresAt * 1000 - Date.now()) / 60_000);
+    const when = minutes > 1 ? `in ${minutes} min` : "soon";
+    void push(reminder.players, "hostedTables", {
+      title: "Check-in is open", body: `${reminder.name} starts ${when}. Tap to view the table or check in.`,
+      url: `wordpoker://hosted?${query}`, expiration: reminder.expiresAt,
     }, { orm });
   }
 }

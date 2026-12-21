@@ -12,6 +12,7 @@ import { useQuests } from "@/lib/quests/quests-provider";
 import { formatCoins } from "@/lib/ui/format";
 import { NightLobbyButton } from "../night-lobby-button";
 import { Choice, HostedLayout, Message, s } from "./hosted-layout";
+import { HostedReminder } from "./hosted-reminder";
 import { HostedSeats } from "./hosted-seats";
 import { PrivateInvites } from "./private-invites";
 
@@ -20,7 +21,9 @@ interface DetailProps {
   back: () => void;
 }
 
-function TableFacts({ table, now }: { table: HostedTable; now: number }) {
+function TableFacts({ table, now, busy, onRemind }: {
+  table: HostedTable; now: number; busy: boolean; onRemind?: () => void;
+}) {
   const label = table.status === "open" ? "Playing now" : table.status === "cancelled" ? "Cancelled"
     : table.status === "done" ? "Finished" : Date.parse(table.startsAt) <= now ? "Opening table…"
       : `Starts in ${countdown(table.startsAt, now)}`;
@@ -30,15 +33,18 @@ function TableFacts({ table, now }: { table: HostedTable; now: number }) {
         <Text style={s.text}>{table.deal === "off" ? "Classic" : "Wild"} · {table.visibility === "private" ? "Private" : "Public"}</Text>
         <Text style={s.caption}>{MAX_SEATS} seats</Text>
       </View>
-      <View style={[s.card, s.row]}>
-        <View style={s.flex}>
-          <Text style={s.label}>{startLabel(table.startsAt)}</Text>
-          <Text style={[s.heading, s.gold, styles.starts]} testID="hosted-start">{label}</Text>
+      <View style={s.card}>
+        <View style={s.row}>
+          <View style={s.flex}>
+            <Text style={s.label}>{startLabel(table.startsAt)}</Text>
+            <Text style={[s.heading, s.gold, styles.starts]} testID="hosted-start">{label}</Text>
+          </View>
+          <View>
+            <Text style={[s.heading, s.center]}>{table.interestedCount}</Text>
+            <Text style={s.caption}>interested</Text>
+          </View>
         </View>
-        <View>
-          <Text style={[s.heading, s.center]}>{table.interestedCount}</Text>
-          <Text style={s.caption}>interested</Text>
-        </View>
+        {onRemind && <HostedReminder table={table} busy={busy} onChange={onRemind} />}
       </View>
       <View style={s.row}>
         {[
@@ -100,6 +106,7 @@ export function HostedDetail({ lookup, back }: DetailProps) {
     try {
       const result = await changeSignup(action === "interested"
         ? { ...target, action, interested: !table.interested }
+        : action === "reminder" ? { ...target, action, reminder: !table.reminder }
         : { ...target, action, version: table.version });
       if (action === "unregister") setNotice(result.pending ? "Your refund is processing." : "Your buy-in was refunded.");
     } catch (err) {
@@ -191,7 +198,8 @@ export function HostedDetail({ lookup, back }: DetailProps) {
   const cpu = MAX_SEATS - table.seats.length;
   return (
     <HostedLayout title={table.name} label={hostLine(table)} back={back} footer={footer} testID="hosted-detail">
-      <TableFacts table={table} now={now} />
+      <TableFacts table={table} now={now} busy={busy}
+        onRemind={active && window === "upcoming" ? () => send("reminder") : undefined} />
       <HostedSeats table={table} checkIn={false} />
       {table.status === "open" && !mine && !full && (
         <Text style={s.caption}>Join between hands with your own buy-in. You take an open seat first, then a CPU seat. You can win or lose Coins against CPUs.</Text>

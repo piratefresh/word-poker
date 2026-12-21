@@ -128,6 +128,8 @@ interface CheckInReminder {
   id: string;
   name: string;
   code: string | null;
+  /** Expo expiration is in whole Unix seconds. */
+  expiresAt: number;
   players: string[];
 }
 
@@ -139,11 +141,12 @@ export async function claimCheckInReminder(orm: MikroORM): Promise<CheckInRemind
         select id from hosted_table where status = 'scheduled' and reminded_at is null
           and starts_at > now() and starts_at <= now() + ? * interval '1 millisecond'
           order by starts_at limit 1 for update skip locked
-      ) returning id, name, visibility, invite_code
+      ) returning id, name, visibility, invite_code, starts_at
     )
     select r.id, r.name, case when r.visibility = 'private' then r.invite_code end as code,
+      floor(extract(epoch from r.starts_at))::double precision as "expiresAt",
       array(select s.user_id from hosted_table_signup s left join wallet_event w on w.id = s.buy_in_id
-        where s.table_id = r.id and (s.interested or w.status = 'applied')) as players
+        where s.table_id = r.id and coalesce(s.reminder, s.interested or w.status = 'applied')) as players
     from reminder r`, [CHECK_IN_MS]);
   return row ?? null;
 }

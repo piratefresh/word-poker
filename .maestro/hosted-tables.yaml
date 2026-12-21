@@ -1,6 +1,6 @@
 # STO-1311. Use an isolated development Wallet. The flow registers and immediately refunds 250.
 url: "${typeof WEB_URL === 'undefined' ? 'http://localhost:8081' : WEB_URL}/online"
-name: Schedule a private table, show interest, register and unregister
+name: Schedule a private table, set a reminder, show interest, register and unregister
 tags:
   - web
   - online
@@ -30,6 +30,18 @@ tags:
     visible:
       id: hosted-register
     timeout: 30000
+- tapOn:
+    id: hosted-reminder
+- extendedWaitUntil:
+    visible:
+      text: "Reminder (saved|set)"
+    timeout: 15000
+- tapOn:
+    id: hosted-reminder
+- extendedWaitUntil:
+    visible:
+      text: "Remind me"
+    timeout: 15000
 - scrollUntilVisible:
     element:
       id: hosted-invite-code

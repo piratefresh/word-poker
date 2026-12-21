@@ -51,6 +51,15 @@ describe("hosted tables", () => {
     assert.equal(hostedTableWindow(options.startsAt, now + 600000), "started");
   });
 
+  it("requires an explicit boolean to set a reminder, without a reservation", () => {
+    const input = { tableId: "92146938-6a33-4186-a7a4-29fa354ad6f1", action: "reminder" };
+    assert.equal(isHostedSignupRequest({ ...input, reminder: true }), true);
+    assert.equal(isHostedSignupRequest({ ...input, reminder: false }), true);
+    for (const reminder of ["false", 1, null, undefined]) {
+      assert.equal(isHostedSignupRequest({ ...input, reminder }), false);
+    }
+  });
+
   it("validates signup commands, including the version of the seat a player saw", () => {
     const input = { tableId: "92146938-6a33-4186-a7a4-29fa354ad6f1", action: "register", version: 0 };
     assert.equal(isHostedSignupRequest(input), true);

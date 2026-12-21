@@ -22,6 +22,7 @@ const options: HostedTableOptions = {
 const table: HostedTable = {
   ...options, id: tableId, hostName: "Ada", hosting: true, code: "ABCD2345", status: "scheduled",
   roomId: null, joinable: false, cpuSeats: [], seats: [], interestedCount: 0, interested: false, pending: false, version: 0,
+  reminder: false, pushStatus: "no-device",
 };
 const event: WalletEventRecord = {
   id: "payment", userId: "caller", ref: "reservation", amount: -250, kind: "buy_in", createdAt: new Date(),
@@ -84,6 +85,21 @@ test("rejects malformed, cross-site form and unversioned requests before a Walle
   delete process.env.REVENUECAT_PROJECT_ID;
   expect((await post(register)).status).toBe(503);
   expect(updateHostedSignup).not.toHaveBeenCalled();
+});
+
+test("saves only the caller's reminder and rejects late changes, even without a Wallet", async () => {
+  delete process.env.REVENUECAT_PROJECT_ID;
+  const reminder = { tableId, action: "reminder", reminder: true };
+  expect((await post({ ...reminder, reminder: "yes" })).status).toBe(400);
+  expect(updateHostedSignup).not.toHaveBeenCalled();
+  expect((await post(reminder)).status).toBe(200);
+  expect(updateHostedSignup).toHaveBeenCalledWith("caller", reminder);
+  jest.mocked(updateHostedSignup).mockResolvedValueOnce({ ok: false, reason: "reminder_closed" });
+  const response = await post(reminder);
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({ error: "Check-in is already open." });
+  expect(applyPendingWalletChange).not.toHaveBeenCalled();
+  expect(notifyUsers).not.toHaveBeenCalled();
 });
 
 test("handles free interest and no-op retries without contacting the Wallet", async () => {

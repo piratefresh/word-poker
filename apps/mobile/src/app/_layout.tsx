@@ -80,7 +80,7 @@ export function RootLayout() {
   useRevenueCatIdentity(session?.user.id);
   const account = !!session && !session.user.isAnonymous;
   const presence = usePresence(account);
-  usePushRegistration(account);
+  usePushRegistration(account ? session.user.id : undefined);
 
   // E2E builds have no auth server and no account: the guard takes their word for it instead
   // of holding the table behind a session nothing can start (`src/lib/testing/e2e.ts`).
@@ -295,7 +295,11 @@ function DeepLinks({
     if (Platform.OS === "web") return;
     const open = (response: Notifications.NotificationResponse | null) => {
       const url = response?.notification.request.content.data?.url;
-      if (typeof url === "string") follow(url);
+      if (typeof url === "string") {
+        follow(url);
+        // A handled push must not send a later cold launch back to an old table.
+        Notifications.clearLastNotificationResponse();
+      }
     };
     if (!notificationRead.current) {
       notificationRead.current = true;

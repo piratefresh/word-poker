@@ -19,6 +19,8 @@ export interface TablePlayer {
   presence: SeatPresence;
 }
 
+export const HOSTED_ARRIVAL_MS = 60_000;
+
 export class HostedSeats {
   readonly waiting = new Map<string, HostedEntry>();
   readonly cpus = new Map<string, TablePlayer>();
@@ -37,7 +39,7 @@ export class HostedSeats {
   constructor(readonly orm: MikroORM, readonly plan: HostedPlan, now: number) {
     for (const entry of plan.entries) this.waiting.set(entry.userId, entry);
     // Allow time for the start push, app resume, authentication and a socket handshake.
-    this.arrivalDeadline = now + 60_000;
+    this.arrivalDeadline = now + HOSTED_ARRIVAL_MS;
   }
 
   /** Only lineup changes, settled stacks and a 15-second heartbeat go to Postgres. */

@@ -19,7 +19,8 @@ export function hostedTag(table: HostedTable, now: number): string | null {
   if (mine) return window === "check-in" ? "Check in now" : "Registered";
   if (table.hosting) return "Hosting";
   if (window === "check-in") return "Starts soon";
-  return table.interested ? "Interested" : null;
+  if (table.interested) return "Interested";
+  return table.reminder ? "Reminder" : null;
 }
 
 export function hostLine(table: HostedTable): string {
