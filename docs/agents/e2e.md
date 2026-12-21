@@ -171,6 +171,49 @@ The table's clock and Rive art keep animating; native taps request a 500 ms sett
 explicit state assertions. This is not a hard command deadline: Maestro can still block inside
 an accessibility hierarchy read longer than that budget.
 
+## Knockout end to end (STO-1327)
+
+One server-level run plays whole Knockouts, check-in to payout, on a real Colyseus server and a real
+Postgres. Only RevenueCat is faked: an in-memory `COIN` ledger that honours idempotency keys. The
+registration debit, the room's prize cash-outs and recovery's refunds all go through the real
+`wallet_event` path.
+
+```bash
+node scripts/knockout-e2e.mjs            # throwaway postgres:17-alpine on :55434, stopped afterwards
+node scripts/knockout-e2e.mjs --runs 3   # repeat, to check it is not flaky
+TEST_DATABASE_URL=postgres://… pnpm --filter @wordpoker/server exec mocha -r tsx test/knockout-e2e.ts --exit --timeout 120000
+```
+
+The script never pulls an image. It uses a local `postgres:17-alpine` or `postgres:17`, and
+`KNOCKOUT_E2E_PG_PORT` changes the port. Without a database the suite is skipped. It is not part of
+`pnpm --filter @wordpoker/server test` because it boots its own server, and the mocha glob only
+picks up `*.test.ts`. Each Knockout has two players who register, are debited, check in and are
+opened by `runHostedSchedule`; two CPUs fill the other seats. Humans act through their own
+sockets. The test drives the CPU beat and the word window, and the seed (`WORDPOKER_SMOKE_ROOM`)
+is fixed, so each run plays the same hands.
+
+1. **Full game.** The humans check or fold through the first blind rise, then go all in. The
+   game is played until it is over. Each player is shown a final standing with every seat placed
+   and prizes that add up to the pool. The table closes as `done`, with code 4404 sent to both
+   players. Each Wallet ends at `before − buy-in + prize`, the humans' total is unchanged, and the
+   ledger holds one buy-in and at most one cash-out per player, all applied.
+2. **Away seat.** One player drops with reconnection off. Each time action reaches that seat, it
+   is folded at once (`foldTurn`, source `disconnect`). It is never removed, it is blinded out to
+   zero and it is placed. Coins balance as in run 1.
+3. **Process loss.** There are three cases:
+   - **3a.** A crash mid-hand, before prizes. Recovery refunds each buy-in once, and a second
+     pass changes nothing.
+   - **3b.** The room loses its lease (stalled heartbeat) and recovery refunds the buy-ins. The
+     stale room then ends its Knockout and tries to pay its prizes. The one-cash-out-per-ref index
+     refuses them.
+   - **3c.** A crash after prizes are fixed but before any is paid. Recovery pays each prize, not
+     the buy-in, exactly once.
+
+The Knockout results overlay (`knockout-results`) is not covered by a Maestro flow. A whole UI
+Knockout needs two funded real accounts, the hosted scheduler with RevenueCat keys, and real-time
+CPU beats and turn clocks. That makes it slow and flaky. Run 1 checks the standing that the overlay
+renders.
+
 ## End-to-end (web)
 
 UI flows live in `.maestro/` and drive the Expo web build through Maestro's Chromium:
