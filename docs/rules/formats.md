@@ -68,11 +68,96 @@ The room's settings are shown in the table browser and before joining.
 The top of a tier is its Buy-In Cap (§2): the most a player can put into that tournament,
 across re-entries and top-ups. To play for more, the player enters a higher tier.
 
+## Knockout Sit & Go
+
+A Knockout is a hosted table played as a tournament: one table of 4 seats, played until one
+seat is left. It is scheduled, registered for and checked into like any hosted table. CPUs fill
+every seat left empty at the start.
+
+### Entry and chips
+
+- Every player pays the same buy-in, in Coins. The buy-ins of the checked-in human players are
+  the **prize pool**. Nothing else is added to it and nothing is taken from it.
+- Every seat, human or CPU, starts on **1,000 tournament chips**, whatever the buy-in.
+- Tournament chips are not Coins. They never return to a Wallet; only prizes do.
+- One entry. There is no re-buy, top-up or re-entry (§27 does not apply), so the buy-in is the
+  whole of the player's Buy-In Cap.
+
+### Blinds
+
+Blinds rise every **4 hands**, counted in hands dealt and not in minutes.
+
+| Level | Hands | Blinds (SB / BB) |
+| ----: | ----- | ---------------: |
+| 1 | 1–4 | 10 / 20 |
+| 2 | 5–8 | 25 / 50 |
+| 3 | 9–12 | 50 / 100 |
+| 4 | 13–16 | 100 / 200 |
+| 5 | 17–20 | 200 / 400 |
+| 6 and on | every 4 hands | double the level before |
+
+Posting, the minimum bet and turn order are §5's. There is no ante. The starting stack, the
+hands per level and the level table are table settings.
+
+### Knockouts and places
+
+- A seat whose stack is zero when a hand has paid out is knocked out. Its finishing place is
+  the lowest place still open: the first seat out of four finishes 4th.
+- Two or more seats knocked out on the same hand: the seat that started that hand with more
+  chips places higher. Seats that started it level share those places.
+- The game ends when one seat is left, or when the last human is knocked out. CPUs do not play
+  on among themselves; the CPUs still in take the places above that human, by stack.
+- When the game ends the table closes. There is no next hand.
+
+### Prizes
+
+- The host sets the split: 50 / 30 / 20 by default, with 70 / 30 and Winner takes all as
+  presets, or custom percentages that add up to 100.
+- CPUs never take a prize. Paid places are counted among the human players only, in finishing
+  order.
+- Fewer humans than paid places: the unclaimed shares are divided among the paid humans in
+  proportion to their own shares. Two humans on 50 / 30 / 20 are paid 62.5% and 37.5%.
+- Prizes are whole Coins. Each share is rounded down, and any Coin left over goes to the
+  highest place.
+- Seats that share places (above) add those places' prizes together and split them evenly,
+  rounded down, with any Coin left over going to the seat earlier in seat order.
+- A free-entry Knockout has no prize pool and no guaranteed prize.
+
+#### Example
+
+Buy-in: 500 Coins. Two humans and two CPUs check in. Split: 50 / 30 / 20.
+
+- Prize pool: 2 × 500 = 1,000 Coins.
+- Finishing order: CPU, human A, CPU, human B.
+- Human A is the first human: 1,000 × 50 / 80 = 625 Coins.
+- Human B is the second human: 1,000 × 30 / 80 = 375 Coins.
+
+### Sitting out, disconnecting and leaving
+
+Continuous Play's sit-out and idle rules (§5) and §29's removal do not apply to a Knockout.
+
+- There is no Sit out next hand. Every seat still in is dealt into every hand and posts its
+  blinds.
+- A disconnected seat keeps its seat and its stack. Until the player returns it is dealt in,
+  posts its blinds, folds as soon as action reaches it, and scores 0 in the word window. It is
+  never removed for being away; the blinds knock it out.
+- A player who reconnects plays on with the stack they have left.
+- A player who leaves is knocked out at once, in the lowest place still open. Their chips
+  leave play.
+- If no human still in is connected when the next hand would be dealt, the game ends there.
+  The seats still in, human and CPU, are placed by stack, largest first; seats with equal
+  stacks share those places.
+
+<!-- In code: none of the Knockout is built yet. STO-1312 is the epic. -->
+
 ## Open Questions
 
-- Whether tournament buy-ins are real money or Coins. The product spec prices them in dollars.
-- The blind schedule: how often blinds rise, and by how much.
-- The payout structure: how many places are paid, and what share each gets.
+- Whether tournament buy-ins are real money or Coins. The product spec prices them in dollars;
+  a hosted Knockout is paid in Coins.
+- Whether the blind schedule lands a Knockout in the 15–30 minutes above. It was sized on an
+  untimed guess of 2 minutes a hand (STO-1326).
+- Which Knockouts earn XP, quest progress and VIP Points. A Knockout with one human returns
+  their own buy-in, so it is free to play (STO-1325).
 - How MTT tables are balanced and merged as players are knocked out.
 
 ---

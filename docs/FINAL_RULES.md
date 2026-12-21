@@ -22,7 +22,7 @@ keeps its number for life: new material is appended as a new number, never slott
 | [Edge Cases, Acceptance Criteria & Hand Summary](rules/edge-cases-and-acceptance.md) | 32–34 | Gameplay edge cases, acceptance criteria, complete hand summary |
 | [Table Features](rules/table-features.md) | 35–38, 43 | Shuffle, pre-selected actions, anonymity, chip and winner motion, Check Word |
 | [Accessibility](rules/accessibility.md) | 39 | Text-to-speech, visual settings, audio and motion settings |
-| [Formats: Rooms, Tournaments & Cash Games](rules/formats.md) | 40–42, 49 | Room variations, tournaments, cash-game stakes and [hosted tables](rules/formats.md#49-hosted-tables) |
+| [Formats: Rooms, Tournaments & Cash Games](rules/formats.md) | 40–42, 49 | Room variations, tournaments and the Knockout Sit & Go, cash-game stakes and [hosted tables](rules/formats.md#49-hosted-tables) |
 | [Power-Ups](rules/power-ups.md) | 44 | The Power Draw, the held power, activation windows, the v1 powers, swapping a tile, visibility |
 | [Story Mode](rules/story-mode.md) | 46 | The chapter run: chapters and nodes, thresholds and stars, the boss retry, the power draft |
 | [Loyalty: VIP Points & Tiers](rules/loyalty.md) | 47 | Earning VIP Points, the daily play cap, lifetime tiers, tier-up, daily and purchase bonuses |
