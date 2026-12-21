@@ -115,6 +115,15 @@ test("community tiles outside the hero's word are the unused ones", () => {
   expect(heroUsedTiles({ ...base, summary: { ...base.summary, seats: [standing("hero", 1160)] } })).toBeNull();
 });
 
+test("marks an unranked hosted hand even when the CPU never had a turn", () => {
+  const mixed = hand({ ranked: false, seats: [
+    { playerId: "hero", name: "You", initialStack: 250 },
+    { playerId: "cpu:2", name: "CPU 2", initialStack: 250 },
+  ] });
+  expect(seatViews(mixed).map((seat) => seat.isBot)).toEqual([false, true]);
+  expect(recordBadge({ hand: mixed, status: "synced" }).text).toBe("CPU TABLE · UNRANKED");
+});
+
 test("the record badge covers online, pending, verified and rejected hands", () => {
   const row = (status: LocalHistoryHand["status"], mode: HistoryHand["mode"]) => ({ hand: hand({ mode }), status });
   expect(recordBadge(row("synced", "online")).text).toBe("RECORDED BY SERVER");

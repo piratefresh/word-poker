@@ -21,6 +21,7 @@ import { Client } from "pg";
 
 import { ResultsRating } from "../src/entities/index";
 import { saveResultsRating } from "../src/index";
+import { migrations } from "../src/migrations/index";
 import { createRunTarget, openRunOrm, serverUrl, type RunTarget } from "./run-target";
 
 if (!serverUrl) {
@@ -136,23 +137,7 @@ describe(
       assert.equal(Number(count?.count), 0, "the table is gone after a rollback");
       assert.deepEqual(
         (await orm.migrator.getPending()).map((migration) => migration.name),
-        [
-          "Migration20260921030429_results_rating",
-          "Migration20261004120000_wallet_event",
-          "Migration20261005120000_quests",
-          "Migration20261006120000_xp_levels",
-          "Migration20261012120000_game_history",
-          "Migration20261013120000_anonymous_user",
-          "Migration20261013130000_hand_seat_adopted_from",
-          "Migration20261013140000_friends",
-          "Migration20261014120000_referral",
-          "Migration20261015120000_presence",
-          "Migration20261016120000_notifications",
-          "Migration20261017120000_platform_auth",
-          "Migration20261029120000_table_wallet",
-          "Migration20261030120000_username",
-          "Migration20261105120000_tile_sets",
-        ],
+        migrations.map((migration) => migration.name),
         "the migrations are pending again",
       );
     });

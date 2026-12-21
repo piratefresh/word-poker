@@ -121,6 +121,15 @@ async function send(row: WalletEventRecord, deps: WalletDeps): Promise<WalletCha
   }
 }
 
+/** Same dispatch as applyWalletChange for an event already opened atomically with a seat. */
+export async function applyPendingWalletChange(
+  row: WalletEventRecord,
+  deps: WalletDeps = {},
+): Promise<WalletChangeResult> {
+  if (row.status !== "pending") return { applied: false, reason: "already_recorded" };
+  return send(row, deps);
+}
+
 /** Logs and applies one change to a player's Wallet. A database failure is thrown, not swallowed. */
 export async function applyWalletChange(
   userId: string,

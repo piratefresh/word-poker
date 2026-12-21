@@ -195,6 +195,18 @@ export function LobbyScreen() {
 
         {panel}
 
+        {!guest && process.env.EXPO_PUBLIC_HOSTED_TABLES === "1" ? (
+          <View style={styles.hosted}>
+            <NightLobbyButton
+              accessibilityLabel="Hosted tables. Schedule a table or find a seat."
+              label="HOSTED TABLES"
+              onPress={() => router.push("/hosted")}
+              testID="lobby-hosted-tables"
+              tone="outline"
+            />
+          </View>
+        ) : null}
+
         {featured ? (
           <FeaturedTableCard
             coins={coins}
@@ -331,6 +343,7 @@ export function LobbyScreen() {
 const styles = StyleSheet.create({
   screen: { backgroundColor: nightLobby.sky[0], flex: 1 },
   scene: { flex: 1 },
+  hosted: { marginHorizontal: spacing.gutter, marginVertical: spacing.sm },
   createDock: { position: "absolute", left: spacing.gutter, right: spacing.gutter },
   empty: { alignItems: "center", gap: spacing.xs, marginHorizontal: spacing.gutter, paddingHorizontal: spacing.md, paddingVertical: spacing.xl },
   emptyTitle: { color: nightLobby.text.cream, fontFamily: fonts.arcade, fontSize: fontSize.h3, letterSpacing: 1 },

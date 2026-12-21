@@ -21,6 +21,7 @@ import { Client } from "pg";
 
 import { closeOrm, getOrm, pgConnectionString } from "@wordpoker/db";
 import type { HandRecord } from "@wordpoker/contracts";
+import { createAuthTables } from "../../../packages/db/test/run-target.js";
 
 import {
   HandRecordConflictError,
@@ -142,7 +143,7 @@ describe("HistoryService (STO-455)", function () {
     }
 
     const orm = await getOrm(historyUrl);
-    await orm.em.getConnection().execute(`create table "user" (id text primary key, name text not null)`);
+    await createAuthTables(orm);
     await orm.migrator.up();
     service = new HistoryService(orm);
   });

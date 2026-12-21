@@ -27,6 +27,7 @@ export const FEATURES = {
   lobby: { web: "online-lobby", setup: "Colyseus and hold-table.ts holding Node Table" },
   "lobby-coins": { web: "lobby-coins", setup: "Seeded Wallet personas and hold-table.ts holding Node Table" },
   "create-table": { web: "create-table-layout", setup: "Colyseus" },
+  "hosted-tables": { web: "hosted-tables", setup: "Hosted flags, migrated test database and development Wallet with 250 Coins" },
   online: { web: "online-hand", native: "online-hand", env: "ROOM_ID", setup: "Classic smoke opponent at seed 409" },
   "online-wild": { web: "online-wild-hand", env: "ROOM_ID", setup: "Wild smoke opponent at seed 518" },
   guest: { web: "online-guest-join", env: "ROOM_ID", setup: "Held invite room; fresh browser profile" },

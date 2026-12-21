@@ -11,7 +11,7 @@
  * knows how a table is joined — that is `room-session`'s business, one screen further on.
  */
 
-import { isFriendCode } from "@wordpoker/contracts";
+import { isFriendCode, isHostedCode, isHostedId } from "@wordpoker/contracts";
 
 /** The screen that means the lobby, on the custom scheme and on a web URL alike. */
 const ONLINE_SCREEN = "online";
@@ -28,6 +28,7 @@ export type Destination =
   | { readonly pathname: "/" }
   | { readonly pathname: "/friends"; readonly params?: { readonly add: string } | { readonly tab: "requests" } }
   | { readonly pathname: "/online" }
+  | { readonly pathname: "/hosted"; readonly params: { code: string } | { tableId: string } }
   /** Not from a link: a fresh email sign-up warms up on the word builder, then plays the lesson (STO-1205, STO-1208). */
   | { readonly pathname: "/warm-up" }
   | {
@@ -139,6 +140,16 @@ export function destinationFromURL(
   try {
     const parsed = new URL(url);
     const segments = parsed.pathname.split("/").filter(Boolean);
+    const hosted = parsed.protocol === "wordpoker:" && parsed.hostname === "hosted"
+      ? ["hosted", ...segments] : segments;
+    if (hosted[0] === "hosted") {
+      if (hosted.length !== 1) return null;
+      const code = parsed.searchParams.get("code")?.toUpperCase();
+      const tableId = parsed.searchParams.get("tableId");
+      if (isHostedCode(code)) return { pathname: "/hosted", params: { code } };
+      if (isHostedId(tableId)) return { pathname: "/hosted", params: { tableId } };
+      return null;
+    }
     const historySegments =
       parsed.protocol === "wordpoker:" && parsed.hostname === "history"
         ? ["history", ...segments]

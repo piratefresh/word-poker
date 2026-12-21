@@ -70,7 +70,7 @@ export function sessionMeta(
     `${session.hands} ${session.hands === 1 ? "hand" : "hands"}`,
     statusLabel(sessionStatus(session, uploadingSessionId)),
   ];
-  if (session.latest.hand.mode === "offline") parts.push("UNRANKED");
+  if (!session.latest.hand.ranked) parts.push("UNRANKED");
   return parts.join(" · ");
 }
 

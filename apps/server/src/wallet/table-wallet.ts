@@ -8,8 +8,9 @@
  * (`@wordpoker/economy`), so paying back a buy-in whose outcome is unknown is always safe.
  */
 
-import { applyWalletChange, type WalletDeps } from "@wordpoker/economy";
-import { buyInFor, openWalletEvent, pendingWalletEvents, settleWalletEvent } from "@wordpoker/db";
+import type { MikroORM } from "@mikro-orm/postgresql";
+import { applyWalletChange, type WalletDeps, type WalletStore } from "@wordpoker/economy";
+import { buyInFor, openHostedBuyIn, openWalletEvent, pendingWalletEvents, settleWalletEvent } from "@wordpoker/db";
 
 import { serverOrm } from "../database.js";
 
@@ -74,17 +75,21 @@ export function createTableWallet(deps: WalletDeps, sleep: (ms: number) => Promi
  * Outside production that means free tables (a dev server, a smoke run); in production the room
  * refuses every join instead, so a missing key can never seat a player for nothing.
  */
-export async function tableWalletFromEnv(): Promise<TableWallet | null> {
+export async function tableWalletFromEnv(hostedTableId?: string): Promise<TableWallet | null> {
   if (!process.env.REVENUECAT_PROJECT_ID || !process.env.REVENUECAT_SECRET_API_KEY) return null;
   const orm = await serverOrm();
   if (orm === null) return null;
 
-  return createTableWallet({
-    store: {
-      openWalletEvent: (input) => openWalletEvent(input, { orm }),
-      settleWalletEvent: (id, input) => settleWalletEvent(id, input, { orm }),
-      pendingWalletEvents: (userId) => pendingWalletEvents(userId, { orm }),
-      buyInFor: (userId, ref) => buyInFor(userId, ref, { orm }),
-    },
-  });
+  return createTableWallet({ store: walletStoreFor(orm, hostedTableId) });
+}
+
+export function walletStoreFor(orm: MikroORM, hostedTableId?: string): WalletStore {
+  return {
+    openWalletEvent: (input) => hostedTableId && input.kind === "buy_in"
+      ? openHostedBuyIn(orm, hostedTableId, input)
+      : openWalletEvent(input, { orm }),
+    settleWalletEvent: (id, input) => settleWalletEvent(id, input, { orm }),
+    pendingWalletEvents: (userId) => pendingWalletEvents(userId, { orm }),
+    buyInFor: (userId, ref) => buyInFor(userId, ref, { orm }),
+  };
 }

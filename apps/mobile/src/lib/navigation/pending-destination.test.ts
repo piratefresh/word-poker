@@ -1,6 +1,14 @@
 import { destinationFromURL, pendingReferral, referralFromURL, rememberDestination, rememberReferral, takeDestination } from "./pending-destination";
 
 describe("a link's destination", () => {
+  test("keeps a hosted invite through sign-in without treating it as a live room", () => {
+    for (const base of ["https://play.wordpoker.dev/hosted", "wordpoker://hosted", "wordpoker:///hosted"]) {
+      expect(destinationFromURL(`${base}?code=abcd2345`)).toEqual({ pathname: "/hosted", params: { code: "ABCD2345" } });
+      expect(destinationFromURL(`${base}?code=invalid`)).toBeNull();
+      const tableId = "92146938-6a33-4186-a7a4-29fa354ad6f1";
+      expect(destinationFromURL(`${base}?tableId=${tableId}`)).toEqual({ pathname: "/hosted", params: { tableId } });
+    }
+  });
   test("keeps ledger levels through sign-in for web and custom-scheme links", () => {
     for (const base of ["https://play.wordpoker.dev/history", "wordpoker://history", "wordpoker:///history"]) {
       expect(destinationFromURL(base)).toEqual({ pathname: "/history" });

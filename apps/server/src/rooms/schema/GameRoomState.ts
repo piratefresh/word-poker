@@ -156,5 +156,7 @@ export const GameRoomState = schema({
   pots: t.array(PotState),
   wordWindow: WordWindowState,
   result: HandResultState,
+  hosted: t.boolean().default(false),
+  closesAt: t.number().default(0),
 }, "GameRoomState");
 export type GameRoomState = SchemaType<typeof GameRoomState>;

@@ -41,7 +41,8 @@ import { GameRoom } from "../src/rooms/GameRoom.js";
 import type { BuyInResult, TableWallet } from "../src/wallet/table-wallet.js";
 import type { VipAwarder } from "../src/vip/vip-awarder.js";
 import type { VipAward, VipHandFacts } from "@wordpoker/contracts";
-import { createRunTarget, openRunOrm, serverUrl } from "../../../packages/db/test/run-target.js";
+import { createAuthTables, createRunTarget, openRunOrm, serverUrl } from "../../../packages/db/test/run-target.js";
+import { hostedRoomTests } from "./hosted-rooms.js";
 
 // The room draws its deal seed server-side; the explicit `seed` option is honored only behind
 // this gate. The suite boots unseeded rooms too, so only tests that pin a seed need it on.
@@ -174,6 +175,8 @@ describe("GameRoom", () => {
     response.setHeader("content-type", "application/json");
     // `test-session` verifies as a fresh account each join (one seat per account); the others are fixed.
     const id = token === "Bearer test-session" ? `test-account-${(accountCount += 1)}`
+      : token === "Bearer third-session" ? "third-account"
+      : token === "Bearer fourth-session" ? "fourth-account"
       : token === "Bearer second-session" ? "second-account"
       : token === "Bearer same-session" ? "same-account"
       : undefined;
@@ -206,6 +209,8 @@ describe("GameRoom", () => {
     revokedTokens.clear();
     colyseus.sdk.auth.token = "test-session";
   });
+
+  hostedRoomTests(() => colyseus);
 
   describe("authenticated seats", () => {
     it("revalidates the session before a waiting-room friendship write", async () => {
@@ -266,7 +271,6 @@ describe("GameRoom", () => {
         const url = new URL(target.url);
         if (target.schema) url.searchParams.set("options", `-c search_path=${target.schema}`);
         const room = await colyseus.createRoom("game", { name: "Friends", buyIn: 500, maxSeats: 2 });
-        process.env.WORDPOKER_DATABASE_URL = url.toString();
         colyseus.sdk.auth.token = "same-session";
         const first = await colyseus.connectTo(room);
         colyseus.sdk.auth.token = "second-session";
@@ -275,12 +279,11 @@ describe("GameRoom", () => {
         const secondId = room["bindings"].get(second.sessionId)?.userId;
         assert.ok(firstId && secondId);
         await orm.em.getConnection().execute(`insert into "user" (id, name) values (?, 'Ada'), (?, 'Bea')`, [firstId, secondId]);
-        const inbox: unknown[] = [];
-        const off = first.onMessage(GAME_EVENTS.befriendResult, (payload) => inbox.push(payload));
-        const binding = room["bindings"].get(first.sessionId);
-        assert.ok(binding);
-        await room.messages.befriend(binding.client, { playerId: "not-at-table", userId: secondId });
-        assert.equal(inbox.length, 0);
+        // A missing seat sends a real response. Consume it before listening for the revocation.
+        const gone = new Promise<unknown>((resolve) => first.onMessage(GAME_EVENTS.befriendResult, resolve));
+        first.send(GAME_MESSAGES.befriend, { playerId: "not-at-table", userId: secondId });
+        assert.deepEqual(await gone, { playerId: "not-at-table", message: "That player has left the table." });
+        process.env.WORDPOKER_DATABASE_URL = url.toString();
         revokedTokens.add("Bearer same-session");
         const refused = new Promise<unknown>((resolve) => first.onMessage(GAME_EVENTS.befriendResult, resolve));
         first.send(GAME_MESSAGES.befriend, { playerId: second.sessionId });
@@ -296,16 +299,15 @@ describe("GameRoom", () => {
         assert.deepEqual(await reply, { playerId: second.sessionId, message: "Friend request sent" });
         assert.deepEqual((await friendList(firstId, { orm })).outgoing, [{ userId: secondId, name: "Bea" }]);
         assert.deepEqual((await friendList(secondId, { orm })).incoming, [{ userId: firstId, name: "Ada" }]);
-        off();
         await first.leave();
         await second.leave();
       } finally {
+        if (originalDatabase === undefined) delete process.env.WORDPOKER_DATABASE_URL;
+        else process.env.WORDPOKER_DATABASE_URL = originalDatabase;
         await closeOrm();
         await orm.close(true);
         await target.drop(admin);
         await admin.end();
-        if (originalDatabase === undefined) delete process.env.WORDPOKER_DATABASE_URL;
-        else process.env.WORDPOKER_DATABASE_URL = originalDatabase;
       }
     });
 
@@ -524,7 +526,8 @@ describe("GameRoom", () => {
 
       actor.send(GAME_MESSAGES.betting, moveFor(actorId));
       await room.waitForNextPatch();
-      assert.strictEqual(privateStates.size, 2, "each connection receives its private state");
+      // Private messages travel separately from the public patch and may arrive after it.
+      await untilRoom(room, () => privateStates.size === clients.length, "each connection receives its private state");
       for (const client of clients) {
         const received = privateStates.get(client.sessionId);
         assert.ok(received, "every connection received its own private state");
@@ -2118,7 +2121,7 @@ describe("GameRoom", () => {
       process.env.WORDPOKER_HISTORY_JOURNAL_DIR = journalDir;
       process.env.WORDPOKER_DATABASE_URL = historyUrl;
       const orm = await getOrm(historyUrl);
-      await orm.em.getConnection().execute(`create table "user" (id text primary key, name text not null)`);
+      await createAuthTables(orm);
       await orm.migrator.up();
     });
 
@@ -2164,7 +2167,8 @@ describe("GameRoom", () => {
       for (let patch = 0; patch < 600 && room.state.phase === "payout"; patch += 1) {
         await room.waitForNextPatch();
       }
-      assert.strictEqual(room.state.phase, WAITING_PHASE, "the room advances once the hand is durable");
+      assert.strictEqual(room.state.phase, "preflop", "continuous play deals again once the hand is durable");
+      assert.strictEqual(room.state.handCount, 2);
 
       const db = (await getOrm(historyUrl)).em.getConnection();
       const [hand] = await db.execute<{ id: string; ranked: boolean; mode: string }[]>(
@@ -2214,25 +2218,17 @@ describe("GameRoom", () => {
       clients[0].send(GAME_MESSAGES.betting, { type: "fold" });
       for (let patch = 0; patch < 40 && room.state.phase !== "payout"; patch += 1) await room.waitForNextPatch();
       assert.strictEqual(room.state.phase, "payout");
+      // Continuous play takes new players during payout, before everyone dismisses results.
+      clients.push(await colyseus.connectTo(room));
       for (const client of clients) client.send(GAME_MESSAGES.resultsSeen);
       for (let patch = 0; patch < 600 && room.state.phase === "payout"; patch += 1) await room.waitForNextPatch();
-      assert.strictEqual(room.state.phase, WAITING_PHASE);
+      assert.strictEqual(room.state.phase, "preflop");
 
-      clients.push(await colyseus.connectTo(room));
-      await readyUp(room, clients);
       const secondSession = sessionIdOf(room);
       assert.notStrictEqual(secondSession, firstSession);
-      for (let folds = 0; folds < 2; folds += 1) {
-        const acting = clients.find((client) => room.state.seats.get(client.sessionId)?.seat === room.state.toActSeat);
-        assert.ok(acting);
-        acting.send(GAME_MESSAGES.betting, { type: "fold" });
-        await room.waitForNextPatch();
-      }
-      for (let patch = 0; patch < 40 && room.state.phase !== "payout"; patch += 1) await room.waitForNextPatch();
-      assert.strictEqual(room.state.phase, "payout");
+      await foldOut(room, clients);
       for (const client of clients) client.send(GAME_MESSAGES.resultsSeen);
-      for (let patch = 0; patch < 600 && room.state.phase === "payout"; patch += 1) await room.waitForNextPatch();
-      assert.strictEqual(room.state.phase, WAITING_PHASE);
+      await untilRoom(room, () => room.state.handCount === 2, "the second lineup deals again");
 
       const db = (await getOrm(historyUrl)).em.getConnection();
       const sessions = await db.execute<{ id: string }[]>(
@@ -2266,14 +2262,11 @@ describe("GameRoom", () => {
       assert.strictEqual(room.state.phase, "payout", "the turn clock folds the hand away");
 
       for (const client of clients) client.send(GAME_MESSAGES.resultsSeen);
-      for (let patch = 0; patch < 600 && room.state.phase === "payout"; patch += 1) {
-        await room.waitForNextPatch();
-      }
-      assert.strictEqual(room.state.phase, WAITING_PHASE);
+      await untilRoom(room, () => room.state.handCount === 2, "the timed-out hand is durable");
 
       const db = (await getOrm(historyUrl)).em.getConnection();
       const [hand] = await db.execute<{ id: string }[]>(
-        `select "id" from "game_hand" where "session_id" = ?`,
+        `select "id" from "game_hand" where "session_id" = ? and "hand_no" = 1`,
         [sessionIdOf(room)],
       );
       assert.ok(hand);

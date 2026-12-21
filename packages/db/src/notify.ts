@@ -6,6 +6,7 @@ type DbOptions = { orm?: MikroORM; fetch?: typeof fetch };
 /** Each kind and the "user" column that switches it; fixed here, never built from input. */
 const KIND_COLUMN = {
   tableInvite: "notifyTableInvite",
+  hostedTables: "notifyHostedTables",
   friendRequest: "notifyFriendRequest",
   friendOnline: "notifyFriendOnline",
   nudge: "notifyNudge",
@@ -13,7 +14,13 @@ const KIND_COLUMN = {
 
 export type NotificationKind = keyof typeof KIND_COLUMN;
 
-export interface Notification { readonly title: string; readonly body: string; readonly url?: string }
+export interface Notification {
+  readonly title: string;
+  readonly body: string;
+  readonly url?: string;
+  /** Latest useful delivery time, in Unix seconds. */
+  readonly expiration?: number;
+}
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const CHUNK = 100;
@@ -66,12 +73,14 @@ export async function notifyUsers(
       [...userIds],
     );
     for (let i = 0; i < rows.length; i += CHUNK) {
+      if (message.expiration !== undefined && message.expiration * 1000 <= Date.now()) break;
       const chunk = rows.slice(i, i + CHUNK);
       const response = await send(EXPO_PUSH_URL, {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify(chunk.map(({ token }) => ({
           to: token, title: message.title, body: message.body, sound: "default",
+          ...(message.expiration !== undefined ? { expiration: message.expiration, priority: "high" } : {}),
           ...(message.url ? { data: { url: message.url } } : {}),
         }))),
       });

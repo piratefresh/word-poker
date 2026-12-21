@@ -1,4 +1,4 @@
-import { POWER_UPS, type HandRecordAction, type HistoryHand, type Tile } from "@wordpoker/contracts";
+import { POWER_UPS, isHostedCpu, type HandRecordAction, type HistoryHand, type Tile } from "@wordpoker/contracts";
 import { resolveSubmission } from "@wordpoker/game-rules";
 
 import { ledger } from "@/constants/theme";
@@ -123,7 +123,8 @@ export function seatViews(hand: HistoryHand): SeatView[] {
     return {
       playerId: seat.playerId, name: seat.name, isHero: seat.playerId === hand.heroId,
       isBot: hand.mode === "offline" ? seat.playerId !== hand.heroId
-        : hand.actions.some(({ source, action }) => source === "bot" && "playerId" in action && action.playerId === seat.playerId),
+        : isHostedCpu(seat.playerId) || hand.actions.some(({ source, action }) =>
+          source === "bot" && "playerId" in action && action.playerId === seat.playerId),
       // Opponents that folded never revealed tiles; place is null for seats out of the showdown.
       folded: hand.actions.some(({ action }) => action.type === "fold" && action.playerId === seat.playerId)
         || (result?.place === null && won === 0 && !word),
@@ -140,7 +141,10 @@ export const netsBalance = (views: readonly SeatView[]): boolean => views.reduce
 export interface RecordBadge { text: string; color: string; backgroundColor: string }
 
 export function recordBadge({ hand, status }: Pick<LocalHistoryHand, "hand" | "status">): RecordBadge {
-  if (hand.mode === "online") return { text: "RECORDED BY SERVER", color: "#2f6b3f", backgroundColor: "#d7e6c8" };
+  if (hand.mode === "online") {
+    const mixed = hand.seats.some((seat) => isHostedCpu(seat.playerId));
+    return { text: mixed ? "CPU TABLE · UNRANKED" : "RECORDED BY SERVER", color: "#2f6b3f", backgroundColor: "#d7e6c8" };
+  }
   if (status === "rejected") return { text: "UPLOAD REJECTED · UNRANKED", color: ledger.rejectedLink, backgroundColor: ledger.rejectedBg };
   if (status === "pending") return { text: "ON DEVICE · UNRANKED", color: "#8a5a10", backgroundColor: "#f4dfa6" };
   return { text: "VERIFIED · UNRANKED", color: "#2f6b3f", backgroundColor: "#d7e6c8" };

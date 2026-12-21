@@ -52,6 +52,7 @@ selection and required room variables; it does not prove that APIs, accounts or 
 | `wild-power` | Hero uses Vowel Magnet; result reveals powered tile | Web |
 | `history` | Completed offline hand, session, hand details and action log; native also reconnects | Web, native |
 | `create-table` | Form validation and reachable footer | Web |
+| `hosted-tables` | Private scheduling, reminder on and off, invite code, free interest, prepaid registration and refund | Web |
 | `lobby` | Create/join/leave, live counts, missing-room deep links | Web |
 | `lobby-coins` | Funded, broke and guest lobby states | Web |
 | `online` | Classic seeded multiplayer hand | Web, native |
@@ -61,6 +62,20 @@ selection and required room variables; it does not prove that APIs, accounts or 
 Features needing Colyseus or prepared opponents are excluded from the default suite. Run them
 by name after provisioning their prerequisites (`pnpm smoke --list` shows them). `lobby` and
 `lobby-coins` need `hold-table.ts` holding Node Table; the latter also needs the Wallet personas.
+Run `hosted-tables` only against a migrated test database and development Wallet with at least
+250 Coins. Enable `HOSTED_TABLES_ENABLED=1` on both servers and `EXPO_PUBLIC_HOSTED_TABLES=1`
+in the Expo build. The smoke schedules a private table for tomorrow, toggles a reminder,
+then registers and refunds a seat. For native push QA, allow notifications on a signed-in
+test device. Check the ten-minute alert with the app closed, tap it to check in, then
+background the app and tap the opening alert to join. Repeat with the table reminder
+off (only the opening alert) and with Hosted tables muted in Settings (neither alert).
+Use an installed development build with the project's push credentials. Android builds
+read the `GOOGLE_SERVICES_JSON` file variable for the Firebase client configuration of
+`com.wordpoker.wordpoker`. Set it to the path of `google-services.json` and configure
+[FCM v1 credentials in EAS](https://docs.expo.dev/push-notifications/fcm-credentials/).
+The Firebase App Distribution credential is for distributing builds. Keep server keys
+out of the client. iOS delivery needs the corresponding APNs credentials.
+
 `online`, `online-wild` and `guest` require `ROOM_ID`. Each gameplay run needs a fresh room with
 its documented seed; one room ID cannot be reused across those scenarios. Prefer the existing
 `pnpm smoke:online`, `smoke:online:wild`, `smoke:online:guest`, `smoke:online:four`, and

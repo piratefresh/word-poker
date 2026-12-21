@@ -1,0 +1,60 @@
+import { isHostedTable, type HostedTable } from "@wordpoker/contracts";
+import { blindLabel, countdown, hostedTag, hostLine, localFields, tablesForTab, utcStart } from "./hosted-view";
+
+const startsAt = "2030-04-05T12:00:00.000Z";
+const start = Date.parse(startsAt);
+const table: HostedTable = {
+  id: "591d9fd2-c188-4e18-9228-d78d33137029", name: "Morning words", buyIn: 250, deal: "off",
+  visibility: "public", hostName: null, hosting: false, startsAt, status: "scheduled", version: 0,
+  roomId: null, joinable: false, cpuSeats: [], code: null, interestedCount: 0, interested: false, pending: false, seats: [],
+  reminder: false, pushStatus: "no-device",
+};
+const mine = { seat: 0, mine: true, name: "Ada", checkedIn: false, pending: false };
+const registered = { ...table, seats: [mine] };
+
+test("keeps hosting and playing distinct from free interest across Upcoming, Live and Mine", () => {
+  const interested = { ...table, interested: true };
+  const hosting = { ...table, hosting: true, hostName: "Ada" };
+  const playing = { ...registered, status: "open", cpuSeats: [1, 2, 3], roomId: "room" } as const;
+  const all = [interested, hosting, playing, registered];
+  expect(tablesForTab(all, "Upcoming")).toEqual([interested, hosting, registered]);
+  expect(tablesForTab(all, "Live")).toEqual([playing]);
+  expect(tablesForTab(all, "Mine")).toEqual([hosting, playing, registered]);
+  expect(hostLine(table)).toBe("Word Poker");
+  expect(hostLine(hosting)).toBe("Hosted by you");
+  expect(hostLine({ ...hosting, hosting: false })).toBe("Hosted by Ada");
+  expect(isHostedTable(playing)).toBe(true);
+  expect(isHostedTable({ ...playing, cpuSeats: [0, 1] })).toBe(false);
+  expect(isHostedTable({ ...playing, cpuSeats: [2, 2] })).toBe(false);
+});
+
+test("shows a reminder tag until check-in without turning reminders into a reservation", () => {
+  const reminded = { ...table, reminder: true };
+  expect(hostedTag(reminded, start - 600_001)).toBe("Reminder");
+  expect(hostedTag(reminded, start - 600_000)).toBe("Starts soon");
+  expect(hostedTag({ ...registered, reminder: true }, start - 600_001)).toBe("Registered");
+  expect(tablesForTab([reminded], "Mine")).toEqual([]);
+  expect(isHostedTable({ ...reminded, reminder: "true" })).toBe(false);
+  expect(isHostedTable({ ...reminded, pushStatus: "unknown" })).toBe(false);
+});
+
+test("uses the same exact check-in cutoff as the server, down to the final second", () => {
+  expect(hostedTag(registered, start - 600_001)).toBe("Registered");
+  expect(hostedTag(registered, start - 600_000)).toBe("Check in now");
+  expect(hostedTag({ ...registered, pending: true }, start - 1)).toBe("Pending");
+  expect(hostedTag({ ...registered, seats: [{ ...mine, checkedIn: true }] }, start - 1)).toBe("Checked in");
+  expect(hostedTag(table, start - 1)).toBe("Starts soon");
+  expect(hostedTag(registered, start)).toBe("Opening");
+  expect(countdown(startsAt, start - 600_000)).toBe("10:00");
+  expect(countdown(startsAt, start - 1)).toBe("00:01");
+  expect(countdown(startsAt, start + 1)).toBe("00:00");
+  expect(blindLabel(250)).toBe("2/5");
+});
+
+test("round-trips local schedule inputs and rejects impossible dates and times", () => {
+  const fields = localFields(new Date(startsAt));
+  expect(utcStart(fields.day, fields.time)).toBe(startsAt);
+  expect(utcStart("2030-02-30", "10:00")).toBeNull();
+  expect(utcStart("2030-05-01", "24:00")).toBeNull();
+  expect(utcStart("2030-05-01", "")).toBeNull();
+});

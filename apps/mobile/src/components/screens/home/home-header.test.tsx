@@ -51,11 +51,7 @@ jest.mock("@/lib/quests/quests-provider", () => ({
 
 // Drive the menu's native selection event without requiring a system popup in Jest.
 jest.mock("@expo/ui/community/menu", () => ({
-  MenuView: (props: Record<string, unknown>) => {
-    const React = require("react");
-    const { View } = require("react-native");
-    return React.createElement(View, props);
-  },
+  MenuView: jest.requireActual<typeof import("react-native")>("react-native").View,
 }));
 
 beforeEach(() => {
@@ -99,6 +95,25 @@ test("a notification switch saves to the account on tap", async () => {
   expect(authClient.updateUser).toHaveBeenCalledWith({ notifyFriendOnline: true });
   expect(onSaved).toHaveBeenCalledTimes(1);
   expect(view.getByTestId("notify-notifyFriendOnline").props.accessibilityState).toMatchObject({ checked: true });
+});
+
+test("the Hosted tables account switch opts out of both alerts without changing friend invitations", async () => {
+  const previous = process.env.EXPO_PUBLIC_HOSTED_TABLES;
+  try {
+    process.env.EXPO_PUBLIC_HOSTED_TABLES = "1";
+    mockUser.notifyHostedTables = true;
+    jest.mocked(authClient.updateUser).mockResolvedValue({ data: { status: true }, error: null } as never);
+    const view = await render(<NotificationSettings onSaved={jest.fn()} />);
+    const control = () => view.getByTestId("notify-notifyHostedTables");
+    expect(control().props.accessibilityState.checked).toBe(true);
+    await fireEvent.press(control());
+    expect(authClient.updateUser).toHaveBeenCalledWith({ notifyHostedTables: false });
+    expect(control().props.accessibilityState.checked).toBe(false);
+    expect(view.getByTestId("notify-notifyTableInvite").props.accessibilityState.checked).toBe(true);
+  } finally {
+    if (previous === undefined) delete process.env.EXPO_PUBLIC_HOSTED_TABLES;
+    else process.env.EXPO_PUBLIC_HOSTED_TABLES = previous;
+  }
 });
 
 test("the streak reminder switch is on by default and saves to the device", async () => {

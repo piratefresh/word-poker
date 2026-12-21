@@ -55,6 +55,15 @@ test("does not take a seat without a verified session", async () => {
   expect(create).not.toHaveBeenCalled();
 });
 
+test("only sends the paid hosted join options on an explicit live purchase", async () => {
+  joinById.mockResolvedValueOnce(room("prepaid")).mockResolvedValueOnce(room("live"));
+  await joinTable("prepaid");
+  expect(joinById).toHaveBeenNthCalledWith(1, "prepaid");
+  await leaveTable();
+  await joinTable("live", { id: "table", buyIn: 250, code: "ABCD2345" });
+  expect(joinById).toHaveBeenNthCalledWith(2, "live", { hostedTableId: "table", buyIn: 250, code: "ABCD2345" });
+});
+
 test("takes one seat when the same table is asked for twice before the first join lands", async () => {
   const arriving = Promise.withResolvers<HeldRoom>();
   joinById.mockReturnValue(arriving.promise);
@@ -67,6 +76,15 @@ test("takes one seat when the same table is asked for twice before the first joi
 
   expect(joinById).toHaveBeenCalledTimes(1);
   expect(joinById).toHaveBeenCalledWith("table-1");
+});
+
+test("explains a hosted table closing after the last opponent leaves", async () => {
+  const held = room("lonely");
+  joinById.mockResolvedValue(held);
+  await joinTable("lonely");
+  const { result } = await renderHook(useRoomSession);
+  await act(async () => { held.onLeave.mock.calls[0][0](4404); });
+  expect(result.current).toMatchObject({ status: "lost", error: expect.stringContaining("a minute without an opponent") });
 });
 
 test("gives back a seat that lands after the device has moved on", async () => {

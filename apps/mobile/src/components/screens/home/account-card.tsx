@@ -11,6 +11,7 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTimin
 
 import { paper } from "@/components/screens/auth/auth-shell";
 import { fonts } from "@/constants/theme";
+import { webTestID } from "@/lib/ui/web-id";
 
 const GOLD = ["#ffd877", "#e6a73e"] as const;
 /** The felt tag: green felt, an amber edge, gold Lilita lettering. */
@@ -80,7 +81,9 @@ export function SmallGoldButton({ label, onPress, busy = false, testID }: { labe
 const KNOB_TRAVEL = 22;
 
 /** The gold toggle: a brass track when on, a pale one when off, a cream tile for its knob. */
-export function CardSwitch({ label, value, onChange, testID }: { label: string; value: boolean; onChange: (value: boolean) => void; testID?: string }) {
+export function CardSwitch({ label, value, onChange, testID, disabled }: {
+  label: string; value: boolean; onChange: (value: boolean) => void; testID?: string; disabled?: boolean;
+}) {
   const reducedMotion = useReducedMotion();
   const offset = useSharedValue(value ? KNOB_TRAVEL : 0);
   useEffect(() => {
@@ -92,7 +95,10 @@ export function CardSwitch({ label, value, onChange, testID }: { label: string; 
     <Pressable
       accessibilityLabel={label}
       accessibilityRole="switch"
-      accessibilityState={{ checked: value }}
+      accessibilityState={{ checked: value, disabled }}
+      aria-checked={value}
+      disabled={disabled}
+      id={webTestID(testID)}
       hitSlop={8}
       onPress={() => onChange(!value)}
       style={[styles.track, value ? styles.trackOn : styles.trackOff]}

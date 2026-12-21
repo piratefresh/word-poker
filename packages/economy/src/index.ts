@@ -24,6 +24,7 @@ export {
 } from "./revenuecat";
 export {
   applyWalletChange,
+  applyPendingWalletChange,
   deleteWallet,
   getCoinBalance,
   grantWelcome,

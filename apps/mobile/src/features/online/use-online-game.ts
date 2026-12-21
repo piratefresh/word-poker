@@ -30,7 +30,7 @@
  * the room answers with its first result rather than acting twice.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import type {
   GameRejectionEvent,
@@ -55,6 +55,8 @@ import type {
 } from "@wordpoker/contracts";
 import {
   GAME_EVENTS,
+  hostedSeatName,
+  isHostedCpu,
   GAME_MESSAGES,
   ROUND_PHASES,
   SHOWDOWN_DECIDERS,
@@ -123,7 +125,7 @@ export interface OnlineGame {
    * The table before a deal, including a hero who has left results: how many seats have said
    * ready, and whether the hero is one of them. `game` still draws the felt while it waits.
    */
-  waiting: { ready: number; seated: number; heroReady: boolean } | null;
+  waiting: { ready: number; seated: number; heroReady: boolean; hosted?: { closesAt: number | null } } | null;
   /** Says (or takes back) that the hero is ready for the deal. */
   setReady: (ready: boolean) => void;
   /**
@@ -246,6 +248,7 @@ interface ResultView {
 /** The broadcast schema, decoded into a plain snapshot so a React render sees a fresh value. */
 interface RoomView {
   phase: RoomPhase;
+  hosted?: { closesAt: number | null };
   handCount: number;
   maxSeats: number;
   /** The table's own blinds (§5, ADR 0004), off the config the room broadcasts. */
@@ -311,9 +314,7 @@ export function useOnlineGame({
   onVipAward?: (award: VipAward) => void;
 }): OnlineGame {
   const heroId = room.sessionId;
-  // Read through a ref so the room's listeners are not re-registered when the callback changes.
-  const onVipAwardRef = useRef(onVipAward);
-  onVipAwardRef.current = onVipAward;
+  const handleVipAward = useEffectEvent((award: VipAward) => onVipAward?.(award));
   const [view, setView] = useState<RoomView | null>(() => decodeRoom(room.state));
   const [received, setPriv] = useState<PrivateView | null>(null);
   // The draw's deadline as this device reads it, fixed the first time each draw is seen: the
@@ -430,7 +431,7 @@ export function useOnlineGame({
     const offPrivate = room.onMessage(GAME_EVENTS.privateState, handlePrivate);
     const offRejected = room.onMessage(GAME_EVENTS.rejected, handleRejected);
     const offVip = room.onMessage(GAME_EVENTS.vipAwarded, (payload: unknown) => {
-      if (isVipAward(payload)) onVipAwardRef.current?.(payload);
+      if (isVipAward(payload)) handleVipAward(payload);
     });
     const offPowerUsed = room.onMessage(GAME_EVENTS.powerUsed, (payload: unknown) => {
       const event = decodePowerUsed(payload);
@@ -631,7 +632,8 @@ export function useOnlineGame({
         .filter((event) => !shownPowerEvents.includes(powerEventKey(event)))
         .map((event) => ({
           ...event,
-          name: event.seat === heroSeat ? "You" : `Seat ${event.seat + 1}`,
+          name: event.seat === heroSeat ? "You" :
+            hostedSeatName(view.seats.find((seat) => seat.seat === event.seat)?.playerId ?? "", event.seat),
           mine: event.seat === heroSeat,
         })),
     };
@@ -722,6 +724,7 @@ export function useOnlineGame({
       ready: view.seats.filter((seat) => seat.ready).length,
       seated: view.seats.filter((seat) => seat.present).length,
       heroReady: view.seats.some((seat) => seat.playerId === heroId && seat.ready),
+      ...(view.hosted && { hosted: view.hosted }),
     };
   }, [heroId, view]);
 
@@ -813,8 +816,8 @@ function perspectiveOf(
       actedThisRound: seat.actedThisRound,
       place: (seat.seat - heroSeat + view.maxSeats) % view.maxSeats,
       // The nameplates stay role-labeled; the hero's avatar can use its local profile name.
-      name: isHero ? "You" : `Seat ${seat.seat + 1}`,
-      initials: isHero ? heroInitials : `S${seat.seat + 1}`,
+      name: isHero ? "You" : hostedSeatName(seat.playerId, seat.seat),
+      initials: isHero ? heroInitials : isHostedCpu(seat.playerId) ? "CPU" : `S${seat.seat + 1}`,
       color: colors.players[seat.seat % colors.players.length] ?? palette.amber400,
     };
   });
@@ -919,8 +922,11 @@ function decodeRoom(state: unknown, previous?: RoomView | null): RoomView | null
       : Date.now() + Math.max(0, serverNextHandAt - numberOf(state.now));
   }
 
+  const deadline = numberOf(state.closesAt);
+  const closesAt = deadline > 0 ? previous?.hosted?.closesAt ?? Date.now() + Math.max(0, deadline - numberOf(state.now)) : null;
   return {
     nextHandAt,
+    ...(state.hosted === true && { hosted: { closesAt } }),
     phase: (state.phase as RoomPhase) ?? WAITING_PHASE,
     handCount: numberOf(state.handCount),
     maxSeats: numberOf(table.maxSeats),

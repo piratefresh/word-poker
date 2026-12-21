@@ -202,9 +202,10 @@ export function SessionCard({
   toggle: () => void;
 }) {
   const offline = session.latest.hand.mode === "offline";
+  const unranked = !session.latest.hand.ranked;
   const name = sessionName(session);
   const largeText = useWindowDimensions().fontScale > 1.3;
-  const label = `View session ${name}, ${dayLabel(session.startedAtMs)}, ${clock(session.startedAtMs)}, ${session.hands} ${session.hands === 1 ? "hand" : "hands"}, ${statusLabel(sessionStatus(session, uploadingSessionId))}${offline ? ", unranked" : ""}${session.rejected.length ? `, ${session.rejected.length} rejected` : ""}`;
+  const label = `View session ${name}, ${dayLabel(session.startedAtMs)}, ${clock(session.startedAtMs)}, ${session.hands} ${session.hands === 1 ? "hand" : "hands"}, ${statusLabel(sessionStatus(session, uploadingSessionId))}${unranked ? ", unranked" : ""}${session.rejected.length ? `, ${session.rejected.length} rejected` : ""}`;
   return (
     <LedgerCard>
       <Pressable
@@ -225,7 +226,7 @@ export function SessionCard({
         </View>
         <View style={[styles.status, largeText && styles.largeStatus]}>
           <StatusPill variant={sessionStatus(session, uploadingSessionId)} />
-          {offline ? <UnrankedLabel /> : null}
+          {unranked ? <UnrankedLabel /> : null}
         </View>
         </View>
       </Pressable>

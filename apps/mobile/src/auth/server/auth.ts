@@ -46,9 +46,7 @@ for (const name of [
   }
 }
 
-function required(name: string): string {
-  const value = process.env[name];
-
+function required(name: string, value: string | undefined): string {
   if (!value) {
     throw new Error(`Missing environment variable: ${name}`);
   }
@@ -62,11 +60,11 @@ assertNotProductionDatabase(process.env.DATABASE_USER);
 // run in the room server's process, so the pool lives on `globalThis` rather than per copy.
 const shared = globalThis as typeof globalThis & { __wordpokerAuthPool?: Pool };
 export const authPool = (shared.__wordpokerAuthPool ??= new Pool({
-  host: required("DATABASE_HOST"),
+  host: required("DATABASE_HOST", process.env.DATABASE_HOST),
   port: Number(process.env.DATABASE_PORT ?? 5432),
-  user: required("DATABASE_USER"),
-  password: required("DATABASE_PASSWORD"),
-  database: required("DATABASE_NAME"),
+  user: required("DATABASE_USER", process.env.DATABASE_USER),
+  password: required("DATABASE_PASSWORD", process.env.DATABASE_PASSWORD),
+  database: required("DATABASE_NAME", process.env.DATABASE_NAME),
   ssl: true,
   ...DATABASE_POOL,
 }));
@@ -211,6 +209,7 @@ export const auth = betterAuth({
     },
     additionalFields: {
       notifyTableInvite: { type: "boolean", defaultValue: true, required: false },
+      notifyHostedTables: { type: "boolean", defaultValue: true, required: false },
       notifyFriendRequest: { type: "boolean", defaultValue: true, required: false },
       notifyFriendOnline: { type: "boolean", defaultValue: false, required: false },
       notifyNudge: { type: "boolean", defaultValue: true, required: false },

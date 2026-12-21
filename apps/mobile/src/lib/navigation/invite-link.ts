@@ -26,3 +26,7 @@ export function inviteLinkFor(roomId: string, ref?: string): string {
 export function friendLinkFor(code: string): string {
   return `${webOrigin()}/friend/${encodeURIComponent(code)}`;
 }
+
+export function hostedInviteLink(code: string): string {
+  return `${webOrigin()}/hosted?code=${encodeURIComponent(code)}`;
+}
