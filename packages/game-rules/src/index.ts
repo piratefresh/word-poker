@@ -78,6 +78,7 @@ export {
   KNOCKOUT_STARTING_STACK,
   knockOutAfterHand,
   knockoutBlinds,
+  knockoutEarns,
   knockoutOver,
   knockoutPrizes,
   leaveKnockout,

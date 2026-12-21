@@ -148,7 +148,18 @@ Continuous Play's sit-out and idle rules (§5) and §29's removal do not apply t
   The seats still in, human and CPU, are placed by stack, largest first; seats with equal
   stacks share those places.
 
-<!-- In code: game-rules table/knockout.ts (places, blinds, prizes); apps/server rooms/knockout-table.ts runs a hosted Knockout, and GameRoom pays prizes as cash-outs under each buy-in ref. -->
+### XP, quests, VIP Points and rankings
+
+- A Knockout with only one human earns no XP, no quest progress and no VIP Points. Their own
+  buy-in comes back as the prize, so the game is free to play (STO-1325).
+- A Knockout with two or more humans earns XP, quest progress and VIP Points as normal, once per
+  hand, except betting points (§47.1): tournament chips are not Coins.
+- No Knockout hand counts for rankings: every Knockout seats CPUs, and a hand with a CPU is
+  unranked.
+- A Knockout's hands are marked as Knockout hands in history.
+- The rule is shown on the table's details before registering.
+
+<!-- In code: game-rules table/knockout.ts (places, blinds, prizes, knockoutEarns); apps/server rooms/knockout-table.ts runs a hosted Knockout, and GameRoom pays prizes as cash-outs under each buy-in ref. -->
 
 ## Open Questions
 
@@ -156,8 +167,6 @@ Continuous Play's sit-out and idle rules (§5) and §29's removal do not apply t
   a hosted Knockout is paid in Coins.
 - Whether the blind schedule lands a Knockout in the 15–30 minutes above. It was sized on an
   untimed guess of 2 minutes a hand (STO-1326).
-- Which Knockouts earn XP, quest progress and VIP Points. A Knockout with one human returns
-  their own buy-in, so it is free to play (STO-1325).
 - How MTT tables are balanced and merged as players are knocked out.
 
 ---

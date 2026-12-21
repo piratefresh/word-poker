@@ -1,6 +1,6 @@
 import { isHostedCpu, type KnockoutStanding } from "@wordpoker/contracts";
 import {
-  KNOCKOUT_HANDS_PER_LEVEL, knockOutAfterHand, knockoutBlinds, knockoutOver, knockoutPrizes, leaveKnockout,
+  KNOCKOUT_HANDS_PER_LEVEL, knockOutAfterHand, knockoutBlinds, knockoutEarns, knockoutOver, knockoutPrizes, leaveKnockout,
   placeByStack, stillIn, type KnockoutPlaces,
 } from "@wordpoker/game-rules";
 
@@ -34,6 +34,11 @@ export class KnockoutTable {
   /** The checked-in humans' buy-ins: nothing added, nothing taken. */
   get pool(): number {
     return this.buyIn * this.ids.filter(isHuman).length;
+  }
+
+  /** Whether its hands earn XP, quests and VIP Points: false with one human (STO-1325). */
+  get earns(): boolean {
+    return knockoutEarns(this.ids.filter(isHuman).length);
   }
 
   private get ids(): string[] {
@@ -92,6 +97,7 @@ export class KnockoutTable {
       ...blinds,
       nextLevelAtHand: Math.ceil(Math.max(1, this.hand) / KNOCKOUT_HANDS_PER_LEVEL) * KNOCKOUT_HANDS_PER_LEVEL + 1,
       pool: this.pool,
+      earns: this.earns,
       split: [...this.split],
       places: this.entrants
         .filter(({ id }) => !this.isIn(id))

@@ -395,6 +395,9 @@ export function hostedRoomTests(server: () => ColyseusTestServer<typeof appConfi
       assert.equal(knockout.over, false);
       playOut(room);
       await settle(room);
+      // STO-1325: two humans earn as normal, once per hand each — the leaver too, dealt into it.
+      assert.equal(knockout.earns, true);
+      assert.deepEqual(rewarded.sort(), ["same-account", "second-account"]);
       // Nobody still in is connected when the next hand would be dealt: it ends here, by stack.
       room["autoDeal"]();
       assert.equal(knockout.over, true);
@@ -423,12 +426,20 @@ export function hostedRoomTests(server: () => ColyseusTestServer<typeof appConfi
       sdk.sdk.auth.token = "same-session";
       const human = await sdk.connectTo(room);
       await drop(room, human);
+      assert.equal(room["knockoutStanding"]()!.earns, false);
       // The away seat folds as soon as action reaches it: no clock is waited on here.
       playOut(room);
       await settle(room);
       room["autoDeal"]();
       await closed(tableId);
       assert.deepEqual(returned, [{ id: "same-account", amount: 250, ref: refs[0] }]);
+      // STO-1325: one human earns no VIP Points; the hand is unranked and marked a Knockout hand.
+      assert.deepEqual(rewarded, []);
+      const hands = await orm.em.getConnection().execute<{ ranked: boolean; format: string | null }[]>(
+        "select ranked, config->>'format' as format from game_hand where session_id = ?", [room["sessionId"]],
+      );
+      assert.ok(hands.length > 0);
+      assert.ok(hands.every((hand) => !hand.ranked && hand.format === "knockout"));
     });
   });
 }

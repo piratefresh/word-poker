@@ -77,7 +77,7 @@ test("blocks a custom split until whole percentages add up to 100", () => {
 });
 
 const standing = {
-  hand: 6, smallBlind: 25, bigBlind: 50, nextLevelAtHand: 9, pool: 1_000, split: [70, 30], over: false,
+  hand: 6, smallBlind: 25, bigBlind: 50, nextLevelAtHand: 9, pool: 1_000, earns: true, split: [70, 30], over: false,
   places: [{ seat: 2, name: "Seat 3", place: 4, prize: null }],
 };
 

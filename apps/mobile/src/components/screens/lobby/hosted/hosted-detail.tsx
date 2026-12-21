@@ -66,6 +66,7 @@ function TableFacts({ table, now, busy, onRemind }: {
           <Text style={s.label}>Prize split</Text>
           <Text style={s.text}>{splitLabel(table.split)}</Text>
           <Text style={s.caption}>Every seat starts on {formatCoins(KNOCKOUT_STARTING_STACK)} chips. Blinds rise every {KNOCKOUT_HANDS_PER_LEVEL} hands. No re-buys. The buy-ins make the prize pool. CPUs never take a prize.</Text>
+          <Text style={s.caption} testID="hosted-knockout-solo">With only one player, a Knockout earns no XP, quests or VIP Points.</Text>
         </View>
       )}
     </>

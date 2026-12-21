@@ -30,6 +30,8 @@ export interface HandRecordSeat {
 export interface HandRecordConfig {
   /** Display metadata; replay does not depend on the room's title. */
   readonly tableName?: string;
+  /** Set on a Knockout's hands (§41): their chips are tournament chips, not Coins. Absent at a cash table. */
+  readonly format?: "knockout";
   readonly smallBlind: number;
   readonly bigBlind: number;
   readonly turnDurationMs: number;
@@ -176,6 +178,7 @@ export function isHandRecord(value: unknown): value is HandRecord {
       !integer(value.config.turnDurationMs, HAND_RECORD_MAX_DURATION_MS) || value.config.turnDurationMs === 0 ||
       typeof value.config.autoSubmitDrafts !== "boolean" || !isPowerUpDealMode(value.config.powerUpDeal)) return false;
   if (value.config.tableName !== undefined && !text(value.config.tableName, 64)) return false;
+  if (value.config.format !== undefined && value.config.format !== "knockout") return false;
   if (!Array.isArray(value.seats) || value.seats.length < MIN_SEATS || value.seats.length > MAX_SEATS ||
       !integer(value.dealerSeat, value.seats.length - 1)) return false;
   const seatIds = new Set<string>();

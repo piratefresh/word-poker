@@ -81,6 +81,14 @@ describe("hand record boundary", () => {
     assert.ok(!isHandRecord(wrong));
   });
 
+  it("accepts a Knockout hand's `format: \"knockout\"` and nothing else there (STO-1325)", () => {
+    const value = record();
+    const marked = (format: unknown) => ({ ...value, config: { ...value.config, format } });
+    assert.ok(isHandRecord(value));
+    assert.ok(isHandRecord(marked("knockout")));
+    assert.ok(!isHandRecord(marked("cash")));
+  });
+
   it("records every reducer action, including drafts, checks, bots, powers and clock/disconnect actions", () => {
     const actions: RecordedHandAction[] = [
       { type: "check", playerId: "hero" }, { type: "call", playerId: "hero" },

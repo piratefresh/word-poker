@@ -49,6 +49,8 @@ export interface KnockoutStanding {
   readonly nextLevelAtHand: number;
   /** The checked-in humans' buy-ins, in Coins. */
   readonly pool: number;
+  /** Whether this Knockout's hands earn XP, quest progress and VIP Points: two or more humans (STO-1325). */
+  readonly earns: boolean;
   readonly split: readonly number[];
   readonly places: readonly {
     readonly seat: number;

@@ -146,8 +146,9 @@ export function OnlineFelt({
 
   // One quest claim per hand (STO-525), and the XP overlay a lost showdown opens on it (STO-573):
   // `powers` is non-null only at a Wild table (`use-online-game.ts`), so it doubles as the
-  // wild-table flag without a room message of its own. A mounted felt is one session.
-  const xp = useXpResultOverlay(results, 0, {
+  // wild-table flag without a room message of its own. A mounted felt is one session. A one-human
+  // Knockout earns no XP or quest progress (STO-1325), so its hands are never claimed.
+  const xp = useXpResultOverlay(knockout?.earns === false ? null : results, 0, {
     wildTable: powers !== null,
     heroUsedPower: powers?.held?.used === true,
   });

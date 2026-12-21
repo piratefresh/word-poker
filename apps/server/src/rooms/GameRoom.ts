@@ -399,6 +399,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
         engine.handRecord(settled, {
           sessionId: this.sessionId,
           tableName: this.table.name,
+          ...(this.knockout ? { format: "knockout" as const } : {}),
           userIdFor: (playerId) => this.bindings.get(playerId)?.userId ?? null,
         }),
       write: history,
@@ -655,10 +656,12 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
    * record so the facts come from the engine, never a client; a failure is logged, never fatal.
    */
   private awardVip(engine: AuthoritativeGame, hand: SettledHand): void {
-    if (this.vip === null) return;
+    // STO-1325: a one-human Knockout earns nothing. No completed hands also means no match award.
+    if (this.vip === null || this.knockout?.earns === false) return;
     const vip = this.vip;
     const record = engine.handRecord(hand, {
       sessionId: this.sessionId,
+      ...(this.knockout ? { format: "knockout" as const } : {}),
       userIdFor: (playerId) => this.bindings.get(playerId)?.userId ?? null,
     });
     const replay = replayHand(record, this.dictionary);
@@ -669,7 +672,8 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     for (const seat of record.seats) {
       const binding = this.bindings.get(seat.playerId);
       if (binding === undefined) continue;
-      const probe = vipFactsFromReplay(replay, seat.playerId, { betting: true, handInSession: 0 });
+      // §41: Knockout chips are not Coins, so a Knockout hand earns no betting points.
+      const probe = vipFactsFromReplay(replay, seat.playerId, { betting: !this.knockout, handInSession: 0 });
       if (probe === null) continue;
       if (probe.completed) binding.completedHands += 1;
       const facts = { ...probe, handInSession: binding.completedHands };

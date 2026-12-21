@@ -94,7 +94,7 @@ export function isKnockoutStanding(value: unknown): value is KnockoutStanding {
   const counts = [input.hand, input.smallBlind, input.bigBlind, input.nextLevelAtHand, input.pool];
   return counts.every((n) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0) &&
     Array.isArray(input.split) && input.split.every((share) => typeof share === "number") &&
-    typeof input.over === "boolean" && Array.isArray(input.places) &&
+    typeof input.over === "boolean" && typeof input.earns === "boolean" && Array.isArray(input.places) &&
     input.places.every((entry) => !!entry && typeof entry.seat === "number" && typeof entry.name === "string" &&
       typeof entry.place === "number" && (entry.prize === null || typeof entry.prize === "number"));
 }

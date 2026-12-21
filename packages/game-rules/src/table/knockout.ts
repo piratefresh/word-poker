@@ -13,6 +13,14 @@ import type { PlayerId } from "@wordpoker/contracts";
 export const KNOCKOUT_STARTING_STACK = 1_000;
 /** Blinds rise every this many hands dealt. */
 export const KNOCKOUT_HANDS_PER_LEVEL = 4;
+
+/**
+ * Whether a Knockout's hands earn XP, quest progress and VIP Points (STO-1325). With one human
+ * the only buy-in comes back as the prize, so the game is free to play and earns nothing.
+ */
+export function knockoutEarns(humans: number): boolean {
+  return humans >= 2;
+}
 /** §41's level table; past the last level each level doubles the one before. */
 const LEVELS: readonly (readonly [number, number])[] = [[10, 20], [25, 50], [50, 100], [100, 200], [200, 400]];
 

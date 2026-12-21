@@ -179,6 +179,7 @@ export class AuthoritativeGame {
     identity: {
       readonly sessionId: string;
       readonly tableName?: string;
+      readonly format?: "knockout";
       readonly userIdFor: (playerId: string) => string | null;
     },
   ): HandRecord {
@@ -199,6 +200,7 @@ export class AuthoritativeGame {
       dictionaryFingerprint: this.options.dictionary.source.sha256,
       config: {
         ...(identity.tableName ? { tableName: identity.tableName } : {}),
+        ...(identity.format ? { format: identity.format } : {}),
         // The blinds this hand was dealt at: a Knockout's rise from hand to hand (§41).
         smallBlind: dealt.stakes.smallBlind,
         bigBlind: dealt.stakes.bigBlind,

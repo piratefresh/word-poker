@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   knockOutAfterHand,
   knockoutBlinds,
+  knockoutEarns,
   knockoutOver,
   knockoutPrizes,
   leaveKnockout,
@@ -73,5 +74,13 @@ describe("knockout prizes", () => {
 
   it("pays nothing from an empty pool", () => {
     assert.deepEqual(knockoutPrizes(0, [100], SEATS, { a: 1, "cpu:1": 2, b: 3, "cpu:2": 4 }, human), { a: 0, b: 0 });
+  });
+});
+
+describe("knockout rewards (STO-1325)", () => {
+  it("earns only with two or more humans", () => {
+    assert.equal(knockoutEarns(1), false);
+    assert.equal(knockoutEarns(2), true);
+    assert.equal(knockoutEarns(4), true);
   });
 });
