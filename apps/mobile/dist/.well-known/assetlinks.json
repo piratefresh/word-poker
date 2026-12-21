@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.wordpoker.wordpoker",
+      "sha256_cert_fingerprints": ["26:0D:48:84:D0:D3:82:DA:48:31:91:65:BF:0D:32:3D:EB:03:EF:E6:08:01:09:94:9B:61:3E:58:C1:D3:A7:4E"]
+    }
+  }
+]
