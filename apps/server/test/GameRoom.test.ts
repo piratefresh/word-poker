@@ -526,7 +526,8 @@ describe("GameRoom", () => {
 
       actor.send(GAME_MESSAGES.betting, moveFor(actorId));
       await room.waitForNextPatch();
-      assert.strictEqual(privateStates.size, 2, "each connection receives its private state");
+      // Private messages travel separately from the public patch and may arrive after it.
+      await untilRoom(room, () => privateStates.size === clients.length, "each connection receives its private state");
       for (const client of clients) {
         const received = privateStates.get(client.sessionId);
         assert.ok(received, "every connection received its own private state");
