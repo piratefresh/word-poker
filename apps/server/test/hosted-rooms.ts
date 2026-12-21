@@ -5,9 +5,11 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { ColyseusTestServer } from "@colyseus/testing";
 import type { MikroORM } from "@mikro-orm/postgresql";
-import { replayHand, type OfflineState } from "@wordpoker/game-rules";
+import { KNOCKOUT_STARTING_STACK, replayHand, type OfflineState } from "@wordpoker/game-rules";
 import { Client } from "pg";
-import { GAME_MESSAGES, isHostedCpu, type HostedTableOptions } from "@wordpoker/contracts";
+import {
+  DEFAULT_PRIZE_SPLIT, GAME_EVENTS, GAME_MESSAGES, isHostedCpu, type HostedTableOptions, type KnockoutStanding,
+} from "@wordpoker/contracts";
 import {
   closeOrm, createHostedTable, readHostedTables, settleWalletEvent, updateHostedSignup,
 } from "@wordpoker/db";
@@ -74,9 +76,10 @@ export function hostedRoomTests(server: () => ColyseusTestServer<typeof appConfi
       if (directory) await rm(directory, { recursive: true, force: true });
     });
 
-    async function open(deal: HostedTableOptions["deal"], users = ["same-account"]) {
+    async function open(deal: HostedTableOptions["deal"], users = ["same-account"], format: HostedTableOptions["format"] = "cash") {
       const tableId = await createHostedTable("same-account", {
-        name: "Friday words", buyIn: 250, deal, visibility: "private",
+        name: "Friday words", buyIn: 250, deal, visibility: "private", format,
+        split: format === "knockout" ? [...DEFAULT_PRIZE_SPLIT] : [],
         startsAt: new Date(Date.now() + 120_000).toISOString(),
       }, { orm });
       const [table] = await readHostedTables("same-account", { tableId }, { orm });
@@ -294,6 +297,138 @@ export function hostedRoomTests(server: () => ColyseusTestServer<typeof appConfi
       assert.deepEqual(bought, []);
       await room.disconnect();
       assert.deepEqual(returned.map((row) => row.ref).sort(), refs.sort());
+    });
+
+    /** Plays the hand in progress to payout: a connected person folds on their turn, CPUs move on the room's beat. */
+    function playOut(room: GameRoom) {
+      for (let step = 0; step < 300; step++) {
+        const game = room["game"];
+        assert.ok(game);
+        if (game.phase === "payout") return;
+        const actor = game.toActIndex === null ? undefined : game.seats[game.toActIndex];
+        const person = actor && room["bindings"].get(actor.id);
+        if (game.betting && person?.connected) {
+          room.messages.betting(person.client, { type: "fold" });
+        } else {
+          room["hosted"]!.nextMoveAt = 0;
+          room["onTick"]();
+          if (game.wordWindow?.status === "open" && game === room["game"]) room["authoritative"].timeoutWords(game.endsAtMs);
+        }
+      }
+      assert.fail("the hand did not pay out");
+    }
+
+    async function settle(room: GameRoom) {
+      await room["settlements"].idle();
+      await room["hosted"]!.idle();
+    }
+
+    async function drop(room: GameRoom, client: { sessionId: string; reconnection: { enabled: boolean }; connection: { close(): void } }) {
+      const binding = room["bindings"].get(client.sessionId)!;
+      client.reconnection.enabled = false;
+      client.connection.close();
+      while (binding.connected) await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    /** The room closes on its own once a Knockout is over; this waits for its close to land. */
+    async function closed(tableId: string) {
+      for (let tries = 0; tries < 200; tries++) {
+        const [table] = await readHostedTables("same-account", { tableId }, { orm });
+        if (table?.status === "done") return;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      assert.fail("the knockout table did not close");
+    }
+
+    it("knockout: seats everyone on 1,000 chips, ignores sit-out and raises the blinds on hand 5", async () => {
+      const { room, tableId } = await open("off", ["same-account"], "knockout");
+      const sdk = server();
+      sdk.sdk.auth.token = "same-session";
+      const human = await sdk.connectTo(room);
+      const standings: KnockoutStanding[] = [];
+      human.onMessage(GAME_EVENTS.knockout, (standing: KnockoutStanding) => standings.push(standing));
+      const game = room["game"];
+      assert.ok(game);
+      assert.equal(game.seats.length, 4);
+      assert.ok(game.seats.every((seat) => seat.stack + seat.committedHand === KNOCKOUT_STARTING_STACK));
+      assert.deepEqual([game.stakes.smallBlind, game.stakes.bigBlind], [10, 20]);
+      const binding = room["bindings"].get(human.sessionId)!;
+      room.messages.sitOut(binding.client, { sitOut: true });
+      assert.equal(binding.presence.sitOutNext, false);
+      for (let hand = 1; hand < 5; hand++) {
+        playOut(room);
+        await settle(room);
+        room["autoDeal"]();
+      }
+      assert.equal(room["knockout"]!.hand, 5);
+      assert.deepEqual([room["game"]!.stakes.smallBlind, room["game"]!.stakes.bigBlind], [25, 50]);
+      assert.equal(room.state.table.bigBlind, 50);
+      assert.equal(binding.presence.sitOutNext, false);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      assert.deepEqual(standings.at(-1) && [standings.at(-1)!.hand, standings.at(-1)!.bigBlind, standings.at(-1)!.over], [5, 50, false]);
+      assert.equal(standings.at(-1)!.pool, 250);
+      await room.disconnect();
+      // A Knockout cut short pays nothing as chips: the held buy-in goes back through the ledger.
+      assert.deepEqual(returned, []);
+      assert.deepEqual(bought, []);
+      await closed(tableId);
+      const [stack] = await orm.em.getConnection().execute<{ amount: number }[]>(
+        "select amount from hosted_table_stack where table_id = ? and user_id = 'same-account'", [tableId],
+      );
+      assert.equal(stack?.amount, 250);
+    });
+
+    it("knockout: a drop keeps the seat, a leave is out at once, and the end pays the pool as prizes only", async () => {
+      const { room, refs, tableId } = await open("off", ["same-account", "second-account"], "knockout");
+      const sdk = server();
+      sdk.sdk.auth.token = "same-session";
+      const first = await sdk.connectTo(room);
+      sdk.sdk.auth.token = "second-session";
+      const second = await sdk.connectTo(room);
+      assert.ok(room["game"]);
+      const knockout = room["knockout"]!;
+      await drop(room, second);
+      assert.ok(room["bindings"].get(second.sessionId)?.present);
+      assert.deepEqual(knockout.places, {});
+      await first.leave();
+      assert.deepEqual(knockout.places, { [first.sessionId]: 4 });
+      assert.equal(knockout.over, false);
+      playOut(room);
+      await settle(room);
+      // Nobody still in is connected when the next hand would be dealt: it ends here, by stack.
+      room["autoDeal"]();
+      assert.equal(knockout.over, true);
+      assert.deepEqual(knockout.prizes, { [first.sessionId]: 187, [second.sessionId]: 313 });
+      const standing = room["knockoutStanding"]()!;
+      assert.equal(standing.over, true);
+      assert.deepEqual(standing.places.map((place) => place.place).sort(), [1, 2, 3, 4]);
+      assert.equal(standing.places.find((place) => place.place === 4)?.prize, 187);
+      await closed(tableId);
+      assert.deepEqual(
+        [...returned].sort((a, b) => a.ref.localeCompare(b.ref)),
+        [{ id: "same-account", amount: 187, ref: refs[0] }, { id: "second-account", amount: 313, ref: refs[1] }]
+          .sort((a, b) => a.ref.localeCompare(b.ref)),
+      );
+      assert.equal(returned.reduce((sum, row) => sum + row.amount, 0), 500);
+      assert.deepEqual(bought, []);
+      const stacks = await orm.em.getConnection().execute<{ amount: number }[]>(
+        "select amount from hosted_table_stack where table_id = ? and user_id is not null order by amount", [tableId],
+      );
+      assert.deepEqual(stacks.map((row) => row.amount), [187, 313]);
+    });
+
+    it("knockout: one human with three CPUs gets the whole pool back", async () => {
+      const { room, refs, tableId } = await open("off", ["same-account"], "knockout");
+      const sdk = server();
+      sdk.sdk.auth.token = "same-session";
+      const human = await sdk.connectTo(room);
+      await drop(room, human);
+      // The away seat folds as soon as action reaches it: no clock is waited on here.
+      playOut(room);
+      await settle(room);
+      room["autoDeal"]();
+      await closed(tableId);
+      assert.deepEqual(returned, [{ id: "same-account", amount: 250, ref: refs[0] }]);
     });
   });
 }

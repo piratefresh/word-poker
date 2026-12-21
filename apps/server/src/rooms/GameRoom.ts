@@ -7,6 +7,7 @@ import {
   FRIEND_REQUEST_MESSAGES,
   GAME_MESSAGES,
   HOSTED_CLOSED_CODE,
+  hostedSeatName,
   WAITING_PHASE,
   isGameMessagePayload,
   TABLE_STARTED_MESSAGE,
@@ -34,6 +35,7 @@ import {
 } from "@wordpoker/contracts";
 import {
   BettingRejectionError,
+  KNOCKOUT_STARTING_STACK,
   OfflineActionError,
   PowerRejectionError,
   WordRejectionError,
@@ -69,6 +71,7 @@ import {
 } from "./GameRoomProjection.js";
 import { GameRoomState } from "./schema/GameRoomState.js";
 import { HostedSeats, type TablePlayer } from "./hosted-seats.js";
+import { KnockoutTable } from "./knockout-table.js";
 import { HistoryService } from "../history/history-service.js";
 import { SettlementRecorder } from "../history/settlement-recorder.js";
 import { onlineAccount, type OnlineAccount } from "../auth/online-account.js";
@@ -148,6 +151,8 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
   private engine?: AuthoritativeGame;
   private readonly bindings = new Map<string, SeatBinding>();
   private hosted?: HostedSeats;
+  /** A hosted Knockout Sit & Go (formats §41); cash tables have none. */
+  private knockout?: KnockoutTable;
   /** Cash-outs still being recorded, so shutdown waits on seats already removed too. */
   private readonly cashOuts = new Set<Promise<void>>();
   private vip: VipAwarder | null = null;
@@ -279,6 +284,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     },
     [GAME_MESSAGES.ready]: (client: Client, payload: unknown) => this.onReady(client, payload),
     [GAME_MESSAGES.sitOut]: (client: Client, payload: unknown) => {
+      if (this.knockout) return; // §41: no Sit out next hand; every seat still in is dealt in.
       const binding = this.bindings.get(client.sessionId);
       if (binding === undefined || !this.isAtTable(client) || !this.isPayload(GAME_MESSAGES.sitOut, payload)) return;
       binding.presence = chooseSitOut(binding.presence, payload.sitOut);
@@ -408,6 +414,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       powerUps: this.table.powerUps,
       onSettled: (hand) => {
         this.settlements.observe(hand);
+        this.knockoutSettled(hand);
         // STO-1110: results first, then the countdown, then the next deal on its own.
         this.nextHandAt = nextHandAt(hand.endedAtMs, this.resultsHoldMs);
         this.awardVip(engine, hand);
@@ -428,6 +435,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
         throw new ServerError(ErrorCode.APPLICATION_ERROR, "This table is no longer opening.");
       }
       this.hosted = hosted;
+      if (hosted.plan.format === "knockout") this.knockout = new KnockoutTable(hosted.plan.buyIn, hosted.plan.split);
       this.autoDispose = false;
     }
     this.setTimestep(() => this.onTick(), this.tickMs);
@@ -480,7 +488,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       client,
       connected: true,
       present: true,
-      tableStack: this.table.buyIn,
+      tableStack: this.knockout ? KNOCKOUT_STARTING_STACK : this.table.buyIn,
       ready: !!hosted,
       seenResults: false,
       cashedOut: false,
@@ -557,7 +565,11 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     }
     if (binding.cashedOut || this.wallet === null) return Promise.resolve();
     binding.cashedOut = true;
-    return this.trackCashOut(this.wallet.cashOut(binding.userId, binding.tableStack, binding.walletRef));
+    // §41: a Knockout's chips are not Coins. Before the start the buy-in goes back; after it,
+    // only a prize is paid (`finishKnockout`).
+    if (this.knockout?.begun) return Promise.resolve();
+    const amount = this.knockout ? this.table.buyIn : binding.tableStack;
+    return this.trackCashOut(this.wallet.cashOut(binding.userId, amount, binding.walletRef));
   }
 
   private trackCashOut(cashOut: Promise<void>): Promise<void> {
@@ -577,7 +589,8 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     // to act when its deadline expires, the room's tick folds it; reconnecting before then
     // restores the same rack, draft, seat, and remaining clock.
 
-    this.allowReconnection(client, this.reconnectSeconds).catch(() => {
+    // §41: a Knockout seat is never removed for being away; it is held until the table closes.
+    this.allowReconnection(client, this.knockout?.begun ? "manual" : this.reconnectSeconds).catch(() => {
       // Colyseus routes expiry to onLeave; room shutdown can reject this promise.
     });
   }
@@ -594,14 +607,25 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     binding.connected = true;
     this.project();
     this.sendPrivateState(client);
+    this.sendKnockout(client);
     this.startWhenReady();
   }
 
-  onLeave(client: Client, _code: CloseCode) {
+  onLeave(client: Client, code: CloseCode) {
     const binding = this.bindings.get(client.sessionId);
     if (binding === undefined) return;
 
     binding.connected = false;
+    if (this.knockout?.begun && !this.hosted?.closing) {
+      // §41: only a consented leave knocks a seat out. A hold that ended keeps seat and stack.
+      if (code !== CloseCode.CONSENTED) {
+        this.project();
+        return;
+      }
+      binding.present = false;
+      if (this.knockout.leave(binding.playerId, this.knockoutStacks())) this.finishKnockout();
+      else this.broadcastKnockout();
+    }
     binding.present = false;
 
     if (this.game === null) {
@@ -693,6 +717,12 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     if (this.empty()) await this.disconnect();
   }
 
+  /** Any close — the table's own, a drain, a server shutdown — is the table closing, not its seats leaving (§41). */
+  override disconnect(closeCode?: number): Promise<unknown> {
+    if (this.hosted) this.hosted.closing = true;
+    return super.disconnect(closeCode);
+  }
+
   /**
    * Shutdown bounds the DB drain; the next process recovers journaled records. Every seat still
    * held is cashed out; a cash-out still pending is retried by `GET /api/wallet`.
@@ -737,6 +767,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       const active = humans.filter((binding) => binding.tableStack > 0 && !binding.presence.sitOutNext);
       if (!active.length || !active.every((binding) => binding.ready && binding.connected)) return;
       this.hosted.start(humans, this.now());
+      if (this.knockout && this.hosted.started && !this.knockout.begun) this.knockout.begin(this.orderedBindings());
     }
     const present = this.presentBindings();
     const players = present.filter((binding) => binding.tableStack > 0 && !binding.presence.sitOutNext);
@@ -760,6 +791,10 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     for (const cpu of this.hosted?.cpus.values() ?? []) {
       if (cpu.tableStack <= 0) this.hosted?.removeCpu(cpu.seat);
     }
+    if (this.knockout) {
+      this.knockoutDeal();
+      return;
+    }
     for (const [playerId, binding] of this.bindings) {
       if (!binding.present) {
         this.bindings.delete(playerId);
@@ -780,6 +815,69 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       return;
     }
     this.dealHand(present);
+  }
+
+  /** §41: a hand paid out. Seats at zero are knocked out, and the last knockout ends the game. */
+  private knockoutSettled(hand: SettledHand): void {
+    if (!this.knockout) return;
+    const start = Object.fromEntries(hand.dealt.seats.map((seat) => [seat.id, seat.stack + seat.committedHand]));
+    const end = Object.fromEntries(hand.state.seats.map((seat) => [seat.id, seat.stack]));
+    if (this.knockout.settled(start, end)) this.finishKnockout();
+    else this.broadcastKnockout();
+  }
+
+  private knockoutStacks(): Record<string, number> {
+    return Object.fromEntries(this.orderedBindings().map((player) => [player.playerId, this.chipsHeld(player)]));
+  }
+
+  /**
+   * §41's next deal: the seats still in, unless the game is over or no human still in is
+   * connected (then it ends here, by stack). An ended game closes the table: no next hand.
+   */
+  private knockoutDeal(): void {
+    const knockout = this.knockout!;
+    if (!knockout.over && !knockout.stillIn().some((id) => this.bindings.get(id)?.connected)) {
+      knockout.end(this.knockoutStacks());
+      this.finishKnockout();
+    }
+    if (!knockout.over) {
+      this.dealHand(this.presentBindings());
+      return;
+    }
+    this.hosted!.closing = true;
+    void this.disconnect(HOSTED_CLOSED_CODE);
+  }
+
+  /**
+   * Pays the fixed prizes as cash-outs under each human's buy-in ref, those who left included.
+   * The lineup is saved with amount = prize first: recovery then pays a prize, never a buy-in on
+   * top of it, and `finishHostedRoom` skips every ref that already has its cash-out.
+   */
+  private finishKnockout(): void {
+    const prizes = this.knockout?.prizes;
+    if (!prizes) return;
+    this.saveHosted();
+    for (const binding of this.bindings.values()) {
+      const prize = prizes[binding.playerId] ?? 0;
+      if (prize > 0 && this.wallet) this.trackCashOut(this.wallet.cashOut(binding.userId, prize, binding.walletRef));
+    }
+    this.broadcastKnockout();
+  }
+
+  private knockoutStanding() {
+    return this.knockout?.begun
+      ? this.knockout.standing((id, seat) => this.bindings.get(id)?.publicName ?? hostedSeatName(id, seat))
+      : null;
+  }
+
+  private broadcastKnockout(): void {
+    const standing = this.knockoutStanding();
+    if (standing) this.broadcast(GAME_EVENTS.knockout, standing);
+  }
+
+  private sendKnockout(client: Client): void {
+    const standing = this.knockoutStanding();
+    if (standing) client.send(GAME_EVENTS.knockout, standing);
   }
 
   /** §28 for a seat the table took away: it sat out too many hands in a row (STO-1110). */
@@ -809,20 +907,24 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
    * (`deal`: the button steps, the seed steps); a changed one — a seat joined or left — starts a
    * fresh history session from the next seed, the button moving on from where it was.
    */
-  private dealHand(present: readonly TablePlayer[]) {
+  private dealHand(seated: readonly TablePlayer[]) {
     const now = this.now();
+    // §41: a knocked-out seat watches; it is never dealt in again.
+    const present = this.knockout ? seated.filter((binding) => this.knockout!.isIn(binding.playerId)) : seated;
+    const stakes = this.knockout?.deal();
+    if (stakes) this.table = { ...this.table, ...stakes };
     const sitOut = present.filter((binding) => binding.presence.sitOutNext).map((binding) => binding.playerId);
     const lineup = present.map((binding) => binding.playerId);
     const previous = this.game;
     if (previous?.phase === "payout" && sameIds(lineupOf(previous), lineup)) {
-      this.authoritative.dealNext(now, sitOut);
+      this.authoritative.dealNext(now, sitOut, stakes);
     } else {
       this.sessionId = randomUUID();
       const players: AuthoritativePlayer[] = present.map((binding) => ({
         playerId: binding.playerId,
         stack: binding.tableStack,
       }));
-      this.authoritative.start(players, now, this.nextButton(previous, present), this.nextSeed, sitOut);
+      this.authoritative.start(players, now, this.nextButton(previous, present), this.nextSeed, sitOut, stakes);
     }
     const dealt = this.game;
     if (dealt !== null) this.nextSeed = handSeed(dealt) + 1;
@@ -840,6 +942,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     this.sendPrivateStatesLater();
     this.prunePowerLedger();
     this.clock.setTimeout(() => this.sendPowerDraws(), 0);
+    this.broadcastKnockout();
   }
 
   /** The new lineup's index of the first seat clockwise of the last hand's button (§5). */
@@ -947,7 +1050,14 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       }
 
       if (game.betting !== null && game.toActIndex !== null) {
-        if (now >= game.endsAtMs) this.handleTurnTimeout();
+        const actor = game.seats[game.toActIndex]!.id;
+        if (this.knockout && this.bindings.get(actor)?.connected === false) {
+          // §41: an away seat folds as soon as action reaches it, without waiting on its clock.
+          this.authoritative.foldDepartedSeat(actor, now);
+          this.syncStacks();
+          this.project();
+          this.sendPrivateStates();
+        } else if (now >= game.endsAtMs) this.handleTurnTimeout();
         return;
       }
 
@@ -985,7 +1095,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       // only seat folded before its clock is one that is really gone, which onLeave folds.
       this.authoritative.timeoutTurn(this.now());
       // STO-1110: the second expired turn in a row sits the seat out of the next hand.
-      if (binding !== undefined) binding.presence = afterTurnTimeout(binding.presence);
+      if (binding !== undefined && !this.knockout) binding.presence = afterTurnTimeout(binding.presence);
       this.syncStacks();
       this.project();
       this.sendPrivateStates();
@@ -1176,18 +1286,25 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
   private saveHosted(): void {
     if (!this.hosted) return;
     const game = this.game;
-    // A process loss voids an unfinished hand. Do not drop posted blinds or committed bets.
     const players = this.orderedBindings().map((player) => {
       const person = this.bindings.get(player.playerId);
-      const seat = game?.seats.find((item) => item.id === player.playerId);
+      // §41: Knockout chips are not Coins. Each entrant's buy-in is held until the prizes are fixed.
+      const knockout = person ? this.knockout?.prizes?.[person.playerId] ?? this.table.buyIn : 0;
       return {
         userId: person?.userId ?? null, ref: person?.walletRef ?? player.playerId, seat: player.seat,
-        amount: seat ? seat.stack + (game?.phase === "payout" ? 0 : seat.committedHand) : player.tableStack,
+        amount: this.knockout ? knockout : this.chipsHeld(player),
       };
     });
-    const joinable = this.hosted.started && !this.empty() && this.bindings.size < MAX_SEATS &&
+    const joinable = !this.knockout && this.hosted.started && !this.empty() && this.bindings.size < MAX_SEATS &&
       (game === null || game.phase === "payout");
     this.hosted.save(this.roomId, players, joinable, this.now());
+  }
+
+  /** A process loss voids an unfinished hand. Do not drop posted blinds or committed bets. */
+  private chipsHeld(player: TablePlayer): number {
+    const game = this.game;
+    const seat = game?.seats.find((item) => item.id === player.playerId);
+    return seat ? seat.stack + (game?.phase === "payout" ? 0 : seat.committedHand) : player.tableStack;
   }
 
   private sendPrivateStates() {

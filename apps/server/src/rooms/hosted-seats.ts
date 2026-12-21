@@ -2,7 +2,7 @@ import type { MikroORM } from "@mikro-orm/postgresql";
 import { MAX_SEATS, hostedSeatName, isHostedCpu, type OfflineAction } from "@wordpoker/contracts";
 import { saveHostedLineup, type HostedEntry, type HostedPlan, type HostedStack } from "@wordpoker/db";
 import {
-  SEATED, chooseBotPower, decideBotPowerUse, decideBotWord, decideOfflineMove,
+  KNOCKOUT_STARTING_STACK, SEATED, chooseBotPower, decideBotPowerUse, decideBotWord, decideOfflineMove,
   type OfflineState, type SeatPresence,
 } from "@wordpoker/game-rules";
 
@@ -80,7 +80,8 @@ export class HostedSeats {
 
   /** Pay only on an explicit, matching seat purchase. A room link alone can never buy in. */
   canPurchase(options: unknown): boolean {
-    if (!this.started || !options || typeof options !== "object") return false;
+    // A Knockout is one entry, bought before the start (§41): no seat is sold once it plays.
+    if (!this.started || this.plan.format === "knockout" || !options || typeof options !== "object") return false;
     const input = options as Record<string, unknown>;
     return input.hostedTableId === this.plan.id && input.buyIn === this.plan.buyIn &&
       (this.plan.code === null || input.code === this.plan.code);
@@ -95,7 +96,8 @@ export class HostedSeats {
       if (humans.some((player) => player.seat === seat)) continue;
       const playerId = `cpu:${seat + 1}`;
       this.cpus.set(playerId, {
-        playerId, seat, publicName: hostedSeatName(playerId, seat), tableStack: this.plan.buyIn,
+        playerId, seat, publicName: hostedSeatName(playerId, seat),
+        tableStack: this.plan.format === "knockout" ? KNOCKOUT_STARTING_STACK : this.plan.buyIn,
         connected: true, present: true, ready: true, seenResults: true, presence: SEATED,
       });
     }

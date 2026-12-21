@@ -36,6 +36,8 @@ export interface AuthoritativeGameOptions {
   readonly onSettled?: (hand: SettledHand) => void;
 }
 
+type Stakes = { readonly smallBlind: number; readonly bigBlind: number };
+
 export interface AuthoritativePlayer {
   readonly playerId: string;
   readonly stack: number;
@@ -86,7 +88,8 @@ export class AuthoritativeGame {
   /**
    * Deals a fresh hand 1 to `players`. `seed` defaults to the table's; a room that restarts with a
    * changed lineup passes the next one so the new hand is not the first hand dealt again.
-   * `sitOut` keeps those seats at the table, out of the hand (STO-1110).
+   * `sitOut` keeps those seats at the table, out of the hand (STO-1110). `stakes` overrides the
+   * table's blinds (a Knockout's rising blinds, §41).
    */
   start(
     players: readonly AuthoritativePlayer[],
@@ -94,13 +97,14 @@ export class AuthoritativeGame {
     dealerSeat = 0,
     seed = this.options.seed,
     sitOut: readonly string[] = [],
+    stakes: Stakes = this.options.blinds,
   ): void {
     this.current = startHand({
       seed,
       players: players.map((player) => player.playerId),
       nowMs,
       dictionary: this.options.dictionary,
-      stakes: { smallBlind: this.options.blinds.smallBlind, bigBlind: this.options.blinds.bigBlind },
+      stakes: { smallBlind: stakes.smallBlind, bigBlind: stakes.bigBlind },
       stacks: players.map((player) => ({ playerId: player.playerId, stack: player.stack })),
       dealerSeat,
       turnDurationMs: this.options.turnDurationMs,
@@ -152,8 +156,10 @@ export class AuthoritativeGame {
   }
 
   /** The next hand to the same lineup; `sitOut` seats keep their place out of it (STO-1110). */
-  dealNext(nowMs: number, sitOut: readonly string[] = []): void {
-    this.dispatch(sitOut.length === 0 ? { type: "deal" } : { type: "deal", sitOut }, nowMs);
+  dealNext(nowMs: number, sitOut: readonly string[] = [], stakes?: Stakes): void {
+    this.dispatch({
+      type: "deal", ...(sitOut.length === 0 ? {} : { sitOut }), ...(stakes === undefined ? {} : { stakes }),
+    }, nowMs);
   }
 
   clear(): void {
@@ -193,8 +199,9 @@ export class AuthoritativeGame {
       dictionaryFingerprint: this.options.dictionary.source.sha256,
       config: {
         ...(identity.tableName ? { tableName: identity.tableName } : {}),
-        smallBlind: this.options.blinds.smallBlind,
-        bigBlind: this.options.blinds.bigBlind,
+        // The blinds this hand was dealt at: a Knockout's rise from hand to hand (§41).
+        smallBlind: dealt.stakes.smallBlind,
+        bigBlind: dealt.stakes.bigBlind,
         turnDurationMs: this.options.turnDurationMs,
         autoSubmitDrafts: state.autoSubmitDrafts,
         powerUpDeal: this.options.powerUps.deal,

@@ -148,7 +148,7 @@ Continuous Play's sit-out and idle rules (§5) and §29's removal do not apply t
   The seats still in, human and CPU, are placed by stack, largest first; seats with equal
   stacks share those places.
 
-<!-- In code: none of the Knockout is built yet. STO-1312 is the epic. -->
+<!-- In code: game-rules table/knockout.ts (places, blinds, prizes); apps/server rooms/knockout-table.ts runs a hosted Knockout, and GameRoom pays prizes as cash-outs under each buy-in ref. -->
 
 ## Open Questions
 
