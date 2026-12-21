@@ -26,8 +26,8 @@ interface DueTable {
   name: string;
   buy_in: HostedTableOptions["buyIn"];
   deal: HostedTableOptions["deal"];
-  format?: HostedTableOptions["format"];
-  split?: number[];
+  format: HostedTableOptions["format"];
+  split: number[];
   code: string | null;
   opening_key: string | null;
 }
@@ -57,7 +57,7 @@ export async function claimHostedStart(orm: MikroORM, failedKey?: string): Promi
   return db.transactional(async (trx: Transaction) => {
     const run = <T>(sql: string, args: unknown[]) => db.execute<T[]>(sql, args, "all", trx);
     const [table] = await run<DueTable>(`
-      select id, name, buy_in, opening_key, case when visibility = 'private' then invite_code end as code
+      select id, name, buy_in, deal, format, split::int[] as split, opening_key, case when visibility = 'private' then invite_code end as code
        from hosted_table
        where ${failedKey
         ? "status = 'open' and room_id is null and opening_key = ?"
@@ -102,7 +102,8 @@ export async function claimHostedStart(orm: MikroORM, failedKey?: string): Promi
 export async function hostedPlan(orm: MikroORM, key: string): Promise<HostedPlan | null> {
   const db = orm.em.getConnection();
   const [table] = await db.execute<DueTable[]>(`
-    select id, name, buy_in, deal, case when visibility = 'private' then invite_code end as code
+    select id, name, buy_in, deal, format, split::int[] as split,
+           case when visibility = 'private' then invite_code end as code
     from hosted_table where opening_key = ? and status = 'open' and room_id is null`, [key]);
   if (!table) return null;
   const entries = await db.execute<HostedEntry[]>(`
@@ -113,7 +114,7 @@ export async function hostedPlan(orm: MikroORM, key: string): Promise<HostedPlan
   if (!entries.length) return null;
   return {
     id: table.id, name: table.name, buyIn: table.buy_in, deal: table.deal,
-    format: table.format ?? "cash", split: table.split ?? [], code: table.code, entries,
+    format: table.format, split: table.split, code: table.code, entries,
   };
 }
 
