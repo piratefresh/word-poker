@@ -16,6 +16,7 @@ import { afterEmailVerification, attributeReferral, grantEligibleRewards, REFERR
 import { passwordResetEmail, sendEmail } from "./email";
 import { gameCenterVerifier } from "./game-center";
 import { platformAuth } from "./platform-auth";
+import { userFields } from "./user-fields";
 
 // `dotenv` leaves pre-existing variables untouched by default, so a shell that
 // carries stale copies of these names would silently win over this app's `.env`.
@@ -207,16 +208,7 @@ export const auth = betterAuth({
         if (rows[0]?.refreshToken) await revokeAppleToken(rows[0].refreshToken);
       },
     },
-    additionalFields: {
-      notifyTableInvite: { type: "boolean", defaultValue: true, required: false },
-      notifyHostedTables: { type: "boolean", defaultValue: true, required: false },
-      notifyFriendRequest: { type: "boolean", defaultValue: true, required: false },
-      notifyFriendOnline: { type: "boolean", defaultValue: false, required: false },
-      notifyNudge: { type: "boolean", defaultValue: true, required: false },
-      // Set only by the server after it verified a Game Center or Google identity (STO-593); never
-      // accepted from sign-up, updateUser or any custom body.
-      primaryIdentityVerified: { type: "boolean", defaultValue: false, required: false, input: false },
-    },
+    additionalFields: userFields(process.env.HOSTED_TABLES_ENABLED === "1"),
   },
   databaseHooks: {
     // The sign-up call carries the inviter's friend code in a header (STO-582).
