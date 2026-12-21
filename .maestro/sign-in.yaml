@@ -33,7 +33,7 @@ tags:
 # Wait for either destination before deciding whether this profile needs signing out.
 # Waiting only for Home added a 20-second timeout to every fresh-profile sign-in.
 - extendedWaitUntil:
-    visible: "Offline|TAKE YOUR SEAT"
+    visible: "PLAY ONLINE|TAKE YOUR SEAT"
     timeout: 60000
 # A session left by a previous run is dropped through the avatar menu first.
 - runFlow:
@@ -66,7 +66,8 @@ tags:
 
 # Past the guard: verify the account email in Settings, then return to Home.
 - extendedWaitUntil:
-    visible: "Offline"
+    visible:
+      id: home-account-menu
     timeout: 60000
 - tapOn:
     id: "home-account-menu"

@@ -83,6 +83,11 @@ export async function openRunOrm(target: RunTarget): Promise<MikroORM> {
       ...(target.schema ? { options: `-c search_path=${target.schema}` } : {}),
     },
   });
+  await createAuthTables(orm);
+  return orm;
+}
+
+export async function createAuthTables(orm: MikroORM): Promise<void> {
   // Better Auth creates these tables before the package's migrations in production (email is
   // NOT NULL there; nullable here so suites can insert bare users).
   await orm.em.getConnection().execute(`create table "user" (
@@ -94,5 +99,4 @@ export async function openRunOrm(target: RunTarget): Promise<MikroORM> {
     "userId" text not null references "user" (id) on delete cascade,
     "createdAt" timestamptz not null default now(), "updatedAt" timestamptz not null
   )`);
-  return orm;
 }
