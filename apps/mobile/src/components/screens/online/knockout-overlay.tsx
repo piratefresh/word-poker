@@ -31,7 +31,7 @@ export function KnockoutOverlay({ standing, heroSeat, covered, onLeave }: {
           {outcome && <Text style={styles.text}>{outcome}</Text>}
           {places.map((entry) => (
             <View key={entry.seat} style={styles.row} accessible
-              accessibilityLabel={`${ordinal(entry.place)}, ${entry.seat === heroSeat ? "You" : entry.name}${entry.prize ? `, ${prizeText(entry.prize)}` : ""}`}>
+              accessibilityLabel={`${ordinal(entry.place)}, ${entry.seat === heroSeat ? "You" : entry.name}${entry.prize === null ? "" : entry.prize ? `, ${prizeText(entry.prize)}` : ", no prize"}`}>
               <Text style={styles.place}>{ordinal(entry.place)}</Text>
               <Text style={[styles.text, styles.name]} numberOfLines={1}>{entry.seat === heroSeat ? "You" : entry.name}</Text>
               <Text style={styles.prize}>{prizeText(entry.prize)}</Text>
