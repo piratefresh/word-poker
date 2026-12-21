@@ -20,7 +20,8 @@ export type OfflineAction =
    * Deals the next hand. `sitOut` names seats that keep their place and their Table Stack but
    * are not dealt in: "Sit out next hand", or a seat the table sat out for being idle (STO-1110).
    */
-  | { type: "deal"; sitOut?: readonly PlayerId[] }
+  /** `stakes` changes the blinds from this hand on (a Knockout's rising blinds, §41). */
+  | { type: "deal"; sitOut?: readonly PlayerId[]; stakes?: { readonly smallBlind: number; readonly bigBlind: number } }
   | BettingAction
   | { type: "checkWord"; playerId: PlayerId; submission: WordSubmission }
   | { type: "draftWord"; playerId: PlayerId; submission: WordSubmission }

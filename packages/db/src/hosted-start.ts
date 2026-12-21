@@ -14,6 +14,9 @@ export interface HostedPlan {
   readonly name: string;
   readonly buyIn: HostedTableOptions["buyIn"];
   readonly deal: HostedTableOptions["deal"];
+  readonly format: HostedTableOptions["format"];
+  /** A Knockout's prize split; empty for a cash table. */
+  readonly split: readonly number[];
   readonly code: string | null;
   readonly entries: HostedEntry[];
 }
@@ -23,6 +26,8 @@ interface DueTable {
   name: string;
   buy_in: HostedTableOptions["buyIn"];
   deal: HostedTableOptions["deal"];
+  format?: HostedTableOptions["format"];
+  split?: number[];
   code: string | null;
   opening_key: string | null;
 }
@@ -106,7 +111,10 @@ export async function hostedPlan(orm: MikroORM, key: string): Promise<HostedPlan
      where s.table_id = ? and s.checked_in_at is not null and w.status = 'applied'
      order by s.seat`, [table.id]);
   if (!entries.length) return null;
-  return { id: table.id, name: table.name, buyIn: table.buy_in, deal: table.deal, code: table.code, entries };
+  return {
+    id: table.id, name: table.name, buyIn: table.buy_in, deal: table.deal,
+    format: table.format ?? "cash", split: table.split ?? [], code: table.code, entries,
+  };
 }
 
 /** Publish at most one room, even if a create was delivered twice. */

@@ -29,8 +29,15 @@ describe("hosted tables", () => {
   it("keeps only the schedule settings and never takes the host, status or seats from a client", () => {
     for (const buyIn of [100, 250, 500, 1000, 2500]) {
       const result = validateHostedTable({ ...options, buyIn, host: null, status: "open", seats: 6 }, now);
-      assert.deepEqual(result, { ok: true, options: { ...options, name: "Friday Word Night", buyIn } });
+      assert.deepEqual(result, { ok: true, options: { ...options, name: "Friday Word Night", buyIn, format: "cash", split: [] } });
     }
+  });
+
+  it("takes a Knockout's prize split, and drops a split sent with a cash table (§41)", () => {
+    const knockout = validateHostedTable({ ...options, format: "knockout", split: [70, 30] }, now);
+    assert.deepEqual(knockout.ok && [knockout.options.format, knockout.options.split], ["knockout", [70, 30]]);
+    const cash = validateHostedTable({ ...options, format: "cash", split: [100] }, now);
+    assert.deepEqual(cash.ok && cash.options.split, []);
   });
 
   it("refuses invalid settings, past starts and ambiguous local timestamps", () => {
@@ -38,7 +45,9 @@ describe("hosted tables", () => {
       { name: " " }, { name: "a".repeat(33) }, { buyIn: 5000 }, { buyIn: "500" },
       { visibility: "friends" }, { deal: "wild" }, { startsAt: "not a date" },
       { startsAt: "2026-12-25T15:00:00.000Z" }, { startsAt: "2026-12-25T15:10" },
-      { startsAt: "2027-02-30T15:00:00.000Z" },
+      { startsAt: "2027-02-30T15:00:00.000Z" }, { format: "league" },
+      { format: "knockout" }, { format: "knockout", split: [50, 30] }, { format: "knockout", split: [60, 50, -10] },
+      { format: "knockout", split: [20, 20, 20, 20, 20] }, { format: "knockout", split: [50.5, 49.5] },
     ]) {
       assert.equal(validateHostedTable({ ...options, ...change }, now).ok, false);
     }
