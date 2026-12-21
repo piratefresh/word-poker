@@ -78,6 +78,7 @@ import { useQuests } from "@/lib/quests/quests-provider";
 import { posthog } from "@/lib/analytics/posthog";
 
 import { InviteSheet } from "./invite-sheet";
+import { KnockoutOverlay } from "./knockout-overlay";
 import { SaveProgressSheet } from "./save-progress-sheet";
 import { SeatFriendSheet } from "./seat-friend-sheet";
 import type { GamePlayer } from "@/components/screens/game/game-types";
@@ -117,6 +118,8 @@ export function OnlineFelt({
     setDraft,
     checkWord,
     powers,
+    knockout,
+    heroSeat,
     pickPower,
     usePower,
     endPowerUsed,
@@ -303,7 +306,11 @@ export function OnlineFelt({
         visible={!saveDismissed && showingResults && !!session?.user.isAnonymous}
       />
       {reconnecting || showingResults || waiting !== null ? null : (
-        <SitOutBanner onSitOut={setSitOut} outOfChips={outOfChips} sitOutNext={sitOutNext} sittingOut={sittingOut} />
+        // A knocked-out Knockout seat has no chips to buy: the overlay names its place instead.
+        <SitOutBanner onSitOut={setSitOut} outOfChips={outOfChips && knockout === null} sitOutNext={sitOutNext} sittingOut={sittingOut} />
+      )}
+      {knockout === null || (reconnecting && !knockout.over) ? null : (
+        <KnockoutOverlay covered={showingResults} heroSeat={heroSeat} onLeave={onLeave} standing={knockout} />
       )}
       {reconnecting ? <ReconnectingBanner /> : null}
       {friendSeat && waiting !== null ? (

@@ -1,4 +1,6 @@
-import { blindsFor, hostedTableWindow, type HostedTable } from "@wordpoker/contracts";
+import { blindsFor, hostedTableWindow, isPrizeSplit, type HostedTable, type KnockoutStanding } from "@wordpoker/contracts";
+
+import { formatCoins } from "@/lib/ui/format";
 
 export type HostedTab = "Upcoming" | "Live" | "Mine";
 
@@ -62,4 +64,57 @@ export function utcStart(day: string, time: string): string | null {
   if (!Number.isFinite(date.getTime())) return null;
   const fields = localFields(date);
   return fields.day === day && fields.time === time ? date.toISOString() : null;
+}
+
+/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st. */
+export function ordinal(place: number): string {
+  const teen = place % 100 >= 11 && place % 100 <= 13;
+  const suffix = teen ? "th" : ["th", "st", "nd", "rd"][place % 10] ?? "th";
+  return `${place}${suffix}`;
+}
+
+/** "1st 50% · 2nd 30% · 3rd 20%". */
+export function splitLabel(split: readonly number[]): string {
+  return split.map((share, index) => `${ordinal(index + 1)} ${share}%`).join(" · ");
+}
+
+/** Why a custom prize split can't be scheduled yet, or null when it adds up (§41). */
+export function splitProblem(split: readonly number[]): string | null {
+  if (!split.every((share) => Number.isSafeInteger(share) && share > 0)) {
+    return "Give every paid place a whole percentage above 0.";
+  }
+  const total = split.reduce((sum, share) => sum + share, 0);
+  return isPrizeSplit(split) ? null : `The split adds up to ${total}%. Make it add up to 100% to schedule.`;
+}
+
+/** A Knockout's public standing, checked at the socket boundary before the felt reads it. */
+export function isKnockoutStanding(value: unknown): value is KnockoutStanding {
+  if (!value || typeof value !== "object") return false;
+  const input = value as Partial<KnockoutStanding>;
+  const counts = [input.hand, input.smallBlind, input.bigBlind, input.nextLevelAtHand, input.pool];
+  return counts.every((n) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0) &&
+    Array.isArray(input.split) && input.split.every((share) => typeof share === "number") &&
+    typeof input.over === "boolean" && Array.isArray(input.places) &&
+    input.places.every((entry) => !!entry && typeof entry.seat === "number" && typeof entry.name === "string" &&
+      typeof entry.place === "number" && (entry.prize === null || typeof entry.prize === "number"));
+}
+
+/** What a knocked-out viewer reads: their place, and their Coins once the game is over. */
+export function knockoutOutcome(standing: KnockoutStanding, heroSeat: number | null): string | null {
+  const mine = standing.places.find((entry) => entry.seat === heroSeat);
+  if (!mine) return null;
+  const place = `You finished ${ordinal(mine.place)}.`;
+  if (!standing.over) return `${place} Prizes are paid when the game ends.`;
+  return mine.prize ? `${place} You won ${formatCoins(mine.prize)} Coins.` : `${place} You finished outside the prizes.`;
+}
+
+/** A results row's prize: Coins for a human, nothing for a CPU, "—" outside the prizes. */
+export function prizeText(prize: number | null): string {
+  if (prize === null) return "";
+  return prize > 0 ? `${formatCoins(prize)} Coins` : "—";
+}
+
+/** "Blinds 25/50 · up at hand 9". */
+export function blindLevelLabel(standing: KnockoutStanding): string {
+  return `Blinds ${standing.smallBlind}/${standing.bigBlind} · up at hand ${standing.nextLevelAtHand}`;
 }

@@ -52,6 +52,7 @@ import type {
   WordCheckResult,
   WordRejectionReason,
   WordSubmission,
+  KnockoutStanding,
 } from "@wordpoker/contracts";
 import {
   GAME_EVENTS,
@@ -83,6 +84,7 @@ import {
   type OptimisticPill,
 } from "@/features/table/hero-view";
 import type { PowerView } from "@/features/table/power-view";
+import { isKnockoutStanding } from "@/features/online/hosted/hosted-view";
 
 /** The felt draws 4–6 seats; a smaller table still shows as a four-seat felt with empty places. */
 const MIN_FELT_SEATS = 4;
@@ -165,6 +167,10 @@ export interface OnlineGame {
   checkWord: () => void;
   /** The hero's side of §44's power-ups; `null` at a Classic table and before the first deal. */
   powers: PowerView | null;
+  /** A Knockout table's latest standing (§41), or null at a cash table and before the first one. */
+  knockout: KnockoutStanding | null;
+  /** The hero's seat number, or null before it sits down. */
+  heroSeat: number | null;
   /** Keeps one of the powers the Power Draw offered the hero. */
   pickPower: (powerUpId: PowerUpId) => void;
   /** Uses the hero's held power on one of its private tiles. */
@@ -324,6 +330,7 @@ export function useOnlineGame({
   const [powerEvents, setPowerEvents] = useState<readonly PowerUsedEvent[]>([]);
   const [shownPowerEvents, setShownPowerEvents] = useState<readonly string[]>([]);
   const [inFlight, setInFlight] = useState<PowerCommand | null>(null);
+  const [knockout, setKnockout] = useState<KnockoutStanding | null>(null);
   const inFlightRef = useRef(inFlight);
   useEffect(() => {
     inFlightRef.current = inFlight;
@@ -433,6 +440,9 @@ export function useOnlineGame({
     const offVip = room.onMessage(GAME_EVENTS.vipAwarded, (payload: unknown) => {
       if (isVipAward(payload)) handleVipAward(payload);
     });
+    const offKnockout = room.onMessage(GAME_EVENTS.knockout, (payload: unknown) => {
+      if (isKnockoutStanding(payload)) setKnockout(payload);
+    });
     const offPowerUsed = room.onMessage(GAME_EVENTS.powerUsed, (payload: unknown) => {
       const event = decodePowerUsed(payload);
       if (event === null) return;
@@ -461,6 +471,7 @@ export function useOnlineGame({
       offRejected();
       offPowerUsed();
       offVip();
+      offKnockout();
       room.onReconnect?.remove(resend);
     };
   }, [room]);
@@ -759,6 +770,8 @@ export function useOnlineGame({
     confirmWord,
     checkWord,
     powers,
+    knockout,
+    heroSeat: heroSeatView?.seat ?? null,
     pickPower,
     usePower,
     endPowerUsed,
