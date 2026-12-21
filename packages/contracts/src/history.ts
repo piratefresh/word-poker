@@ -116,11 +116,19 @@ function submission(value: unknown): value is WordSubmission {
 
 function tile(value: unknown): value is Tile {
   if (!object(value) || !text(value.id) || typeof value.letter !== "string" ||
-      !/^[A-Z]$/.test(value.letter) || !integer(value.points, 100)) return false;
+      value.blank !== undefined || !/^[A-Z]$/.test(value.letter) || !integer(value.points, 100)) return false;
   if (value.multiplier !== undefined && value.multiplier !== "double-letter" && value.multiplier !== "triple-letter") return false;
   return value.alternativeLetter === undefined
     ? value.alternativePoints === undefined
     : typeof value.alternativeLetter === "string" && /^[A-Z]$/.test(value.alternativeLetter) && integer(value.alternativePoints, 100);
+}
+
+/** A Wild swap can put a blank in the rack, never in the community or the bag. */
+function privateTile(value: unknown): value is Tile {
+  if (tile(value)) return true;
+  return object(value) && text(value.id) && value.blank === true && value.letter === "?" &&
+    value.points === 0 && value.multiplier === undefined &&
+    value.alternativeLetter === undefined && value.alternativePoints === undefined;
 }
 
 function action(value: unknown): value is RecordedHandAction {
@@ -193,7 +201,7 @@ export function isHandRecord(value: unknown): value is HandRecord {
   const seen = new Set<string>();
   for (const seat of summary.seats) {
     if (!object(seat) || typeof seat.playerId !== "string" || !seatIds.has(seat.playerId) || seen.has(seat.playerId) ||
-        !Array.isArray(seat.privateTiles) || seat.privateTiles.length > 2 || !seat.privateTiles.every(tile) ||
+        !Array.isArray(seat.privateTiles) || seat.privateTiles.length > 2 || !seat.privateTiles.every(privateTile) ||
         (seat.submission !== null && !submission(seat.submission)) ||
         (seat.word !== null && (typeof seat.word !== "string" || !/^[A-Z]{1,32}$/.test(seat.word))) ||
         !integer(seat.score) || !integer(seat.finalStack) ||

@@ -6,6 +6,7 @@ type DbOptions = { orm?: MikroORM; fetch?: typeof fetch };
 /** Each kind and the "user" column that switches it; fixed here, never built from input. */
 const KIND_COLUMN = {
   tableInvite: "notifyTableInvite",
+  hostedTables: "notifyHostedTables",
   friendRequest: "notifyFriendRequest",
   friendOnline: "notifyFriendOnline",
   nudge: "notifyNudge",

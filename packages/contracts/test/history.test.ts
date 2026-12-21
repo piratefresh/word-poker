@@ -47,6 +47,18 @@ function record(): HandRecord {
 }
 
 describe("hand record boundary", () => {
+  it("accepts a zero-point Wild blank only in the rack", () => {
+    const base = record();
+    const blank = { id: "power-1", letter: "?", points: 0, blank: true };
+    const rack = (item: unknown) => ({ ...base, config: { ...base.config, powerUpDeal: "choose3" },
+      summary: { ...base.summary, seats: base.summary.seats.map((seat) => ({ ...seat, privateTiles: [item] })) } });
+    assert.ok(isHandRecord(rack(blank)));
+    for (const invalid of [{ points: 1 }, { blank: false }, { letter: "A" }, { multiplier: "double-letter" }]) {
+      assert.ok(!isHandRecord(rack({ ...blank, ...invalid })));
+    }
+    assert.ok(!isHandRecord({ ...base, summary: { ...base.summary, community: Array(5).fill(blank) } }));
+  });
+
   it("round-trips an unranked offline fold-out and a ranked online split/timeout snapshot", () => {
     const offline = record();
     assert.deepEqual(parseHandRecord(JSON.stringify(offline)), offline);

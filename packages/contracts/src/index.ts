@@ -33,6 +33,25 @@ export {
   type TableStatus,
 } from "./rooms";
 export {
+  CHECK_IN_MS,
+  HOSTED_BUY_INS,
+  HOSTED_CLOSED_CODE,
+  HOSTED_CODE_ALPHABET,
+  HOSTED_CODE_LENGTH,
+  hostedTableWindow,
+  hostedSeatName,
+  isHostedCpu,
+  isHostedCode,
+  isHostedId,
+  isHostedSignupRequest,
+  isHostedTable,
+  validateHostedTable,
+  type HostedSeat,
+  type HostedSignupRequest,
+  type HostedTable,
+  type HostedTableOptions,
+} from "./hosted-tables";
+export {
   DEFAULT_POWER_UP_SETTINGS,
   POWER_DRAW_MS,
   POWER_DRAW_OFFER_COUNT,

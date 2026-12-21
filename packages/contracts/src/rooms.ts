@@ -66,12 +66,11 @@ export const ROOM_NAME_MAX_LENGTH = 32;
  * The blinds a buy-in derives — ADR 0004's 1% / 2% ratios, so 5 / 10, 50 / 100 and 500 / 1,000 on
  * §2's presets. The big blind is the table's minimum bet (§22).
  *
- * Written as `buyIn / 100` rather than `buyIn * 0.01`: a preset is a round hundred, so both
- * divide exactly and no rounding can slip a coin between the blinds a card advertises and the
- * ones the engine enforces.
+ * Ordinary presets divide exactly. A hosted buy-in of 250 also uses 1% / 2%, keeping only
+ * whole chips as required by the table schema, Wallet and hand history.
  */
 export function blindsFor(buyIn: number): { smallBlind: number; bigBlind: number } {
-  return { smallBlind: buyIn / 100, bigBlind: (buyIn * 2) / 100 };
+  return { smallBlind: Math.trunc(buyIn / 100), bigBlind: (buyIn * 2) / 100 };
 }
 
 /** Whether an untrusted value is one of §2's fixed buy-ins. */

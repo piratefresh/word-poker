@@ -31,6 +31,11 @@ describe("eraseAccountData", { skip: !serverUrl && "no TEST_DATABASE_URL or DATA
     await db.execute(`insert into push_token (token, user_id) values ('ta','A'), ('tb','B')`);
     await db.execute(`insert into player_progress (user_id) values ('A'), ('B')`);
     await db.execute(`insert into guest_adoption (guest_id, user_id) values ('G','A')`);
+    await db.execute(`insert into hosted_table (id, name, starts_at, buy_in, deal, visibility, host_id, invite_code)
+      values (?, 'Words', now(), 500, 'off', 'private', 'A', 'TEST2345')`, [online]);
+    await db.execute(`insert into hosted_table_signup (table_id, user_id, interested) values (?, 'A', true), (?, 'B', true)`, [online, online]);
+    await db.execute(`insert into hosted_table_stack (table_id, ref, seat, user_id, amount)
+      values (?, 'paid', 0, 'A', 500), (?, 'cpu:2', 1, null, 500)`, [online, online]);
     await db.execute(`insert into wallet_event (user_id, kind, amount, status) values ('A','welcome',100,'applied'), ('A','quest',5,'pending'), ('B','quest',5,'pending')`);
     await db.execute(`insert into game_session (id, mode, owner_id) values (?, 'online', null), (?, 'offline', 'A')`, [online, offline]);
     for (const [id, session, mode] of [[hand, online, "online"], [offlineHand, offline, "offline"]]) {
@@ -65,6 +70,9 @@ describe("eraseAccountData", { skip: !serverUrl && "no TEST_DATABASE_URL or DATA
     assert.deepEqual(await rows(`select user_id from presence`), [{ user_id: "B" }]);
     assert.deepEqual(await rows(`select user_id from push_token`), [{ user_id: "B" }]);
     assert.deepEqual(await rows(`select user_id from player_progress`), [{ user_id: "B" }]);
+    assert.deepEqual(await rows(`select host_id, house from hosted_table`), [{ host_id: null, house: false }]);
+    assert.deepEqual(await rows(`select user_id from hosted_table_signup`), [{ user_id: "B" }]);
+    assert.deepEqual(await rows(`select ref from hosted_table_stack`), [{ ref: "cpu:2" }]);
   });
 
   it("keeps shared hands with the seat anonymous, and removes offline sessions", async () => {

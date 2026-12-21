@@ -29,6 +29,23 @@ export {
   type WalletEventStatus,
 } from "./entities/index";
 export { closeOrm, getOrm } from "./orm";
+export {
+  createHostedTable,
+  readHostedTables,
+  updateHostedSignup,
+  type HostedRefusal,
+  type HostedSignupResult,
+} from "./hosted-tables";
+export {
+  attachHostedRoom,
+  claimCheckInReminder,
+  claimHostedStart,
+  hostedPlan,
+  type HostedEntry,
+  type HostedPlan,
+  type HostedStart,
+} from "./hosted-start";
+export { finishHostedRoom, openHostedBuyIn, recoverHostedRoom, saveHostedLineup, type HostedStack } from "./hosted-lineup";
 export { assertNotProductionDatabase } from "./production-guard";
 export { DATABASE_POOL, pgConnectionString } from "../mikro-orm.config";
 export {

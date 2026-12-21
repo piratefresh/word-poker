@@ -27,6 +27,7 @@ import {
   type PowerUpId,
 } from "./powers";
 import type { GameRoomMetadata } from "./rooms";
+import type { HostedTableOptions } from "./hosted-tables";
 import type { ShowdownComparison, ShowdownStanding } from "./showdown";
 import type { LetterTile, Tile } from "./tiles";
 import type { TilePlay } from "./words";
@@ -252,7 +253,9 @@ export interface OnlineWordWindow {
 }
 
 /** A table's immutable configuration as projected into the room state. */
-export type GameTableConfig = Omit<GameRoomMetadata, "status">;
+export type GameTableConfig = Omit<GameRoomMetadata, "status" | "buyIn"> & {
+  readonly buyIn: GameRoomMetadata["buyIn"] | HostedTableOptions["buyIn"];
+};
 
 /** A public showdown standing enriched with the resolved word and refusal reason. */
 export interface OnlineStanding extends ShowdownStanding {
@@ -297,6 +300,9 @@ export interface GameTableState {
    * when no deal is scheduled. Set once a hand pays out: results first, then the countdown.
    */
   readonly nextHandAt: number;
+  readonly hosted?: boolean;
+  /** The last player's §29 deadline on the room clock, or zero during normal play. */
+  readonly closesAt?: number;
   readonly seats: readonly OnlineSeatState[];
   readonly betting: RoundChips | null;
   readonly pots: readonly OnlinePot[];

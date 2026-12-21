@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 
 import type { OpenWalletEventInput, SettleWalletEventInput, WalletEventRecord } from "@wordpoker/db";
 
-import { applyWalletChange, createRevenueCatClient, grantWelcome, retryPending, type WalletStore } from "../src/index";
+import { applyPendingWalletChange, applyWalletChange, createRevenueCatClient, grantWelcome, retryPending, type WalletStore } from "../src/index";
 import { balances, fakeFetch, rcError, type Reply } from "./fake-fetch";
 
 interface MemoryStore extends WalletStore {
@@ -69,6 +69,23 @@ function deps(replies: Reply[], store = memoryStore()) {
 }
 
 describe("applyWalletChange", () => {
+  it("uses the reservation's event id across an uncertain debit and matching refund", async () => {
+    const d = deps(["network", balances(750), balances(1000)]);
+    const ref = "hosted:table:entry";
+    const debit = await d.store.openWalletEvent({ userId: "u1", kind: "buy_in", amount: -250, ref });
+    assert.ok(debit);
+    assert.deepEqual(await applyPendingWalletChange(debit, d), { applied: false, reason: "pending" });
+    const credit = await d.store.openWalletEvent({ userId: "u1", kind: "cash_out", amount: 250, ref });
+    assert.ok(credit);
+    assert.deepEqual(await applyPendingWalletChange(credit, d), { applied: false, reason: "pending" });
+    assert.equal(d.requests.length, 1);
+    assert.equal(await retryPending("u1", d), 2);
+    assert.deepEqual(d.requests.map((call) => call.headers["Idempotency-Key"]), [debit.id, debit.id, credit.id]);
+    assert.deepEqual(d.store.rows.map((row) => row.status), ["applied", "applied"]);
+    assert.deepEqual(await applyPendingWalletChange(d.store.rows[1]!, d), { applied: false, reason: "already_recorded" });
+    assert.equal(d.requests.length, 3);
+  });
+
   it("logs, sends the row id as the key, and settles applied with the balance", async () => {
     const d = deps([balances(5000)]);
 

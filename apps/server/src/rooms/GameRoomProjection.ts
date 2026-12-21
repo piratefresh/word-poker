@@ -44,6 +44,8 @@ export interface GameRoomProjectionInput {
   readonly now: number;
   /** When the room deals the next hand on its own; zero when none is scheduled (STO-1110). */
   readonly nextHandAt?: number;
+  readonly hosted?: boolean;
+  readonly closesAt?: number;
 }
 
 export interface PrivateStateInput {
@@ -117,6 +119,8 @@ export class GameRoomProjection {
     const turnOpen = input.game?.betting != null && input.game?.toActIndex != null;
     this.state.turnDeadline = turnOpen ? input.game?.endsAtMs ?? 0 : 0;
     this.state.nextHandAt = input.nextHandAt ?? 0;
+    this.state.hosted = input.hosted ?? false;
+    this.state.closesAt = input.closesAt ?? 0;
   }
 
   private projectSeats(input: GameRoomProjectionInput): void {

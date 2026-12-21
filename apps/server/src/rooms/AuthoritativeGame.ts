@@ -9,6 +9,8 @@ import {
 } from "@wordpoker/game-rules";
 import {
   HAND_RECORD_VERSION,
+  hostedSeatName,
+  isHostedCpu,
   type HandRecord,
   type HandRecordAction,
   type HandRecordSeat,
@@ -39,8 +41,7 @@ export interface AuthoritativePlayer {
   readonly stack: number;
 }
 
-/** Who took an accepted action, as a record logs it. Online tables have no bots. */
-export type HandActionSource = "player" | "timeout" | "disconnect";
+export type HandActionSource = HandRecordAction["source"];
 
 /** One accepted transition of a hand, at the clock reading the room accepted it at. */
 export interface RecordedTransition {
@@ -103,7 +104,7 @@ export class AuthoritativeGame {
       stacks: players.map((player) => ({ playerId: player.playerId, stack: player.stack })),
       dealerSeat,
       turnDurationMs: this.options.turnDurationMs,
-      // Online, every seat is a person: nobody is left out of the draw as a bot.
+      // Hosted opponents draw from the same offers, using the same clock as a person.
       powerUps: { deal: this.options.powerUps.deal },
       ...(sitOut.length === 0 ? {} : { sitOut }),
     });
@@ -182,7 +183,7 @@ export class AuthoritativeGame {
       sessionId: identity.sessionId,
       handNo: state.hand,
       mode: "online",
-      ranked: true,
+      ranked: !dealt.seats.some((seat) => isHostedCpu(seat.id)),
       startedAtMs: settled.startedAtMs,
       endedAtMs: settled.endedAtMs,
       seed: dealt.seed,
@@ -206,7 +207,7 @@ export class AuthoritativeGame {
         return {
           playerId: seat.id,
           userId,
-          name: `Seat ${index + 1}`,
+          name: hostedSeatName(seat.id, index),
           initialStack: seat.stack + seat.committedHand,
           // A seat that sat the hand out with chips (STO-1110) must sit it out on replay too.
           ...(seat.sittingOut && seat.stack > 0 ? { sittingOut: true as const } : {}),

@@ -2,6 +2,7 @@ import { ServerError } from "colyseus";
 
 export interface OnlineAccount {
   readonly userId: string;
+  readonly anonymous?: boolean;
 }
 
 /** Verify against the same Better Auth instance that owns the history API. */
@@ -44,5 +45,5 @@ export async function onlineAccount(token: unknown): Promise<OnlineAccount> {
       typeof body.session.expiresAt !== "string" || !(Date.parse(body.session.expiresAt) > Date.now())) {
     throw new ServerError(401, "Sign in to join an online table.");
   }
-  return { userId: body.user.id };
+  return { userId: body.user.id, ...("isAnonymous" in body.user && body.user.isAnonymous === true && { anonymous: true }) };
 }

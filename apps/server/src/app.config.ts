@@ -43,6 +43,7 @@ const MONITOR_COLUMNS: MonitorOptions["columns"] = [
  */
 import { GameRoom } from "./rooms/GameRoom.js";
 import { HistoryService } from "./history/history-service.js";
+import { startHostedScheduler } from "./hosted-scheduler.js";
 
 /**
  * The listable table. `enableRealtimeListing()` is what makes Colyseus push this room's joins,
@@ -55,6 +56,8 @@ const server = defineServer({
   database,
   beforeListen: async () => {
     const history = await HistoryService.fromEnv();
+    const stopHosted = await startHostedScheduler();
+    if (stopHosted) server.onBeforeShutdown(stopHosted);
     if (history === null) return;
     let running = false;
     const recover = async () => {

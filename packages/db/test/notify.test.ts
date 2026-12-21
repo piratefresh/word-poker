@@ -56,6 +56,15 @@ describe("notifyUsers", { skip: !serverUrl && "no TEST_DATABASE_URL or DATABASE_
     assert.equal(sent.length, 0);
   });
 
+  it("respects the Hosted tables preference independently of ordinary table invites", async () => {
+    await savePushToken("A", "ExponentPushToken[a]", { orm });
+    await sql(`update "user" set "notifyHostedTables" = false, "notifyTableInvite" = true where id = 'A'`);
+    await notifyUsers(["A"], "hostedTables", message, { orm, fetch: fakeFetch() });
+    assert.equal(sent.length, 0);
+    await notifyUsers(["A"], "tableInvite", message, { orm, fetch: fakeFetch() });
+    assert.equal(sent.length, 1);
+  });
+
   it("sends in chunks of 100", async () => {
     for (let i = 0; i < 205; i++) await savePushToken("A", `ExponentPushToken[${i}]`, { orm });
     await notifyUsers(["A"], "tableInvite", message, { orm, fetch: fakeFetch() });

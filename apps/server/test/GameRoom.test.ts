@@ -42,6 +42,7 @@ import type { BuyInResult, TableWallet } from "../src/wallet/table-wallet.js";
 import type { VipAwarder } from "../src/vip/vip-awarder.js";
 import type { VipAward, VipHandFacts } from "@wordpoker/contracts";
 import { createAuthTables, createRunTarget, openRunOrm, serverUrl } from "../../../packages/db/test/run-target.js";
+import { hostedRoomTests } from "./hosted-rooms.js";
 
 // The room draws its deal seed server-side; the explicit `seed` option is honored only behind
 // this gate. The suite boots unseeded rooms too, so only tests that pin a seed need it on.
@@ -174,6 +175,8 @@ describe("GameRoom", () => {
     response.setHeader("content-type", "application/json");
     // `test-session` verifies as a fresh account each join (one seat per account); the others are fixed.
     const id = token === "Bearer test-session" ? `test-account-${(accountCount += 1)}`
+      : token === "Bearer third-session" ? "third-account"
+      : token === "Bearer fourth-session" ? "fourth-account"
       : token === "Bearer second-session" ? "second-account"
       : token === "Bearer same-session" ? "same-account"
       : undefined;
@@ -206,6 +209,8 @@ describe("GameRoom", () => {
     revokedTokens.clear();
     colyseus.sdk.auth.token = "test-session";
   });
+
+  hostedRoomTests(() => colyseus);
 
   describe("authenticated seats", () => {
     it("revalidates the session before a waiting-room friendship write", async () => {

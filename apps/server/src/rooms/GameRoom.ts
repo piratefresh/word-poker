@@ -6,13 +6,17 @@ import {
   GAME_EVENTS,
   FRIEND_REQUEST_MESSAGES,
   GAME_MESSAGES,
+  HOSTED_CLOSED_CODE,
   WAITING_PHASE,
   isGameMessagePayload,
   TABLE_STARTED_MESSAGE,
   WALLET_REFUSED_CODE,
   LOBBY_PLAYER_COLORS,
   SAT_OUT_REMOVED_CODE,
+  MAX_SEATS,
   blindsFor,
+  isBuyInPreset,
+  isHostedId,
   validateRoomCreateOptions,
   type GameRejectionEvent,
   type GameRoomMetadata,
@@ -51,7 +55,6 @@ import {
   vipFactsFromReplay,
   type Dictionary,
   type OfflineState,
-  type SeatPresence,
 } from "@wordpoker/game-rules";
 
 import {
@@ -65,10 +68,11 @@ import {
   type ProjectionBinding,
 } from "./GameRoomProjection.js";
 import { GameRoomState } from "./schema/GameRoomState.js";
+import { HostedSeats, type TablePlayer } from "./hosted-seats.js";
 import { HistoryService } from "../history/history-service.js";
 import { SettlementRecorder } from "../history/settlement-recorder.js";
 import { onlineAccount, type OnlineAccount } from "../auth/online-account.js";
-import { displayName, notifyUsers, requestFriend } from "@wordpoker/db";
+import { attachHostedRoom, displayName, finishHostedRoom, hostedPlan, notifyUsers, requestFriend } from "@wordpoker/db";
 import { serverOrm } from "../database.js";
 import { tableWalletFromEnv, type TableWallet } from "../wallet/table-wallet.js";
 import { vipAwarderFromEnv, type VipAwarder } from "../vip/vip-awarder.js";
@@ -81,26 +85,15 @@ const WALLET_UNAVAILABLE_MESSAGE = "Your coins couldn't be reached. Try again.";
 
 type TableConfig = GameTableConfig;
 
-interface SeatBinding {
-  readonly playerId: string;
+interface SeatBinding extends TablePlayer {
   /** Better Auth account identity; kept server-side and stable during reconnect holds. */
   readonly userId: string;
-  readonly seat: number;
-  publicName: string;
+  readonly walletRef: string;
   client: Client;
-  connected: boolean;
-  present: boolean;
-  tableStack: number;
-  /** Said ready in the waiting room. Cleared every time the table goes back to waiting. */
-  ready: boolean;
-  /** Put away the paid-out hand's results. Cleared whenever the table is off its payout. */
-  seenResults: boolean;
   /** The Table Stack has gone back to the Wallet (§5); set once, so it never goes twice. */
   cashedOut: boolean;
   /** Hands this seat completed here (showdown, or folded after the river): VIP's session count. */
   completedHands: number;
-  /** Continuous play (STO-1110): sitting the next hand out, idle turns, hands sat out in a row. */
-  presence: SeatPresence;
 }
 
 /**
@@ -120,6 +113,7 @@ interface PowerLedgerEntry {
 }
 
 interface RoomKnobs {
+  hostedKey?: unknown;
   seed?: unknown;
   turnDuration?: unknown;
   reconnectSeconds?: unknown;
@@ -143,7 +137,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
   }
 
   /** Where the Wallet comes from; a test swaps in a fake. */
-  static walletFromEnv: () => Promise<TableWallet | null> = tableWalletFromEnv;
+  static walletFromEnv: (hostedTableId?: string) => Promise<TableWallet | null> = tableWalletFromEnv;
   /** Where VIP Points go; a test swaps in a fake. Null awards nothing (STO-1170). */
   static vipFromEnv: () => Promise<VipAwarder | null> = vipAwarderFromEnv;
 
@@ -153,6 +147,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
   private table!: TableConfig;
   private engine?: AuthoritativeGame;
   private readonly bindings = new Map<string, SeatBinding>();
+  private hosted?: HostedSeats;
   /** Cash-outs still being recorded, so shutdown waits on seats already removed too. */
   private readonly cashOuts = new Set<Promise<void>>();
   private vip: VipAwarder | null = null;
@@ -310,6 +305,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
 
   /** The one message the waiting room answers: a seat saying it is (or is no longer) ready. */
   private onReady(client: Client, payload: unknown) {
+    if (this.hosted && !this.hosted.started) return;
     const binding = this.bindings.get(client.sessionId);
     if (binding === undefined || !binding.present || !binding.connected) return;
     if (!this.isPayload(GAME_MESSAGES.ready, payload)) return;
@@ -328,7 +324,10 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     // option the env may supply, and it goes through the same validator as the create's own.
     const smoke = smokeRoomDefaults();
     const named = (rawOptions ?? {}) as RoomKnobs;
-    const validation = validateRoomCreateOptions(
+    const hosted = named.hostedKey === undefined ? null : await this.loadHosted(named.hostedKey);
+    const validation = hosted ? {
+      options: { name: hosted.plan.name, buyIn: hosted.plan.buyIn, maxSeats: MAX_SEATS, powerUps: { deal: hosted.plan.deal } },
+    } : validateRoomCreateOptions(
       named.powerUps === undefined && smoke.powerUps !== undefined
         ? { ...named, powerUps: smoke.powerUps }
         : rawOptions,
@@ -343,7 +342,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     this.maxClients = maxSeats;
     this.dictionary = await loadDictionary();
 
-    const knobs = { ...smoke, ...named };
+    const knobs = hosted ? smoke : { ...smoke, ...named };
     if (
       process.env.WORDPOKER_DETERMINISTIC_SEED === "1" &&
       typeof knobs.seed === "number" &&
@@ -375,8 +374,9 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       this.resultsHoldMs = knobs.resultsHoldMs;
     }
 
-    this.wallet = await GameRoom.walletFromEnv();
+    this.wallet = await GameRoom.walletFromEnv(hosted?.plan.id);
     if (this.wallet === null) {
+      if (hosted) throw new ServerError(WALLET_REFUSED_CODE, WALLET_UNAVAILABLE_MESSAGE);
       console.log(process.env.NODE_ENV === "production"
         ? "wallet: RevenueCat or WORDPOKER_DATABASE_URL is not set; every join at this table is refused"
         : "wallet: RevenueCat or WORDPOKER_DATABASE_URL is not set; seats at this table cost nothing");
@@ -420,34 +420,68 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       },
     });
     this.engine = engine;
+    if (hosted && isHostedId(named.hostedKey)) {
+      // Only the hosted list may advertise this room. Direct joins still require a verified
+      // reservation or an explicit buy-in with the correct table ID and private invitation.
+      await this.setPrivate(true);
+      if (!(await attachHostedRoom(hosted.orm, named.hostedKey, this.roomId))) {
+        throw new ServerError(ErrorCode.APPLICATION_ERROR, "This table is no longer opening.");
+      }
+      this.hosted = hosted;
+      this.autoDispose = false;
+    }
     this.setTimestep(() => this.onTick(), this.tickMs);
     this.project();
     this.publishPhase();
   }
 
-  async onJoin(client: Client, _options: unknown, auth: OnlineAccount) {
-    this.assertSeatOpen();
-    await this.payBuyIn(auth.userId, client.sessionId);
-    let seat: number;
-    try {
-      seat = this.assertSeatOpen();
-    } catch (error) {
-      // The table filled or dealt while the Wallet answered: the buy-in goes straight back.
-      await this.wallet?.cashOut(auth.userId, this.table.buyIn, this.walletRef(client.sessionId));
-      throw error;
+  private async loadHosted(key: unknown): Promise<HostedSeats> {
+    if (process.env.HOSTED_TABLES_ENABLED === "1" && isHostedId(key)) {
+      const orm = await serverOrm();
+      const plan = orm && await hostedPlan(orm, key);
+      if (orm && plan) return new HostedSeats(orm, plan, this.now());
     }
+    throw new ServerError(ErrorCode.APPLICATION_ERROR, "This table is unavailable.");
+  }
+
+  async onJoin(client: Client, options: unknown, auth: OnlineAccount) {
+    const hosted = this.hosted;
+    if (hosted && (hosted.lost || hosted.closing || auth.anonymous)) {
+      throw new ServerError(ErrorCode.APPLICATION_ERROR, "This seat is unavailable.");
+    }
+    const entry = hosted?.waiting.get(auth.userId);
+    if (hosted && !entry && !hosted.canPurchase(options)) {
+      throw new ServerError(ErrorCode.APPLICATION_ERROR, "Open the hosted table to take a seat.");
+    }
+    let seat: number;
+    if (entry) {
+      seat = entry.seat;
+    } else {
+      this.assertSeatOpen();
+      await this.payBuyIn(auth.userId, client.sessionId);
+      try {
+        seat = this.assertSeatOpen();
+      } catch (error) {
+        // The table filled or dealt while the Wallet answered: the buy-in goes straight back.
+        await this.wallet?.cashOut(auth.userId, this.table.buyIn, this.walletRef(client.sessionId));
+        throw error;
+      }
+    }
+    hosted?.waiting.delete(auth.userId);
+    hosted?.removeCpu(seat);
 
     // Engine actions keep using the connection id; history uses the verified account id.
     const binding: SeatBinding = {
       playerId: client.sessionId,
       userId: auth.userId,
+      walletRef: entry?.ref ?? this.walletRef(client.sessionId),
       seat,
       publicName: "A player",
       client,
       connected: true,
       present: true,
       tableStack: this.table.buyIn,
-      ready: false,
+      ready: !!hosted,
       seenResults: false,
       cashedOut: false,
       completedHands: 0,
@@ -461,6 +495,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     this.project();
     this.sendPrivateStateLater(client);
     this.resolvePublicName(binding);
+    if (hosted) this.startWhenReady();
   }
 
   /**
@@ -469,10 +504,15 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
    * into the next one.
    */
   private assertSeatOpen(): number {
+    if (this.hosted && (this.hosted.lost || this.hosted.closing || this.empty() ||
+      (this.hosted.closesAt > 0 && this.now() >= this.hosted.closesAt))) {
+      throw new ServerError(ErrorCode.APPLICATION_ERROR, "This table has closed.");
+    }
     if (this.game !== null && this.game.phase !== "payout") {
       throw new ServerError(ErrorCode.APPLICATION_ERROR, TABLE_STARTED_MESSAGE);
     }
-    const seat = firstFreeSeat(this.bindings, this.maxClients);
+    const seat = this.hosted ? this.hosted.availableSeat([...this.bindings.values()]) :
+      firstFreeSeat(this.bindings, this.maxClients);
     if (seat === null) {
       throw new ServerError(ErrorCode.APPLICATION_ERROR, "the table has no free seat");
     }
@@ -513,17 +553,21 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     if (!binding.cashedOut && binding.completedHands >= VIP_MATCH_MIN_HANDS && this.vip !== null) {
       // Leaving after a full session finishes the match: the +40 (STO-1170), once per seat.
       const vip = this.vip;
-      this.trackVip(vip.match(binding.userId, this.walletRef(binding.playerId)).then(() => {}));
+      this.trackVip(vip.match(binding.userId, binding.walletRef).then(() => {}));
     }
     if (binding.cashedOut || this.wallet === null) return Promise.resolve();
     binding.cashedOut = true;
-    const cashOut = this.wallet.cashOut(binding.userId, binding.tableStack, this.walletRef(binding.playerId));
+    return this.trackCashOut(this.wallet.cashOut(binding.userId, binding.tableStack, binding.walletRef));
+  }
+
+  private trackCashOut(cashOut: Promise<void>): Promise<void> {
     this.cashOuts.add(cashOut);
     void cashOut.finally(() => this.cashOuts.delete(cashOut));
     return cashOut;
   }
 
   onDrop(client: Client, _code: CloseCode) {
+    if (this.hosted?.closing || this.hosted?.lost) return;
     const binding = this.bindings.get(client.sessionId);
     if (binding === undefined) return;
 
@@ -621,7 +665,22 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
 
   /** Nobody left at the table (reconnect holds included): close the room instead of idling. */
   private closeIfEmpty() {
-    if (this.presentBindings().length === 0) void this.drainAndDisconnect();
+    if (this.hosted?.closing) return;
+    // Finish the current hand, including any all-in player who has since left the room.
+    if (this.hosted && this.game && this.game.phase !== "payout") return;
+    if (this.empty()) void this.drainAndDisconnect();
+  }
+
+  private empty(): boolean {
+    return !this.hosted?.waiting.size && ![...this.bindings.values()].some((binding) => binding.present);
+  }
+
+  private refundMissingPlayers(): void {
+    if (!this.hosted || !this.wallet) return;
+    for (const entry of this.hosted.waiting.values()) {
+      this.trackCashOut(this.wallet.cashOut(entry.userId, this.table.buyIn, entry.ref));
+    }
+    this.hosted.waiting.clear();
   }
 
   /**
@@ -630,7 +689,8 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
    */
   private async drainAndDisconnect(): Promise<void> {
     await this.settlements.idle();
-    if (this.presentBindings().length === 0) await this.disconnect();
+    await this.hosted?.idle();
+    if (this.empty()) await this.disconnect();
   }
 
   /**
@@ -643,9 +703,21 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       timer.unref?.();
     });
     this.syncStacks();
+    if (this.hosted?.lost) return this.settlements.idle();
+    if (this.hosted && this.game && this.game.phase !== "payout") {
+      for (const seat of this.game.seats) {
+        const binding = this.bindings.get(seat.id);
+        if (binding) binding.tableStack += seat.committedHand;
+      }
+    }
+    this.refundMissingPlayers();
     for (const binding of this.bindings.values()) void this.cashOut(binding);
+    const hosted = this.hosted;
+    const close = hosted && Promise.all([hosted.idle(), ...this.cashOuts])
+      .then(() => finishHostedRoom(hosted.orm, this.roomId, hosted.started))
+      .catch((error) => console.error("hosted: failed to close table", error));
     return Promise.race([
-      Promise.all([this.settlements?.idle() ?? Promise.resolve(), ...this.cashOuts, ...this.vipAwards]).then(() => {}),
+      Promise.all([close, this.settlements?.idle() ?? Promise.resolve(), ...this.cashOuts, ...this.vipAwards]).then(() => {}),
       giveUp,
     ]);
   }
@@ -659,6 +731,13 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     if (this.game !== null) return;
     // A hand whose record is still undurable is not done with: the deal waits (STO-455).
     if (this.settlements.pending) return;
+    if (this.hosted) {
+      if (this.hosted.waiting.size) return;
+      const humans = [...this.bindings.values()].filter((binding) => binding.present);
+      const active = humans.filter((binding) => binding.tableStack > 0 && !binding.presence.sitOutNext);
+      if (!active.length || !active.every((binding) => binding.ready && binding.connected)) return;
+      this.hosted.start(humans, this.now());
+    }
     const present = this.presentBindings();
     const players = present.filter((binding) => binding.tableStack > 0 && !binding.presence.sitOutNext);
     if (players.length < MIN_PLAYERS) return;
@@ -676,8 +755,11 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     const game = this.game;
     if (game === null || game.phase !== "payout") return;
     // The paid-out hand is not finished with the table until its record is durable (STO-455).
-    if (this.settlements.pending) return;
+    if (this.settlements.pending || this.hosted?.pending) return;
     this.syncStacks();
+    for (const cpu of this.hosted?.cpus.values() ?? []) {
+      if (cpu.tableStack <= 0) this.hosted?.removeCpu(cpu.seat);
+    }
     for (const [playerId, binding] of this.bindings) {
       if (!binding.present) {
         this.bindings.delete(playerId);
@@ -692,7 +774,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       stack: binding.tableStack,
       sitOut: binding.presence.sitOutNext,
     })));
-    if (dealtIn.length < MIN_PLAYERS) {
+    if (dealtIn.length < MIN_PLAYERS || (this.hosted && !dealtIn.some((id) => this.bindings.get(id)?.connected))) {
       this.waitForPlayers();
       this.closeIfEmpty();
       return;
@@ -727,7 +809,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
    * (`deal`: the button steps, the seed steps); a changed one — a seat joined or left — starts a
    * fresh history session from the next seed, the button moving on from where it was.
    */
-  private dealHand(present: readonly SeatBinding[]) {
+  private dealHand(present: readonly TablePlayer[]) {
     const now = this.now();
     const sitOut = present.filter((binding) => binding.presence.sitOutNext).map((binding) => binding.playerId);
     const lineup = present.map((binding) => binding.playerId);
@@ -746,6 +828,7 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     if (dealt !== null) this.nextSeed = handSeed(dealt) + 1;
     this.nextHandAt = 0;
     const satOut = new Set(dealt?.seats.filter((seat) => seat.sittingOut).map((seat) => seat.id) ?? []);
+    for (const cpu of this.hosted?.cpus.values() ?? []) cpu.seenResults = true;
     for (const binding of this.bindings.values()) {
       binding.ready = false;
       binding.seenResults = false;
@@ -760,9 +843,10 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
   }
 
   /** The new lineup's index of the first seat clockwise of the last hand's button (§5). */
-  private nextButton(previous: OfflineState | null, present: readonly SeatBinding[]): number {
+  private nextButton(previous: OfflineState | null, present: readonly TablePlayer[]): number {
     const holder = previous?.seats[previous.dealerSeat]?.id;
-    const from = holder === undefined ? undefined : this.bindings.get(holder)?.seat ?? previous?.dealerSeat;
+    const from = holder === undefined ? undefined : this.bindings.get(holder)?.seat ??
+      this.hosted?.cpus.get(holder)?.seat ?? previous?.dealerSeat;
     if (from === undefined) return 0;
     const next = present.findIndex((binding) => binding.seat > from);
     return next < 0 ? 0 : next;
@@ -819,8 +903,42 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       // STO-455: a failed history write is retried here, off the interactive action path, while
       // the holds below keep the room from advancing past the undurable settlement.
       this.settlements.tick();
+      if (this.hosted?.lost) {
+        void this.disconnect();
+        return;
+      }
+      if (this.hosted && now >= this.hosted.heartbeatAt) this.saveHosted();
       const game = this.game;
-      if (game === null) return;
+      if (game === null) {
+        if (this.hosted?.closesAt && now >= this.hosted.closesAt && !this.hosted.closing) {
+          this.hosted.closing = true;
+          void this.disconnect(HOSTED_CLOSED_CODE);
+          return;
+        }
+        if (this.hosted?.waiting.size && now >= this.hosted.arrivalDeadline) {
+          this.refundMissingPlayers();
+          this.startWhenReady();
+          this.closeIfEmpty();
+        }
+        return;
+      }
+      const move = this.hosted?.nextMove(game, now);
+      if (move) {
+        this.authoritative.dispatch(move, now, "bot");
+        if (move.type === "usePowerUp" && game.phase !== "payout") {
+          const cpu = this.hosted?.cpus.get(move.playerId);
+          if (cpu) {
+            const used: PowerUsedEvent = {
+              handId: game.hand, seat: cpu.seat, powerUpId: move.powerUpId, street: game.phase,
+            };
+            this.broadcast(GAME_EVENTS.powerUsed, used);
+          }
+        }
+        this.syncStacks();
+        this.project();
+        this.sendPrivateStates();
+        return;
+      }
       // §44: nobody is on the clock while the Power Draw is open; its own clock is the deadline.
       const draw = game.powers?.draw;
       if (draw?.status === "open") {
@@ -1035,25 +1153,46 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     if (game === null) return;
 
     for (const seat of game.seats) {
-      const binding = this.bindingFor(seat.id);
+      const binding = this.bindingFor(seat.id) ?? this.hosted?.cpus.get(seat.id);
       if (binding !== undefined) binding.tableStack = seat.stack;
     }
   }
 
   private project() {
+    this.hosted?.updateClosingTime(this.game === null, this.presentBindings(), this.now());
     this.projection.project({
       table: this.table,
       game: this.game,
       bindings: this.projectionBindings(),
       now: this.now(),
       nextHandAt: this.game?.phase === "payout" ? this.nextHandAt : 0,
+      hosted: !!this.hosted,
+      closesAt: this.hosted?.closesAt ?? 0,
     });
+    this.saveHosted();
     this.publishPhase();
   }
 
+  private saveHosted(): void {
+    if (!this.hosted) return;
+    const game = this.game;
+    // A process loss voids an unfinished hand. Do not drop posted blinds or committed bets.
+    const players = this.orderedBindings().map((player) => {
+      const person = this.bindings.get(player.playerId);
+      const seat = game?.seats.find((item) => item.id === player.playerId);
+      return {
+        userId: person?.userId ?? null, ref: person?.walletRef ?? player.playerId, seat: player.seat,
+        amount: seat ? seat.stack + (game?.phase === "payout" ? 0 : seat.committedHand) : player.tableStack,
+      };
+    });
+    const joinable = this.hosted.started && !this.empty() && this.bindings.size < MAX_SEATS &&
+      (game === null || game.phase === "payout");
+    this.hosted.save(this.roomId, players, joinable, this.now());
+  }
+
   private sendPrivateStates() {
-    for (const binding of this.presentBindings()) {
-      if (binding.connected) this.sendPrivateState(binding.client);
+    for (const binding of this.bindings.values()) {
+      if (binding.present && binding.connected) this.sendPrivateState(binding.client);
     }
   }
 
@@ -1087,10 +1226,11 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
   }
 
   private publishPhase() {
-    if (this.table === undefined) return;
+    if (this.table === undefined || this.hosted || !isBuyInPreset(this.table.buyIn)) return;
     const status: RoomPhase = this.game?.phase ?? WAITING_PHASE;
     const metadata: GameRoomMetadata = {
       ...this.table,
+      buyIn: this.table.buyIn,
       status,
       createdAt: this.createdAt,
       players: this.publicPlayers(),
@@ -1157,12 +1297,12 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
     }));
   }
 
-  private presentBindings(): SeatBinding[] {
+  private presentBindings(): TablePlayer[] {
     return this.orderedBindings().filter((binding) => binding.present);
   }
 
-  private orderedBindings(): SeatBinding[] {
-    return [...this.bindings.values()].sort((a, b) => a.seat - b.seat);
+  private orderedBindings(): TablePlayer[] {
+    return [...this.bindings.values(), ...this.hosted?.cpus.values() ?? []].sort((a, b) => a.seat - b.seat);
   }
 }
 

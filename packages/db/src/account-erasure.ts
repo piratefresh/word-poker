@@ -1,7 +1,7 @@
 /**
  * account-erasure.ts — what deleting an account removes (STO-821).
  *
- * Nothing here holds a foreign key to `user`, so each table is named. The player's own rows go.
+ * Clear the player's rows even when the account record itself is removed in a later step.
  * Online hands stay for the others at the table, with this seat anonymous; `player_id` there is a
  * room session id, so it names nobody. `wallet_event` stays as the audit log: once `user` and the
  * RevenueCat customer are gone its id leads nowhere. Only pending rows change, so none is re-sent.
@@ -19,6 +19,9 @@ const ERASURE = [
   `delete from presence where user_id = $1`,
   `delete from table_invite where to_user = $1 or from_user = $1`,
   `delete from nudge where to_user = $1 or from_user = $1`,
+  `delete from hosted_table_signup where user_id = $1`,
+  `delete from hosted_table_stack where user_id = $1`,
+  `update hosted_table set host_id = null where host_id = $1`,
   `delete from push_token where user_id = $1`,
   `delete from quest_progress where user_id = $1`,
   `delete from quest_hand_log where user_id = $1`,

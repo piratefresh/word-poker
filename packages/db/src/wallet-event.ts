@@ -6,7 +6,7 @@
  * not be safe here — inside a transaction Postgres aborts everything after it.
  */
 
-import type { MikroORM } from "@mikro-orm/postgresql";
+import type { MikroORM, Transaction } from "@mikro-orm/postgresql";
 import type { WalletEventKind } from "@wordpoker/contracts";
 
 import type { WalletEventStatus } from "./entities/index";
@@ -94,7 +94,7 @@ async function connection(options: DbOptions) {
  */
 export async function openWalletEvent(
   input: OpenWalletEventInput,
-  options: DbOptions = {},
+  options: DbOptions & { trx?: Transaction } = {},
 ): Promise<WalletEventRecord | null> {
   const db = await connection(options);
   const [row] = await db.execute<WalletEventSqlRow[]>(
@@ -103,6 +103,8 @@ export async function openWalletEvent(
      on conflict do nothing
      returning *`,
     [input.userId, input.kind, input.amount, input.productId ?? null, input.ref ?? null],
+    "all",
+    options.trx,
   );
 
   return row ? toRecord(row) : null;
@@ -119,7 +121,7 @@ export async function settleWalletEvent(
     `update "wallet_event"
         set "status" = ?, "balance_after" = coalesce(?, "balance_after"), "last_error" = ?,
             "attempts" = "attempts" + 1, "updated_at" = now()
-      where "id" = ?`,
+      where "id" = ? and "status" = 'pending'`,
     [input.status, input.balanceAfter ?? null, input.lastError ?? null, id],
   );
 }
