@@ -81,6 +81,14 @@ describe("hand record boundary", () => {
     assert.ok(!isHandRecord(wrong));
   });
 
+  it("accepts a Knockout hand's `format: \"knockout\"` and nothing else there (STO-1325)", () => {
+    const value = record();
+    const marked = (format: unknown) => ({ ...value, config: { ...value.config, format } });
+    assert.ok(isHandRecord(value));
+    assert.ok(isHandRecord(marked("knockout")));
+    assert.ok(!isHandRecord(marked("cash")));
+  });
+
   it("records every reducer action, including drafts, checks, bots, powers and clock/disconnect actions", () => {
     const actions: RecordedHandAction[] = [
       { type: "check", playerId: "hero" }, { type: "call", playerId: "hero" },
@@ -119,6 +127,17 @@ describe("hand record boundary", () => {
     assert.equal(isHistoryPage({ hands: Array(51).fill(hand), cursor: "h1:7", hasMore: true }), false);
     assert.equal(isHistoryCursor("h1:9223372036854775808"), false);
     assert.equal(isHistoryCursor("h1:7"), true);
+  });
+
+  it("marks a Knockout's hands and accepts only a whole place and prize as its result", () => {
+    const input = record();
+    const hand = historyHand({ ...input, config: { ...input.config, format: "knockout" } }, "server-id", "hero");
+    assert.equal(hand.format, "knockout");
+    assert.ok(isHistoryHand({ ...hand, knockoutResult: { place: 2, prize: 375 } }));
+    assert.equal(isHistoryHand({ ...hand, knockoutResult: { place: 0, prize: 375 } }), false);
+    assert.equal(isHistoryHand({ ...hand, knockoutResult: { place: 1, prize: -1 } }), false);
+    assert.equal(isHistoryHand({ ...hand, format: "cash" }), false);
+    assert.equal(historyHand(input, "server-id", "hero").format, undefined);
   });
 
   it("rejects invalid identities, versions, bounds, seat references and ordering", () => {

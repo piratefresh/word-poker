@@ -74,6 +74,19 @@ export {
 } from "./table/continuous-play";
 export type { SeatPresence } from "./table/continuous-play";
 export {
+  KNOCKOUT_HANDS_PER_LEVEL,
+  KNOCKOUT_STARTING_STACK,
+  knockOutAfterHand,
+  knockoutBlinds,
+  knockoutEarns,
+  knockoutOver,
+  knockoutPrizes,
+  leaveKnockout,
+  placeByStack,
+  stillIn,
+} from "./table/knockout";
+export type { KnockoutPlaces } from "./table/knockout";
+export {
   TUTORIAL_HERO,
   TUTORIAL_MAX_RAISE_TO,
   TUTORIAL_PLAYERS,

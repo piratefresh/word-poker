@@ -17,12 +17,16 @@ interface HistoryRow {
   seats: HandRecord["seats"];
   actions: HandRecord["actions"];
   hero_id: string;
+  knockout_place: number | null;
+  knockout_prize: number | null;
 }
 
 // Aggregate the bounded page in two lateral subqueries, avoiding per-hand detail requests.
-const READ = `select h.*, mine.player_id as hero_id, seats.entries as seats, actions.entries as actions
+const READ = `select h.*, mine.player_id as hero_id, seats.entries as seats, actions.entries as actions,
+    k.place as knockout_place, k.prize as knockout_prize
   from game_hand h
   join hand_seat mine on mine.hand_id = h.id and mine.user_id = ?
+  left join knockout_result k on k.session_id = h.session_id and k.user_id = mine.user_id
   join lateral (select jsonb_agg(jsonb_build_object(
     'playerId', s.player_id, 'userId', s.user_id, 'name', s.name, 'initialStack', s.initial_stack
   ) order by s.seat) as entries from hand_seat s where s.hand_id = h.id) seats on true
@@ -33,11 +37,13 @@ const READ = `select h.*, mine.player_id as hero_id, seats.entries as seats, act
 
 function view(row: HistoryRow): HistoryHand {
   // Only the display fields are consumed by the visibility projector.
-  return historyHand({
+  const hand = historyHand({
     ...row, sessionId: row.session_id, handNo: row.hand_no,
     startedAtMs: new Date(row.started_at).getTime(), endedAtMs: new Date(row.ended_at).getTime(),
     dictionaryId: row.dictionary_id,
   }, row.id, row.hero_id);
+  return row.knockout_place === null || row.knockout_prize === null
+    ? hand : { ...hand, knockoutResult: { place: row.knockout_place, prize: row.knockout_prize } };
 }
 
 export async function readHistoryHands(userId: string, cursor: string | null, options: { orm?: MikroORM; limit?: number } = {}): Promise<HistoryPage> {

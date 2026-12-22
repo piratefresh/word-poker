@@ -6,7 +6,7 @@ import type { HistoryHand } from "@wordpoker/contracts";
 import { ChipSprite } from "@/components/chip/chip-sprite";
 import { Pill } from "@/components/ui/pill";
 import { colors, fonts, ledger } from "@/constants/theme";
-import { localHistoryId, type LocalHistoryHand } from "@/lib/history/history-store";
+import { handTableName, localHistoryId, type LocalHistoryHand } from "@/lib/history/history-store";
 import { chipColor, signedChips } from "@/utils/chips";
 import { clock, clockSeconds, dayLabel } from "@/utils/date";
 
@@ -56,7 +56,7 @@ export function HandDetailPage({ row, loading, active, back }: {
               <>
                 <View accessible style={styles.heading}>
                   <Text accessibilityRole="header" style={styles.title}>{`HAND #${hand.handNo}`}</Text>
-                  <Text style={styles.meta}>{`${dayLabel(hand.startedAtMs)} · ${clock(hand.startedAtMs)} · ${hand.tableName ?? (hand.mode === "offline" ? "Practice vs bots" : "Online session")}`}</Text>
+                  <Text style={styles.meta}>{`${dayLabel(hand.startedAtMs)} · ${clock(hand.startedAtMs)} · ${handTableName(hand)}`}</Text>
                 </View>
                 <Text style={[styles.title, { color: chipColor(hero.net, "felt") }]}>{signedChips(hero.net)}</Text>
               </>

@@ -870,7 +870,7 @@ export function reduce(state: OfflineState, action: OfflineAction, nowMs: number
           `deal is only legal once the hand has paid out; the table is at ${where(state)}`,
         );
       }
-      return nextHand(state, nowMs, action.sitOut);
+      return nextHand(state, nowMs, action.sitOut, action.stakes);
     }
 
     case "pickPower":
@@ -1333,7 +1333,12 @@ function nextPhase(phase: RoundPhase): RoundPhase {
  * pay a hand, no hand is dealt: the state is returned with `sessionOver` set, which is the
  * session's end-state (ADR 0002).
  */
-function nextHand(state: OfflineState, nowMs: number, sitOut?: readonly PlayerId[]): OfflineState {
+function nextHand(
+  state: OfflineState,
+  nowMs: number,
+  sitOut?: readonly PlayerId[],
+  stakes: { readonly smallBlind: number; readonly bigBlind: number } = state.stakes,
+): OfflineState {
   if (state.sessionOver) {
     throw new OfflineActionError("the session is over: no seat can be dealt another hand");
   }
@@ -1352,8 +1357,8 @@ function nextHand(state: OfflineState, nowMs: number, sitOut?: readonly PlayerId
     dictionary: state.dictionary,
     wordBuilding: { autoSubmitDrafts: state.autoSubmitDrafts },
     stakes: {
-      smallBlind: state.stakes.smallBlind,
-      bigBlind: state.stakes.bigBlind,
+      smallBlind: stakes.smallBlind,
+      bigBlind: stakes.bigBlind,
       ...(state.restack === undefined ? {} : { startingStack: state.restack }),
     },
     ...(state.restack === undefined ? {} : { restack: true }),

@@ -51,11 +51,14 @@ export interface ResultsActionsProps {
 export interface NextHandProps {
   readonly at: number | null;
   readonly sitOutNext: boolean;
-  readonly onSitOut: (sitOut: boolean) => void;
+  /** Absent where a seat cannot sit out (a Knockout, §41): no toggle shows. */
+  readonly onSitOut?: (sitOut: boolean) => void;
+  /** §41: the game is over, so no hand follows; the primary opens the final standing instead. */
+  readonly last?: boolean;
 }
 
 export function ResultsActions({ clock, ready, replay, nextHand, onDeal, onExit }: ResultsActionsProps): ReactElement {
-  const countdown = countdownLabel(useNextHandCountdown(nextHand?.at ?? null));
+  const countdown = countdownLabel(useNextHandCountdown(nextHand?.last ? null : nextHand?.at ?? null));
   const enter = useAnimatedStyle(() => ({
     opacity: beatProgress(clock, resultsEntrance.cta, resultsEntrance.ctaIn),
   }));
@@ -73,7 +76,7 @@ export function ResultsActions({ clock, ready, replay, nextHand, onDeal, onExit 
         </Host>
 
         <Pressable
-          accessibilityLabel={countdown !== null ? `${countdown}. Deal now` : replay ? `Play another hand, ${replay.requested} of ${replay.total} players want to play again` : "Deal another hand"}
+          accessibilityLabel={nextHand?.last ? "See the final standing" : countdown !== null ? `${countdown}. Deal now` : replay ? `Play another hand, ${replay.requested} of ${replay.total} players want to play again` : "Deal another hand"}
           accessibilityRole="button"
           // A disabled control is a fact about the screen, not only about its paint: the state
           // goes to the accessibility tree as well as to the fill.
@@ -94,13 +97,13 @@ export function ResultsActions({ clock, ready, replay, nextHand, onDeal, onExit 
             style={styles.primaryFill}>
             <View pointerEvents="none" style={styles.primaryInset} />
             <Text style={styles.primaryLabel}>
-              {countdown ?? (replay ? "PLAY ANOTHER" : "DEAL ANOTHER")}
-              {countdown === null && replay ? ` ${replay.requested}/${replay.total}` : ""}
+              {nextHand?.last ? "FINAL STANDING" : countdown ?? (replay ? "PLAY ANOTHER" : "DEAL ANOTHER")}
+              {!nextHand?.last && countdown === null && replay ? ` ${replay.requested}/${replay.total}` : ""}
             </Text>
           </LinearGradient>
         </Pressable>
       </View>
-      {nextHand === undefined ? null : (
+      {nextHand?.onSitOut === undefined ? null : (
         <SitOutToggle onChange={nextHand.onSitOut} sitOutNext={nextHand.sitOutNext} />
       )}
     </Animated.View>

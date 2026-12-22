@@ -27,7 +27,7 @@ import {
   type PowerUpId,
 } from "./powers";
 import type { GameRoomMetadata } from "./rooms";
-import type { HostedTableOptions } from "./hosted-tables";
+import type { HostedTableOptions, KnockoutStanding } from "./hosted-tables";
 import type { ShowdownComparison, ShowdownStanding } from "./showdown";
 import type { LetterTile, Tile } from "./tiles";
 import type { TilePlay } from "./words";
@@ -139,6 +139,8 @@ export interface GameEventMap {
   readonly powerUsed: PowerUsedEvent;
   /** Targeted to one seat after a settled hand: the VIP Points it earned and any tier it reached (STO-1170). */
   readonly vipAwarded: VipAward;
+  /** Broadcast at a Knockout table: places, prizes and blinds, whenever they change (§41). */
+  readonly knockout: KnockoutStanding;
 }
 
 export const GAME_EVENTS = {
@@ -149,6 +151,7 @@ export const GAME_EVENTS = {
   powerSwap: "powerSwap",
   powerUsed: "powerUsed",
   vipAwarded: "vipAwarded",
+  knockout: "knockout",
 } as const satisfies { [Name in keyof GameEventMap]: Name };
 
 /**

@@ -17,7 +17,7 @@ import Animated, {
 import { useReduceMotion } from "@/components/hud/use-reduce-motion";
 import { colors, fonts, ledger } from "@/constants/theme";
 import { useHistory } from "@/lib/history/history-provider";
-import { type HistorySession, sessionName, sessionStatus } from "@/lib/history/history-store";
+import { type HistorySession, knockoutResultLabel, sessionName, sessionStatus } from "@/lib/history/history-store";
 import { useHistorySessions } from "@/lib/history/use-history-pages";
 import { clock, dayLabel } from "@/utils/date";
 
@@ -204,8 +204,9 @@ export function SessionCard({
   const offline = session.latest.hand.mode === "offline";
   const unranked = !session.latest.hand.ranked;
   const name = sessionName(session);
+  const result = knockoutResultLabel(session.latest.hand);
   const largeText = useWindowDimensions().fontScale > 1.3;
-  const label = `View session ${name}, ${dayLabel(session.startedAtMs)}, ${clock(session.startedAtMs)}, ${session.hands} ${session.hands === 1 ? "hand" : "hands"}, ${statusLabel(sessionStatus(session, uploadingSessionId))}${unranked ? ", unranked" : ""}${session.rejected.length ? `, ${session.rejected.length} rejected` : ""}`;
+  const label = `View session ${name}, ${result ? `${result}, ` : ""}${dayLabel(session.startedAtMs)}, ${clock(session.startedAtMs)}, ${session.hands} ${session.hands === 1 ? "hand" : "hands"}, ${statusLabel(sessionStatus(session, uploadingSessionId))}${unranked ? ", unranked" : ""}${session.rejected.length ? `, ${session.rejected.length} rejected` : ""}`;
   return (
     <LedgerCard>
       <Pressable
@@ -220,6 +221,7 @@ export function SessionCard({
         </View>
         <View style={styles.description}>
           <Text style={styles.name}>{name}</Text>
+          {result ? <Text style={styles.meta} testID="history-knockout-result">{result}</Text> : null}
           <Text
             style={styles.meta}
           >{`${dayLabel(session.startedAtMs)} · ${clock(session.startedAtMs)} · ${session.hands} ${session.hands === 1 ? "hand" : "hands"}`}</Text>

@@ -1,11 +1,14 @@
 import { isHostedTable, type HostedTable } from "@wordpoker/contracts";
-import { blindLabel, countdown, hostedTag, hostLine, localFields, tablesForTab, utcStart } from "./hosted-view";
+import {
+  blindLabel, countdown, hostedTag, hostLine, isKnockoutStanding, knockoutOutcome, knockoutPayouts, localFields, ordinal,
+  prizeText, splitLabel, splitProblem, tablesForTab, utcStart, withKnockoutPlaces,
+} from "./hosted-view";
 
 const startsAt = "2030-04-05T12:00:00.000Z";
 const start = Date.parse(startsAt);
 const table: HostedTable = {
   id: "591d9fd2-c188-4e18-9228-d78d33137029", name: "Morning words", buyIn: 250, deal: "off",
-  visibility: "public", hostName: null, hosting: false, startsAt, status: "scheduled", version: 0,
+  visibility: "public", format: "cash", split: [], hostName: null, hosting: false, startsAt, status: "scheduled", version: 0,
   roomId: null, joinable: false, cpuSeats: [], code: null, interestedCount: 0, interested: false, pending: false, seats: [],
   reminder: false, pushStatus: "no-device",
 };
@@ -49,6 +52,7 @@ test("uses the same exact check-in cutoff as the server, down to the final secon
   expect(countdown(startsAt, start - 1)).toBe("00:01");
   expect(countdown(startsAt, start + 1)).toBe("00:00");
   expect(blindLabel(250)).toBe("2/5");
+  expect(blindLabel(250, "knockout")).toBe("10/20");
 });
 
 test("round-trips local schedule inputs and rejects impossible dates and times", () => {
@@ -58,3 +62,55 @@ test("round-trips local schedule inputs and rejects impossible dates and times",
   expect(utcStart("2030-05-01", "24:00")).toBeNull();
   expect(utcStart("2030-05-01", "")).toBeNull();
 });
+
+test("names places and splits the way the Knockout screens print them", () => {
+  expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"]);
+  expect(splitLabel([50, 30, 20])).toBe("1st 50% · 2nd 30% · 3rd 20%");
+});
+
+test("blocks a custom split until whole percentages add up to 100", () => {
+  expect(splitProblem([60, 40])).toBeNull();
+  expect(splitProblem([100])).toBeNull();
+  expect(splitProblem([50, 30])).toBe("The split adds up to 80%. Make it add up to 100% to schedule.");
+  expect(splitProblem([50, 0, 50])).toBe("Give every paid place a whole percentage above 0.");
+  expect(splitProblem([50.5, 49.5])).toBe("Give every paid place a whole percentage above 0.");
+  expect(splitProblem([Number.NaN, 100])).toBe("Give every paid place a whole percentage above 0.");
+});
+
+const standing = {
+  hand: 6, smallBlind: 25, bigBlind: 50, nextLevelAtHand: 9, pool: 1_000, earns: true, split: [70, 30], over: false,
+  places: [{ seat: 2, name: "Seat 3", place: 4, prize: null }],
+};
+
+test("tells a knocked-out viewer their place, and their Coins only once the game ends", () => {
+  expect(isKnockoutStanding(standing)).toBe(true);
+  expect(isKnockoutStanding({ ...standing, places: [{ seat: 2 }] })).toBe(false);
+  expect(knockoutOutcome(standing, 0)).toBeNull();
+  expect(knockoutOutcome(standing, 2)).toBe("You finished 4th. Prizes are paid when the game ends.");
+  const over = { ...standing, over: true, places: [
+    { seat: 0, name: "Seat 1", place: 1, prize: 1_400 },
+    { seat: 1, name: "CPU 2", place: 2, prize: null },
+    { seat: 2, name: "Seat 3", place: 3, prize: 0 },
+  ] };
+  expect(knockoutOutcome(over, 0)).toBe("You finished 1st. You won 1,400 Coins.");
+  expect(knockoutOutcome(over, 2)).toBe("You finished 3rd. You finished outside the prizes.");
+  expect(over.places.map((entry) => prizeText(entry.prize))).toEqual(["1,400 Coins", "", "—"]);
+});
+
+test("shows a Knockout's pool so far and each paid place's Coins, by §41's floor math", () => {
+  expect(knockoutPayouts(250, [50, 30, 20], 0)).toEqual({ pool: 0, places: ["1st 50%", "2nd 30%", "3rd 20%"] });
+  // Two humans on 50/30/20 share 80%: 62.5% and 37.5% of 1,000.
+  expect(knockoutPayouts(500, [50, 30, 20], 2)).toEqual({ pool: 1000, places: ["1st 50% · 625 Coins", "2nd 30% · 375 Coins", "3rd 20%"] });
+  expect(knockoutPayouts(250, [50, 30, 20], 3).places).toEqual(["1st 50% · 375 Coins", "2nd 30% · 225 Coins", "3rd 20% · 150 Coins"]);
+  expect(knockoutPayouts(1000, [100], 4)).toEqual({ pool: 4000, places: ["1st 100% · 4,000 Coins"] });
+});
+
+test("marks every knocked-out seat on the felt with its place, and nobody else", () => {
+  const standing = {
+    hand: 6, smallBlind: 25, bigBlind: 50, nextLevelAtHand: 9, pool: 500, earns: true, split: [50, 30, 20], over: false,
+    places: [{ seat: 2, name: "Bea", place: 4, prize: null }],
+  };
+  const seats = [{ playerId: "a", seat: 0 }, { playerId: "b", seat: 2 }];
+  expect(withKnockoutPlaces([{ id: "a" }, null, { id: "b" }], standing, seats)).toEqual([{ id: "a" }, null, { id: "b", outPlace: 4 }]);
+});
+

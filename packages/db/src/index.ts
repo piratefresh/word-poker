@@ -127,7 +127,7 @@ export async function saveResultsRating(
 export { displayName, recordReferral, referrerOf, paidReferralCount, referralCount, friendCode, userForFriendCode, requestFriend, acceptFriend, removeFriend, friendList, areFriends } from "./friends";
 export { notifyUsers, savePushToken, deletePushToken, type NotificationKind } from "./notify";
 export { beat, goOffline, isOnline, inviteToTable, nudge, takeInvites, PRESENCE_GRACE_MS } from "./presence";
-export { saveHistoryHand, handRecordDigest, HandRecordConflictError } from "./history";
+export { saveHistoryHand, saveKnockoutResults, handRecordDigest, HandRecordConflictError, type KnockoutResult } from "./history";
 export { readHistoryHands, readHistoryHand } from "./history-read";
 export {
   ProofReplayedError,

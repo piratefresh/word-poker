@@ -109,3 +109,34 @@ export async function saveHistoryHand(record: HandRecord, options: { ownerId?: s
   });
   return result;
 }
+
+export interface KnockoutResult {
+  readonly userId: string;
+  readonly place: number;
+  readonly prize: number;
+}
+
+/**
+ * A Knockout's final standing for each human (§41), shown on that session in their history.
+ * Each player's newest hand there gets a fresh insertion cursor, so a client that synced it
+ * before the game ended reads it again, now with the result.
+ */
+export async function saveKnockoutResults(sessionId: string, results: readonly KnockoutResult[], options: { orm?: MikroORM } = {}): Promise<void> {
+  if (results.length === 0) return;
+  const db = (options.orm ?? await getOrm()).em.getConnection();
+  await db.transactional(async (trx: Transaction) => {
+    // The same lock as `saveHistoryHand`: a cursor is never handed out below one already read.
+    await db.execute("select pg_advisory_xact_lock(451)", [], "all", trx);
+    await db.execute(`
+      insert into knockout_result (session_id, user_id, place, prize)
+      select ?, "userId", place, prize from jsonb_to_recordset(?::jsonb) as r("userId" text, place smallint, prize integer)
+      on conflict (session_id, user_id) do update set place = excluded.place, prize = excluded.prize`,
+      [sessionId, JSON.stringify(results)], "run", trx);
+    await db.execute(`
+      update game_hand set insertion_cursor = nextval(pg_get_serial_sequence('game_hand', 'insertion_cursor'))
+       where id in (select distinct on (s.user_id) h.id from game_hand h join hand_seat s on s.hand_id = h.id
+                     where h.session_id = ? and s.user_id in (select r->>'userId' from jsonb_array_elements(?::jsonb) r)
+                     order by s.user_id, h.hand_no desc)`,
+      [sessionId, JSON.stringify(results)], "run", trx);
+  });
+}

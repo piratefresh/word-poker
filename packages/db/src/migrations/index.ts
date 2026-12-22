@@ -26,7 +26,10 @@ import { Migration20261120120000_friends_social } from "./Migration2026112012000
 import { Migration20261125120000_vip } from "./Migration20261125120000_vip";
 import { Migration20261221013500_hosted_tables } from "./Migration20261221013500_hosted_tables";
 import { Migration20261221032400_hosted_reminder } from "./Migration20261221032400_hosted_reminder";
-export { Migration20261221013500_hosted_tables, Migration20261221032400_hosted_reminder };
+import { Migration20261222120000_hosted_knockout } from "./Migration20261222120000_hosted_knockout";
+export { Migration20261221013500_hosted_tables, Migration20261221032400_hosted_reminder, Migration20261222120000_hosted_knockout };
+import { Migration20261223120000_knockout_result } from "./Migration20261223120000_knockout_result";
+export { Migration20261223120000_knockout_result };
 export { Migration20261029120000_table_wallet } from "./Migration20261029120000_table_wallet";
 export { Migration20261030120000_username } from "./Migration20261030120000_username";
 export { Migration20261105120000_tile_sets } from "./Migration20261105120000_tile_sets";
@@ -74,4 +77,6 @@ export const migrations: Constructor<Migration>[] = [
   Migration20261125120000_vip,
   Migration20261221013500_hosted_tables,
   Migration20261221032400_hosted_reminder,
+  Migration20261222120000_hosted_knockout,
+  Migration20261223120000_knockout_result,
 ];

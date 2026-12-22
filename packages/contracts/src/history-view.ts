@@ -5,6 +5,10 @@ export interface HistoryHand {
   readonly id: string;
   readonly sessionId: string;
   readonly tableName?: string;
+  /** A Knockout's hand (§41): its chips are tournament chips, not Coins. */
+  readonly format?: "knockout";
+  /** The viewer's final place and prize Coins, once their Knockout is over; server reads only. */
+  readonly knockoutResult?: { readonly place: number; readonly prize: number };
   readonly handNo: number;
   readonly mode: "online" | "offline";
   readonly ranked: boolean;
@@ -36,6 +40,7 @@ export function historyHand(record: Pick<HandRecord, "sessionId" | "handNo" | "m
   return {
     id, sessionId: record.sessionId, handNo: record.handNo, mode: record.mode,
     ...(record.config?.tableName ? { tableName: record.config.tableName } : {}),
+    ...(record.config?.format ? { format: record.config.format } : {}),
     ranked: record.ranked, startedAtMs: record.startedAtMs, endedAtMs: record.endedAtMs,
     dictionaryId: record.dictionaryId, heroId,
     seats: record.seats.map(({ playerId, userId, name, initialStack }, index) => ({
@@ -65,6 +70,10 @@ export function isHistoryHand(value: unknown): value is HistoryHand {
     !hand.summary || !Array.isArray(hand.summary.community) || !Array.isArray(hand.actions)) return false;
   if (hand.summary.community.length !== 0 && hand.summary.community.length !== 5) return false;
   if (hand.tableName !== undefined && (typeof hand.tableName !== "string" || hand.tableName.length === 0 || hand.tableName.length > 64)) return false;
+  if (hand.format !== undefined && hand.format !== "knockout") return false;
+  const result = hand.knockoutResult;
+  if (result !== undefined && (typeof result !== "object" || result === null ||
+    !Number.isSafeInteger(result.place) || result.place < 1 || !Number.isSafeInteger(result.prize) || result.prize < 0)) return false;
   // Reuse the bounded record validator; display intentionally lacks replay pins and hidden board.
   return isHandRecord({
     ...hand, version: 1, seed: 0, dealerSeat: 0, rulesVersion: "1",

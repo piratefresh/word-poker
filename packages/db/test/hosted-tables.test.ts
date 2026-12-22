@@ -18,7 +18,7 @@ describe("hosted tables", { skip: !serverUrl && "no TEST_DATABASE_URL or DATABAS
   const players = ["A", "B", "C", "D", "E"];
   const options: HostedTableOptions = {
     name: "Friday Word Night", buyIn: 250, deal: "choose3", visibility: "public",
-    startsAt: new Date(Date.now() + 3600_000).toISOString(),
+    format: "cash", split: [], startsAt: new Date(Date.now() + 3600_000).toISOString(),
   };
   before(async () => {
     admin = new Client({ connectionString: serverUrl });
@@ -216,6 +216,25 @@ describe("hosted tables", { skip: !serverUrl && "no TEST_DATABASE_URL or DATABAS
     assert.equal((await view("A", other)).reminder, true);
     await orm.em.getConnection().execute("update hosted_table set starts_at = now() + interval '5 minutes' where id = ?", [tableId]);
     assert.deepEqual((await claimCheckInReminder(orm))?.players, ["B"]);
+  });
+
+  it("round-trips a Knockout's format and prize split from creation to its room plan", async () => {
+    const tableId = await createHostedTable("A", {
+      ...options, format: "knockout", split: [70, 30], startsAt: new Date(Date.now() + 540_000).toISOString(),
+    }, { orm });
+    assert.deepEqual((await view("B", tableId)).split, [70, 30]);
+    assert.equal((await view("B", tableId)).format, "knockout");
+    const result = await updateHostedSignup("A", { tableId, action: "register", version: 0 }, { orm });
+    assert.ok(result.ok && result.event);
+    await settleWalletEvent(result.event.id, { status: "applied" }, { orm });
+    assert.ok((await updateHostedSignup("A", { tableId, action: "check-in", version: 1 }, { orm })).ok);
+    await orm.em.getConnection().execute("update hosted_table set starts_at = now() where id = ?", [tableId]);
+    const claim = await claimHostedStart(orm);
+    assert.ok(claim?.key);
+    const plan = await hostedPlan(orm, claim.key);
+    assert.equal(plan?.format, "knockout");
+    assert.deepEqual(plan?.split, [70, 30]);
+    await assert.rejects(createHostedTable("A", { ...options, format: "knockout", split: [] }, { orm }));
   });
 
   it("claims one reminder for interested and paid players, including a player in both groups only once", async () => {

@@ -284,6 +284,8 @@ Every settled hand the player reports pays XP, once per hand:
 A fold-out win (no reveal) earns the 10 and the 15 but no word points. Hands earn in every
 mode — offline, online, tutorial — and there is no daily cap: a claim's word score is the
 number the client reports, capped by the wire validator so it cannot move XP dishonestly.
+The one exception is a Knockout with only one human (§41): its hands earn no XP and no quest
+progress.
 
 ## Levels
 
