@@ -1,4 +1,4 @@
-import { KNOCKOUT_HANDS_PER_LEVEL, KNOCKOUT_STARTING_STACK, knockoutBlinds } from "@wordpoker/game-rules";
+import { KNOCKOUT_HANDS_PER_LEVEL, KNOCKOUT_STARTING_STACK } from "@wordpoker/game-rules";
 import { MAX_SEATS, hostedTableWindow, type HostedSignupRequest, type HostedTable } from "@wordpoker/contracts";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -29,7 +29,6 @@ function TableFacts({ table, now, busy, onRemind }: {
     : table.status === "done" ? "Finished" : Date.parse(table.startsAt) <= now ? "Opening table…"
       : `Starts in ${countdown(table.startsAt, now)}`;
   const knockout = table.format === "knockout";
-  const opening = knockoutBlinds(1);
   const payouts = knockoutPayouts(table.buyIn, table.split, table.seats.length);
   return (
     <>
@@ -54,7 +53,7 @@ function TableFacts({ table, now, busy, onRemind }: {
         {[
           ["Buy-in", formatCoins(table.buyIn)],
           ["Seats", `${table.seats.length}/${MAX_SEATS}`],
-          ["Blinds", knockout ? `${opening.smallBlind}/${opening.bigBlind}` : blindLabel(table.buyIn)],
+          ["Blinds", blindLabel(table.buyIn, table.format)],
         ].map(([title, value]) => (
           <View key={title} style={[s.card, s.flex, styles.fact]}>
             <Text style={s.label}>{title}</Text>
@@ -66,7 +65,7 @@ function TableFacts({ table, now, busy, onRemind }: {
         <View style={s.card} testID="hosted-knockout-split">
           <Text style={s.label}>Prize split</Text>
           <Text style={s.text} testID="hosted-knockout-pool">
-            Prize pool {table.status === "done" ? "" : "so far "}· {formatCoins(payouts.pool)} Coins ({table.seats.length} × {formatCoins(table.buyIn)})
+            Prize pool {table.status === "scheduled" ? "if everyone checks in " : ""}· {formatCoins(payouts.pool)} Coins ({table.seats.length} × {formatCoins(table.buyIn)})
           </Text>
           {payouts.places.map((place) => <Text key={place} style={s.text}>{place}</Text>)}
           <Text style={s.caption}>Every seat starts on {formatCoins(KNOCKOUT_STARTING_STACK)} chips. Blinds rise every {KNOCKOUT_HANDS_PER_LEVEL} hands. No re-buys. The buy-ins make the prize pool. CPUs never take a prize.</Text>

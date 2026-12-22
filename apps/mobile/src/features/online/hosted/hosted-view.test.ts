@@ -1,6 +1,6 @@
 import { isHostedTable, type HostedTable } from "@wordpoker/contracts";
 import {
-  blindLabel, blindLevelLabel, countdown, hostedTag, hostLine, isKnockoutStanding, knockoutOutcome, knockoutPayouts, localFields, ordinal,
+  blindLabel, countdown, hostedTag, hostLine, isKnockoutStanding, knockoutOutcome, knockoutPayouts, localFields, ordinal,
   prizeText, splitLabel, splitProblem, tablesForTab, utcStart, withKnockoutPlaces,
 } from "./hosted-view";
 
@@ -52,6 +52,7 @@ test("uses the same exact check-in cutoff as the server, down to the final secon
   expect(countdown(startsAt, start - 1)).toBe("00:01");
   expect(countdown(startsAt, start + 1)).toBe("00:00");
   expect(blindLabel(250)).toBe("2/5");
+  expect(blindLabel(250, "knockout")).toBe("10/20");
 });
 
 test("round-trips local schedule inputs and rejects impossible dates and times", () => {
@@ -94,7 +95,6 @@ test("tells a knocked-out viewer their place, and their Coins only once the game
   expect(knockoutOutcome(over, 0)).toBe("You finished 1st. You won 1,400 Coins.");
   expect(knockoutOutcome(over, 2)).toBe("You finished 3rd. You finished outside the prizes.");
   expect(over.places.map((entry) => prizeText(entry.prize))).toEqual(["1,400 Coins", "", "—"]);
-  expect(blindLevelLabel(standing)).toBe("Blinds 25/50 · up at hand 9");
 });
 
 test("shows a Knockout's pool so far and each paid place's Coins, by §41's floor math", () => {

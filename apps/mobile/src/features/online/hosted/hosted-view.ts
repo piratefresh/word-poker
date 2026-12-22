@@ -1,5 +1,5 @@
 import { blindsFor, hostedTableWindow, isPrizeSplit, type HostedTable, type KnockoutStanding } from "@wordpoker/contracts";
-import { knockoutPrizes } from "@wordpoker/game-rules";
+import { knockoutBlinds, knockoutPrizes } from "@wordpoker/game-rules";
 
 import { formatCoins } from "@/lib/ui/format";
 
@@ -37,8 +37,9 @@ export function startLabel(startsAt: string): string {
   return `${day.format(date)} · ${time.format(date)}`;
 }
 
-export function blindLabel(buyIn: number): string {
-  const { smallBlind, bigBlind } = blindsFor(buyIn);
+/** The blinds a table opens on: a cash table's follow its buy-in, a Knockout's start at level one (§41). */
+export function blindLabel(buyIn: number, format: HostedTable["format"] = "cash"): string {
+  const { smallBlind, bigBlind } = format === "knockout" ? knockoutBlinds(1) : blindsFor(buyIn);
   return `${smallBlind}/${bigBlind}`;
 }
 
@@ -113,11 +114,6 @@ export function knockoutOutcome(standing: KnockoutStanding, heroSeat: number | n
 export function prizeText(prize: number | null): string {
   if (prize === null) return "";
   return prize > 0 ? `${formatCoins(prize)} Coins` : "—";
-}
-
-/** "Blinds 25/50 · up at hand 9". */
-export function blindLevelLabel(standing: KnockoutStanding): string {
-  return `Blinds ${standing.smallBlind}/${standing.bigBlind} · up at hand ${standing.nextLevelAtHand}`;
 }
 
 /** §41: each knocked-out seat on the felt carries its place, whoever is watching. */

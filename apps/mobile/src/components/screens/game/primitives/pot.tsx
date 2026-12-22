@@ -5,7 +5,7 @@ import { ArcadeDigits } from "@/components/hud/top-bar/arcade-digits";
 import { colors, fonts, layout } from "@/constants/theme";
 import { webTestID } from "@/lib/ui/web-id";
 
-import type { GamePlayer, GamePot } from "../game-types";
+import type { Blinds, GamePlayer, GamePot } from "../game-types";
 import { seatMetrics } from "../seat-metrics";
 import { PotBowl } from "./pot-bowl";
 
@@ -75,7 +75,7 @@ export function Pot({
   /** Seats, to draw each plate's who-can-win discs. */
   players?: readonly (GamePlayer | null)[];
   /** §30's Blinds: the table's two forced bets, drawn under the pot it opened. */
-  blinds?: { smallBlind: number; bigBlind: number };
+  blinds?: Blinds;
   /** The felt's width: the pot grows with the table by the seats' own factor. Phone size without it. */
   tableWidth?: number;
   tabletop?: boolean;
@@ -90,6 +90,7 @@ export function Pot({
   // Landscape reads the blinds to the right of the chips. A portrait felt sets them small under
   // the plates: beside them, a phone's split pot runs off the felt.
   const blindsBeside = chipsBesidePot && beside;
+  const nextLevel = blinds?.nextLevelAtHand ? ` · UP AT HAND ${blinds.nextLevelAtHand}` : "";
   const plates = pots.length > 0 ? pots : [{ amount, eligible: [] as string[] }];
   // A split pot gives the chip stack's room to its plates, so the layers sit centred on the felt.
   const bowl = tabletop && plates.length === 1 ? (
@@ -147,7 +148,7 @@ export function Pot({
           }]}
           testID="felt-blinds"
         >
-          {`BLINDS $${blinds.smallBlind.toLocaleString()} / $${blinds.bigBlind.toLocaleString()}`}
+          {`BLINDS ${blinds.smallBlind.toLocaleString()} / ${blinds.bigBlind.toLocaleString()}${nextLevel}`}
         </Text>
       ) : null}
     </View>
@@ -216,7 +217,7 @@ export function Pot({
       numberOfLines={1}
       testID="felt-blinds"
     >
-      {`BLINDS ${blinds.smallBlind.toLocaleString()} / ${blinds.bigBlind.toLocaleString()}`}
+      {`BLINDS ${blinds.smallBlind.toLocaleString()} / ${blinds.bigBlind.toLocaleString()}${nextLevel}`}
     </Text>
   ) : null;
   return (

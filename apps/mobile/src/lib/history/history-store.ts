@@ -37,11 +37,11 @@ export function handTableName(hand: HistoryHand): string {
   const name = hand.tableName ?? (hand.mode === "offline" ? "Practice vs bots" : "Online session");
   return hand.format === "knockout" ? `Knockout · ${name}` : name;
 }
-/** A finished Knockout's line on its session: "2nd · +375 Coins", or "4th · no prize". */
+/** A finished Knockout's line on its session: "2nd · 375 Coins prize", or "4th · no prize". */
 export function knockoutResultLabel(hand: HistoryHand): string | null {
   const result = hand.knockoutResult;
   if (!result) return null;
-  return `${ordinal(result.place)} · ${result.prize > 0 ? `+${formatCoins(result.prize)} Coins` : "no prize"}`;
+  return `${ordinal(result.place)} · ${result.prize > 0 ? `${formatCoins(result.prize)} Coins prize` : "no prize"}`;
 }
 
 export interface SessionCursor { endedAtMs: number; sessionId: string }

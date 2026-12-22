@@ -1,6 +1,8 @@
 /**
- * A Knockout table's own surfaces over the felt (§41, STO-1321, STO-1324): the blind level, the
- * viewer's finishing place once knocked out, and every seat's place and prize once the game ends.
+ * A Knockout table's own surfaces over the felt (§41, STO-1321, STO-1324): a check before a seat
+ * still in leaves (leaving knocks it out; a dropped connection does not), the viewer's finishing
+ * place once knocked out, and every seat's place and prize once the game ends. The blind level
+ * rides on the pot's blinds line.
  * Watching needs nothing else: a knocked-out seat simply sits at 0 chips while the felt plays on.
  */
 
@@ -10,18 +12,37 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { GameButton } from "@/components/ui/game-button";
 import { colors, fonts, fontSize, palette, radius, spacing } from "@/constants/theme";
-import { blindLevelLabel, knockoutOutcome, ordinal, prizeText } from "@/features/online/hosted/hosted-view";
+import { knockoutOutcome, ordinal, prizeText } from "@/features/online/hosted/hosted-view";
 
-export function KnockoutOverlay({ standing, heroSeat, covered, onLeave }: {
+export function KnockoutOverlay({ standing, heroSeat, covered, onLeave, confirmingLeave = false, onStay }: {
   standing: KnockoutStanding;
   heroSeat: number | null;
-  /** Another surface (the hand's results) is up: show only the blind level until it closes. */
+  /** Another surface (the hand's results) is up: hold the outcome cards until it closes. */
   covered: boolean;
   onLeave: () => void;
+  /** The viewer, still in, asked to leave: confirm first, as leaving knocks them out. */
+  confirmingLeave?: boolean;
+  onStay?: () => void;
 }) {
   const [watching, setWatching] = useState(false);
   const outcome = knockoutOutcome(standing, heroSeat);
   const places = [...standing.places].sort((a, b) => a.place - b.place || a.seat - b.seat);
+
+  if (confirmingLeave) {
+    return (
+      <View accessibilityViewIsModal style={styles.scrim} testID="knockout-confirm-leave">
+        <View style={styles.card}>
+          <Text accessibilityRole="header" style={styles.title}>LEAVE THE KNOCKOUT?</Text>
+          <Text style={styles.text}>Leaving knocks you out now, and you can’t come back. If you only lose connection, your seat is held.</Text>
+          <View style={styles.buttons}>
+            <GameButton label="STAY" onPress={onStay ?? (() => {})} style={styles.button}
+              testID="knockout-stay" variant="dark" />
+            <GameButton label="LEAVE" onPress={onLeave} style={styles.button} testID="knockout-leave" variant="gold" />
+          </View>
+        </View>
+      </View>
+    );
+  }
 
   if (!covered && standing.over) {
     return (
@@ -59,12 +80,7 @@ export function KnockoutOverlay({ standing, heroSeat, covered, onLeave }: {
     );
   }
 
-  if (standing.over) return null;
-  return (
-    <View pointerEvents="none" style={styles.level} testID="knockout-level">
-      <Text style={styles.levelText}>{blindLevelLabel(standing)}</Text>
-    </View>
-  );
+  return null;
 }
 
 const styles = StyleSheet.create({
@@ -93,14 +109,4 @@ const styles = StyleSheet.create({
   prize: { color: colors.goldHi, fontFamily: fonts.monoBold, fontSize: fontSize.small },
   buttons: { flexDirection: "row", gap: spacing.xs },
   button: { flex: 1 },
-  level: {
-    alignSelf: "center",
-    backgroundColor: colors.surfaceStrong,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    position: "absolute",
-    top: spacing.xxxl,
-  },
-  levelText: { color: colors.textDim, fontFamily: fonts.mono, fontSize: fontSize.caption, letterSpacing: 1 },
 });

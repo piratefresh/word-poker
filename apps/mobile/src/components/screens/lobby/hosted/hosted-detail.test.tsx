@@ -33,7 +33,7 @@ test("an open Knockout shows its format, prize pool, per-place Coins and the one
   mockTable = KNOCKOUT;
   const view = await render(<HostedDetail lookup={{ tableId: KNOCKOUT.id }} back={() => {}} />);
   expect(view.getByText(/^Knockout · Classic · Public$/)).toBeTruthy();
-  expect(view.getByTestId("hosted-knockout-pool")).toHaveTextContent("Prize pool so far · 750 Coins (3 × 250)");
+  expect(view.getByTestId("hosted-knockout-pool")).toHaveTextContent("Prize pool · 750 Coins (3 × 250)");
   expect(view.getByText("1st 50% · 375 Coins")).toBeTruthy();
   expect(view.getByText("2nd 30% · 225 Coins")).toBeTruthy();
   expect(view.getByText("3rd 20% · 150 Coins")).toBeTruthy();

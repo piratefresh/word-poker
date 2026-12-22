@@ -659,7 +659,11 @@ export function useOnlineGame({
   const game = useMemo(() => {
     const base = hero?.game ?? null;
     return base === null || knockout === null || view === null
-      ? base : { ...base, players: withKnockoutPlaces(base.players, knockout, view.seats) };
+      ? base : {
+        ...base,
+        players: withKnockoutPlaces(base.players, knockout, view.seats),
+        blinds: { ...base.blinds, nextLevelAtHand: knockout.over ? undefined : knockout.nextLevelAtHand },
+      };
   }, [hero, knockout, view]);
 
   // The paid-out hand as the results screen draws it, off the room's own reveal. Live only while

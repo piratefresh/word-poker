@@ -29,7 +29,6 @@ test("a knocked-out viewer sees their place and can keep watching or leave", asy
 
   await fireEvent.press(view.getByTestId("knockout-watch"));
   expect(view.queryByTestId("knockout-out")).toBeNull();
-  expect(view.getByText("Blinds 50/100 · up at hand 17")).toBeTruthy();
 });
 
 test("the final results list every seat by place, with Coins for humans and none for CPUs", async () => {
@@ -48,8 +47,20 @@ test("the final results list every seat by place, with Coins for humans and none
   expect(onLeave).toHaveBeenCalledTimes(1);
 });
 
-test("while the hand's results cover the felt, only the blind level shows", async () => {
+test("while the hand's results cover the felt, the outcome card waits", async () => {
   const view = await render(<KnockoutOverlay standing={BASE} heroSeat={0} covered onLeave={() => {}} />);
   expect(view.queryByTestId("knockout-out")).toBeNull();
-  expect(view.getByTestId("knockout-level")).toBeTruthy();
+});
+
+test("a seat still in confirms before leaving, and can stay", async () => {
+  const onLeave = jest.fn();
+  const onStay = jest.fn();
+  const view = await render(
+    <KnockoutOverlay standing={BASE} heroSeat={0} covered={false} confirmingLeave onLeave={onLeave} onStay={onStay} />,
+  );
+  expect(view.getByText("LEAVE THE KNOCKOUT?")).toBeTruthy();
+  await fireEvent.press(view.getByTestId("knockout-stay"));
+  expect(onStay).toHaveBeenCalledTimes(1);
+  await fireEvent.press(view.getByTestId("knockout-leave"));
+  expect(onLeave).toHaveBeenCalledTimes(1);
 });

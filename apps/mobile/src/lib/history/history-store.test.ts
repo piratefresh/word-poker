@@ -115,6 +115,6 @@ test("names a Knockout's hands and reads its final place and prize", () => {
   expect(handTableName(hand)).toBe("Friday words");
   expect(handTableName({ ...hand, format: "knockout" })).toBe("Knockout · Friday words");
   expect(knockoutResultLabel(hand)).toBeNull();
-  expect(knockoutResultLabel({ ...hand, knockoutResult: { place: 2, prize: 375 } })).toBe("2nd · +375 Coins");
+  expect(knockoutResultLabel({ ...hand, knockoutResult: { place: 2, prize: 375 } })).toBe("2nd · 375 Coins prize");
   expect(knockoutResultLabel({ ...hand, knockoutResult: { place: 4, prize: 0 } })).toBe("4th · no prize");
 });

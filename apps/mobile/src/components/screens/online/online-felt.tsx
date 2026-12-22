@@ -130,6 +130,11 @@ export function OnlineFelt({
   const balance = useBalanceView(
     game === null ? null : `${game.handId}:${game.phase === "payout" ? "paid" : "live"}`,
   );
+  // §41: leaving knocks a Knockout seat out for good, so a seat still in confirms first.
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
+  const stillInKnockout = knockout !== null && !knockout.over && heroSeat !== null
+    && !knockout.places.some((entry) => entry.seat === heroSeat);
+  const leave = stillInKnockout ? () => setConfirmingLeave(true) : onLeave;
   // The signed-out chip is the one balance control, and its tap is the way in.
   const goToSignIn = useCallback(() => router.push("/sign-in"), []);
   // §44's held power, from the chip to the confirm: the rack waits for a tile while choosing.
@@ -177,7 +182,7 @@ export function OnlineFelt({
           balance={balance}
           game={game}
           onPickCommunityTile={power.tablePick}
-          onBack={onLeave}
+          onBack={leave}
           onBalancePress={goToSignIn}
           onSeatPress={session?.user.isAnonymous ? undefined : (player) => {
             if (!player.isHero && !isHostedCpu(player.id)) setFriendSeat(player);
@@ -262,7 +267,7 @@ export function OnlineFelt({
               )
             }
             onAllIn={allIn}
-            onBack={onLeave}
+            onBack={leave}
             onBalancePress={goToSignIn}
             onBet={wager}
             onCheckOrCall={submitWord}
@@ -295,7 +300,7 @@ export function OnlineFelt({
           onDeal={() => {
             room.send(GAME_MESSAGES.resultsSeen);
           }}
-          onExit={onLeave}
+          onExit={leave}
           nextHand={{ at: nextHandAt, sitOutNext, ...(knockout === null ? { onSitOut: setSitOut } : {}) }}
           replay={replay ?? undefined}
           review={reviewOf(powers?.review, game)}
@@ -311,7 +316,8 @@ export function OnlineFelt({
         <SitOutBanner onSitOut={setSitOut} outOfChips={outOfChips} sitOutNext={sitOutNext} sittingOut={sittingOut} />
       )}
       {knockout === null || (reconnecting && !knockout.over) ? null : (
-        <KnockoutOverlay covered={showingResults} heroSeat={heroSeat} onLeave={onLeave} standing={knockout} />
+        <KnockoutOverlay confirmingLeave={confirmingLeave && stillInKnockout} covered={showingResults} heroSeat={heroSeat}
+          onLeave={onLeave} onStay={() => setConfirmingLeave(false)} standing={knockout} />
       )}
       {reconnecting ? <ReconnectingBanner /> : null}
       {friendSeat && waiting !== null ? (

@@ -87,7 +87,7 @@ export function HostForm({ back, scheduled }: HostFormProps) {
               onPress={() => setBuyIn(stake)} testID={`hosted-stake-${stake}`} />
           ))}
         </View>
-        <Text style={s.caption}>{MAX_SEATS} seats · Blinds {blindLabel(buyIn)}</Text>
+        <Text style={s.caption}>{MAX_SEATS} seats · Blinds {blindLabel(buyIn, format)}</Text>
       </View>
       <View style={s.group}>
         <Text style={s.label}>Who can join</Text>

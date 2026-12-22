@@ -23,7 +23,7 @@ function TableCard({ table, now }: { table: HostedTable; now: number }) {
   const start = startLabel(table.startsAt);
   const buyIn = formatCoins(table.buyIn);
   const seats = `${table.seats.length}/${MAX_SEATS}`;
-  const blinds = blindLabel(table.buyIn);
+  const blinds = blindLabel(table.buyIn, table.format);
   const mode = `${table.format === "knockout" ? "Knockout · " : ""}${table.deal === "off" ? "Classic" : "Wild"}`;
   return (
     <Pressable accessibilityRole="button" testID={`hosted-table-${table.id}`} id={webTestID(`hosted-table-${table.id}`)}
