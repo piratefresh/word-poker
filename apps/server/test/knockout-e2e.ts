@@ -19,7 +19,7 @@ import { boot, type ColyseusTestServer } from "@colyseus/testing";
 import type { MikroORM } from "@mikro-orm/postgresql";
 import { Client as PgClient } from "pg";
 import {
-  DEFAULT_PRIZE_SPLIT, GAME_EVENTS, GAME_MESSAGES, HOSTED_CLOSED_CODE, type KnockoutStanding, type OnlineBettingAction,
+  DEFAULT_PRIZE_SPLIT, GAME_EVENTS, GAME_MESSAGES, KNOCKOUT_OVER_CODE, type KnockoutStanding, type OnlineBettingAction,
 } from "@wordpoker/contracts";
 import {
   closeOrm, createHostedTable, readHostedTables, updateHostedSignup,
@@ -237,8 +237,14 @@ const checkOrFold: Policy = (game, index) =>
   }
 
   /** The results countdown runs out: an ended Knockout closes its table. */
+  /** The ended game holds its final standing up, then closes once the hold has run out. */
   function close(room: GameRoom) {
-    if (!room["hosted"]!.closing) room["autoDeal"]();
+    if (!room["hosted"]!.closing) {
+      room["autoDeal"]();
+      assert.equal(room["hosted"]!.closing, false, "the final standing stays up first");
+      room["knockoutClosesAt"] = 1;
+      room["autoDeal"]();
+    }
     assert.equal(room["hosted"]!.closing, true);
   }
 
@@ -303,7 +309,7 @@ const checkOrFold: Policy = (game, index) =>
     close(table.room);
     await until(async () => await status(table.tableId) === "done", "the table closes as done");
     await until(() => table.clients.every((client) => table.leaves.has(client)), "both clients are let go");
-    assert.deepEqual(table.clients.map((client) => table.leaves.get(client)), [HOSTED_CLOSED_CODE, HOSTED_CLOSED_CODE]);
+    assert.deepEqual(table.clients.map((client) => table.leaves.get(client)), [KNOCKOUT_OVER_CODE, KNOCKOUT_OVER_CODE]);
     // The results each player was shown: everyone placed, prizes add up to the pool.
     for (const client of table.clients) {
       const last = table.standings.get(client)!.at(-1)!;

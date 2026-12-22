@@ -7,6 +7,8 @@ import {
   FRIEND_REQUEST_MESSAGES,
   GAME_MESSAGES,
   HOSTED_CLOSED_CODE,
+  KNOCKOUT_OVER_CODE,
+  KNOCKOUT_OVER_HOLD_MS,
   hostedSeatName,
   WAITING_PHASE,
   isGameMessagePayload,
@@ -174,6 +176,8 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
   private resultsHoldMs = RESULTS_HOLD_MS;
   /** When the paid-out hand gives way to the next deal (STO-1110); zero when none is scheduled. */
   private nextHandAt = 0;
+  /** §41: when a finished Knockout closes; zero until it is over and its last hand is put away. */
+  private knockoutClosesAt = 0;
   /** The seed a fresh hand 1 is dealt from, stepped past every hand dealt so no deal repeats. */
   private nextSeed = 1;
   /** Power commands already answered, by `${playerId}:${actionId}`. Pruned as hands go by. */
@@ -836,7 +840,8 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
 
   /**
    * §41's next deal: the seats still in, unless the game is over or no human still in is
-   * connected (then it ends here, by stack). An ended game closes the table: no next hand.
+   * connected (then it ends here, by stack). An ended game deals no next hand: the table stays
+   * up for `KNOCKOUT_OVER_HOLD_MS` so every seat sees the final standing, then closes.
    */
   private knockoutDeal(): void {
     const knockout = this.knockout!;
@@ -848,8 +853,11 @@ export class GameRoom extends Room<{ state: GameRoomState; metadata: GameRoomMet
       this.dealHand(this.presentBindings());
       return;
     }
+    const now = this.now();
+    this.knockoutClosesAt ||= now + KNOCKOUT_OVER_HOLD_MS;
+    if (now < this.knockoutClosesAt || this.hosted!.closing) return;
     this.hosted!.closing = true;
-    void this.disconnect(HOSTED_CLOSED_CODE);
+    void this.disconnect(KNOCKOUT_OVER_CODE);
   }
 
   /**

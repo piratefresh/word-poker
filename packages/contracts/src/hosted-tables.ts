@@ -5,6 +5,10 @@ export const HOSTED_BUY_INS = [100, 250, 500, 1_000, 2_500] as const;
 export const CHECK_IN_MS = 10 * 60_000;
 /** §29: nobody joined the last player within a minute. */
 export const HOSTED_CLOSED_CODE = 4404;
+/** §41: the Knockout is over and its final standing has been up for a minute. */
+export const KNOCKOUT_OVER_CODE = 4405;
+/** §41: how long a finished Knockout stays open so every seat sees the final standing. */
+export const KNOCKOUT_OVER_HOLD_MS = 60_000;
 export const HOSTED_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 export const HOSTED_CODE_LENGTH = 8;
 

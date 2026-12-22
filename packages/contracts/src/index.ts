@@ -41,6 +41,8 @@ export {
   type KnockoutStanding,
   HOSTED_BUY_INS,
   HOSTED_CLOSED_CODE,
+  KNOCKOUT_OVER_CODE,
+  KNOCKOUT_OVER_HOLD_MS,
   HOSTED_CODE_ALPHABET,
   HOSTED_CODE_LENGTH,
   hostedTableWindow,

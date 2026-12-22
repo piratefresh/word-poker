@@ -132,6 +132,7 @@ export function OnlineFelt({
   );
   // §41: leaving knocks a Knockout seat out for good, so a seat still in confirms first.
   const [confirmingLeave, setConfirmingLeave] = useState(false);
+  const [standingShown, setStandingShown] = useState(false);
   const stillInKnockout = knockout !== null && !knockout.over && heroSeat !== null
     && !knockout.places.some((entry) => entry.seat === heroSeat);
   const leave = stillInKnockout ? () => setConfirmingLeave(true) : onLeave;
@@ -159,8 +160,10 @@ export function OnlineFelt({
   });
 
   const reconnecting = connection === "reconnecting";
+  // §41: no hand follows a Knockout's last one, so its results card gives way to the final standing.
+  const lastHand = knockout?.over === true;
   // Between hands (the hero has put the results away), the felt waits on the room's own deal.
-  const countdown = countdownLabel(useNextHandCountdown(nextHandAt));
+  const countdown = countdownLabel(useNextHandCountdown(lastHand ? null : nextHandAt));
   const betweenHands = nextHandAt !== null;
   const submitWord = useCallback(() => {
     if (game?.wordSubmission !== null && game?.wordSubmission !== undefined) {
@@ -187,7 +190,7 @@ export function OnlineFelt({
           onSeatPress={session?.user.isAnonymous ? undefined : (player) => {
             if (!player.isHero && !isHostedCpu(player.id)) setFriendSeat(player);
           }}
-          waiting={betweenHands ? {
+          waiting={lastHand ? { stamp: "KNOCKOUT OVER", controls: null } : betweenHands ? {
             stamp: countdown ?? "NEXT HAND SOON",
             controls: knockout === null ? <SitOutToggle onChange={setSitOut} sitOutNext={sitOutNext} /> : null,
           } : {
@@ -290,7 +293,8 @@ export function OnlineFelt({
       </WordBuilder>
     );
 
-  const showingResults = waiting === null && results !== null && !celebratingWin && !xp.holding;
+  const showingResults = waiting === null && results !== null && !celebratingWin && !xp.holding
+    && !(lastHand && standingShown);
 
   return (
     <View style={styles.root}>
@@ -298,10 +302,11 @@ export function OnlineFelt({
       {showingResults ? (
         <ResultsScreen
           onDeal={() => {
+            if (lastHand) setStandingShown(true);
             room.send(GAME_MESSAGES.resultsSeen);
           }}
           onExit={leave}
-          nextHand={{ at: nextHandAt, sitOutNext, ...(knockout === null ? { onSitOut: setSitOut } : {}) }}
+          nextHand={{ at: nextHandAt, sitOutNext, last: lastHand, ...(knockout === null ? { onSitOut: setSitOut } : {}) }}
           replay={replay ?? undefined}
           review={reviewOf(powers?.review, game)}
           snapshot={results}
