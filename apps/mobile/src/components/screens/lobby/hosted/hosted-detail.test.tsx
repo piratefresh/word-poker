@@ -13,6 +13,7 @@ jest.mock("@/features/online/hosted/hosted-client", () => ({ changeSignup: jest.
 jest.mock("@/features/online/room-session", () => ({ joinTable: jest.fn(), useRoomSession: () => ({ status: "idle" }) }));
 jest.mock("@/lib/quests/quests-provider", () => ({ useQuests: () => ({ refreshCoins: jest.fn(), coins: 1000 }) }));
 jest.mock("./private-invites", () => ({ PrivateInvites: () => null }));
+jest.mock("./hosted-reminder", () => ({ HostedReminder: () => null }));
 jest.mock("expo-router", () => ({ router: { replace: jest.fn() } }));
 jest.mock("react-native-safe-area-context", () =>
   jest.requireActual<{ default: unknown }>("react-native-safe-area-context/jest/mock").default,
@@ -25,6 +26,7 @@ const KNOCKOUT: HostedTable = {
   buyIn: 250, visibility: "public", deal: "off", format: "knockout", split: [50, 30, 20],
   hostName: "Bea", hosting: false, code: null, status: "open", roomId: "room-1", joinable: true, cpuSeats: [3, 4, 5],
   seats: [seat(0, "Bea"), seat(1, "Cal"), seat(2, "Dee")], interestedCount: 4, interested: false, pending: false, version: 0,
+  reminder: false, pushStatus: "enabled",
 };
 
 test("an open Knockout shows its format, prize pool, per-place Coins and the one-player rule, with no Join", async () => {
