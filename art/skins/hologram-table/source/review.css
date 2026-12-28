@@ -1,0 +1,359 @@
+/* The panel, metal keys and chips are Blender bakes. All labels and targets
+   remain native HTML and follow the captured board, including after rotation. */
+#resultContent.revised {
+  padding-top: var(--edge);
+  overflow: clip;
+  overflow-anchor: none;
+  background: #160b18;
+}
+#resultContent.revised #resultSheet {
+  position: absolute;
+  inset: 0 auto auto 0;
+  mask-image: linear-gradient(#000 calc(var(--edge) + 22px), transparent calc(var(--edge) + 135px));
+}
+#afterHand {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  isolation: isolate;
+  padding: 6px 12px 10px;
+  row-gap: 8px;
+  color: #fff3dc;
+  font-size: 14px;
+}
+#afterglow {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 13%, #ba3c2138, #630e2621 50%, transparent 76%);
+}
+#afterHand button, .rating-chip {
+  user-select: none;
+  -webkit-user-select: none;
+}
+#dealOptions {
+  width: 356px;
+  display: grid;
+  grid-template-columns: 142px 1fr;
+  grid-template-rows: 16px 54px 48px;
+  gap: 5px 6px;
+  align-self: center;
+}
+#handSummary {
+  display: flex;
+  align-items: center;
+  grid-column: 1 / -1;
+  gap: 9px;
+  justify-content: center;
+  font: 600 10px/16px Rubik,sans-serif;
+  letter-spacing: .085em;
+  text-transform: uppercase;
+  color: #ffdba7;
+}
+#handSummary::before, #handSummary::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #c67244);
+}
+#handSummary::after { transform: scaleX(-1) }
+#handSummary i {
+  width: 4px;
+  height: 4px;
+  transform: rotate(45deg);
+  background: #ff9950;
+}
+#dealOptions button {
+  position: relative;
+  isolation: isolate;
+  border-radius: 10px;
+  font-weight: 600;
+  gap: 6px;
+  text-shadow: 0 1.5px 1px #1e0510;
+}
+#dealOptions button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: solid transparent;
+  border-width: 17px 20px;
+  border-image: url("@BUTTON@") 68 80 fill;
+}
+#dealOptions button svg {
+  width: 17px;
+  color: #ffca83;
+  height: 17px;
+  stroke-width: 2.1;
+}
+#dealOptions button#resultDeal {
+  grid-column: 1 / -1;
+  font: 400 22px/1 Lilita,sans-serif;
+  letter-spacing: .015em;
+  color: #421905;
+  text-shadow: 0 1px #ffe69f;
+  gap: 9px;
+  padding-bottom: 3px;
+}
+#dealOptions button#resultDeal svg {
+  color: currentColor;
+  width: 24px;
+  height: 24px;
+}
+#dealOptions #resultDeal::before {
+  border-width: 19px 42px;
+  border-image: url("@KEY@") 76 168 fill;
+}
+#dealOptions #sitOut[aria-pressed=true]::before {
+  filter: hue-rotate(154deg) saturate(.76) brightness(1.15);
+}
+#dealOptions #sitOut[aria-pressed=true] svg { color: #86fae5 }
+#reviewPanel {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  padding: 20px 28px 18px;
+  min-height: 188px;
+  text-align: center;
+  display: grid;
+  align-items: center;
+}
+#bezel {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  /* Keep the clasp near its original width in both nine-slice layouts. */
+  border: solid transparent;
+  border-width: 34px 146px;
+  border-image: url("@PANEL@") 136 584 fill;
+}
+.wide #bezel { border-image-width: 34px 192px }
+#reviewPanel h2 {
+  margin: 0;
+  font: 400 22px/26px Lilita,sans-serif;
+  color: #fff1d4;
+  text-shadow: 0 2px 0 #160414;
+}
+#ratingChips {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  margin: 3px 0 1px;
+}
+.rating-chip {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 52px;
+  height: 52px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.rating-chip input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  border-radius: 50%;
+  touch-action: manipulation;
+}
+.rating-chip span {
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding-bottom: 2px;
+  background: url("@UNLIT@") center / contain no-repeat;
+  font: 400 21px/1 Lilita,sans-serif;
+  color: #fff5d6;
+  text-shadow: 0 1px 1px #4e0806;
+  transition: transform 160ms var(--ease-out);
+}
+.rating-chip.lit span {
+  color: #411708;
+  background-image: url("@LIT@");
+  text-shadow: 0 1px #ffeb9c;
+}
+.rating-chip input:checked + span { transform: translateY(-2px) }
+.rating-chip input:active + span { transform: scale(.95) }
+#afterHand :is(input,button,textarea):focus-visible {
+  outline: 2px solid #90f8e4;
+  outline-offset: 0;
+}
+#ratingCaption {
+  min-height: 18px;
+  color: #ffcf90;
+  font: 500 13px/18px Rubik,sans-serif;
+}
+#noteActions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  margin-top: 6px;
+}
+#more, #sendRating { grid-row: 2 }
+#more {
+  font-weight: 600;
+  gap: 5px;
+  padding: 0 5px;
+  justify-self: start;
+}
+#more svg { color: var(--gold); width: 16px; height: 16px; stroke-width: 2.6 }
+#more[aria-expanded="true"] svg { transform: rotate(180deg) }
+#sendRating {
+  background: linear-gradient(#ffd881,#ffac48 60%,#fb933e);
+  box-shadow: inset 0 1px #fff6b7, inset 0 -2px #8a3611, 0 2px 0 #0e0612;
+  border: 1px solid #ffb952;
+  border-radius: 10px;
+  font-weight: 600;
+  color: #3d1709;
+  width: 108px;
+  justify-self: end;
+  transition-property: transform;
+}
+#sendRating svg { width: 17px; height: 17px; stroke-width: 2.4 }
+#sendRating:disabled {
+  color: #d6b1ae;
+  background: #422332;
+  border-color: #764352;
+  box-shadow: none;
+  opacity: 1;
+}
+#details {
+  position: relative;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  text-align: left;
+  padding-bottom: 9px;
+}
+#tags {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 1px 0 9px;
+}
+#tags button {
+  font-weight: 500;
+  font-size: 13px;
+  color: #ffead0;
+  background: #442034;
+  border: 1px solid #a56250;
+  border-radius: 9px;
+  box-shadow: inset 0 1px 0 #f9a38530, 0 2px #0b050e;
+}
+#tags button[aria-pressed=true] {
+  color: #391509;
+  background: #ffbc60;
+  border-color: #ffe098;
+  box-shadow: inset 0 -2px #ce6a32;
+}
+#tags button[aria-pressed=true]::before {
+  content: "";
+  width: 8px;
+  height: 4px;
+  margin-right: -4px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+/* Give the counter its own space so it never covers a line while scrolling. */
+#noteField {
+  display: flex;
+  flex-direction: column;
+  height: 94px;
+  border: 1px solid #a65f4d;
+  border-radius: 9px;
+  background: #160d18;
+  box-shadow: inset 0 3px 6px #0f0513;
+}
+#note {
+  display: block;
+  resize: none;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  /* Keep the inset outside the scroller so its last page lands on full lines. */
+  margin: 8px 0 0;
+  padding: 0 10px;
+  font: 500 16px/21px Rubik,sans-serif;
+  border: none;
+  background: transparent;
+  color: #fff0d0;
+  caret-color: #ffbb58;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+}
+#afterHand #note:focus-visible { outline: none }
+#noteField:focus-within { outline: 2px solid #90f8e4 }
+#note::placeholder { color: #ccb0aa; font-size: 14px }
+#count {
+  align-self: flex-end;
+  flex: none;
+  color: #d7bdb7;
+  padding: 0 11px 5px 2px;
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+#thanks {
+  display: grid;
+  place-items: center;
+  gap: 6px;
+  align-content: center;
+}
+#thanks svg {
+  width: 61px;
+  height: 61px;
+  padding: 17px;
+  color: #411708;
+  stroke-width: 3;
+  background: url("@LIT@") center / contain no-repeat;
+}
+#thanks p { color: #ffd295; font-size: 13px }
+#thanks:focus { outline: none }
+.wide #afterHand {
+  grid-template-columns: 328px 1fr;
+  gap: 16px;
+  padding: 8px 20px 7px;
+}
+.wide #dealOptions {
+  width: 100%;
+  grid-template-columns: 128px 1fr;
+  grid-template-rows: 18px 58px 50px;
+  gap: 10px 6px;
+}
+.wide #reviewPanel {
+  min-height: 202px;
+  padding: 20px 38px 17px;
+}
+.wide #ratingChips { gap: 12px; margin: 5px 0 2px }
+.wide #afterHand.expanded { padding-top: 5px; padding-bottom: 5px }
+.wide .expanded #reviewPanel { padding: 15px 30px 14px }
+.wide .expanded #ratingChips { margin: 0 }
+.wide .expanded #tags { gap: 4px 6px; margin: 0 0 5px }
+.wide .expanded #details { padding-bottom: 6px }
+.wide #noteField { height: 58px; flex-direction: row }
+.wide #note { margin: 6px 0; padding-right: 4px; line-height: 22px }
+.wide .expanded #noteActions { margin-top: 3px }
+@media (hover:hover) and (pointer:fine) {
+  .rating-chip input:hover + span { transform: translateY(-2px) }
+  #afterHand button:hover:enabled { filter: brightness(1.1) }
+  #more:hover { color: #ffd091 }
+}
+@media (prefers-reduced-motion:reduce) {
+  .rating-chip input + span { transform: none!important }
+}
+body.quiet .rating-chip input + span { transform: none }
+body:not(.quiet) main:not(.proof) #thanks:not([hidden]) svg {
+  animation: confirm .2s var(--ease-out);
+}
+@keyframes confirm {
+  from { transform: scale(.93); opacity: .35 }
+}

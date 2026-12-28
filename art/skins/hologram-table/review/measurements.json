@@ -1,0 +1,539 @@
+{
+  "asset": {
+    "bytes": 1591608,
+    "uniqueTriangles": 22529,
+    "atlases": [
+      {
+        "name": "Claret · chassis & well",
+        "byteLength": 547868,
+        "size": "2048x2048"
+      },
+      {
+        "name": "Copper · recessed lenses",
+        "byteLength": 258873,
+        "size": "1024x1024"
+      }
+    ],
+    "clips": [
+      "TallHand",
+      "TallLayout",
+      "WideHand",
+      "WideLayout"
+    ],
+    "sha256": "85376cce9cda503141489c1bd8c59a186804c13f9bacdbcf60f516a60e846b7d"
+  },
+  "capturesPerOrientation": 18,
+  "silhouetteFramesPerOrientation": 438,
+  "postDealCapturesPerOrientation": 4,
+  "viewportDPR": 2,
+  "physicalPhone": "Not checked",
+  "liveIntegration": "Not checked",
+  "portrait": {
+    "results": {
+      "win": {
+        "contents": 994,
+        "viewport": 798,
+        "initialOffset": 0,
+        "reviewOffset": 196,
+        "bakedWebpBytes": 72918,
+        "gap": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 25.5,
+          "closest": [
+            88.5,
+            158.5,
+            114,
+            158.5
+          ],
+          "affected": []
+        },
+        "rise": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 25.5,
+          "closest": [
+            88.5,
+            158.5,
+            114,
+            158.5
+          ],
+          "affected": []
+        },
+        "pulse": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 25.5,
+          "closest": [
+            88.5,
+            158.5,
+            114,
+            158.5
+          ],
+          "affected": []
+        },
+        "ratios": {
+          "header": 15.57,
+          "headline": 9.56,
+          "summary": 11.81,
+          "deal": 7.39,
+          "sit": 11.53,
+          "menu": 11.76,
+          "review": 8.32,
+          "unlitChip": 10.01,
+          "goldChip": 8.07,
+          "caption": 12.2,
+          "more": 16.76,
+          "send": 8.55,
+          "note": 16.71,
+          "counter": 10.61,
+          "tag": 11.83,
+          "selectedTag": 9.71,
+          "thanks": 15.43,
+          "localOnly": 12.39,
+          "watch": 7.39,
+          "dealIn": 11.38
+        },
+        "originalMaxDelta": 0
+      },
+      "loss": {
+        "contents": 994,
+        "viewport": 798,
+        "initialOffset": 0,
+        "reviewOffset": 196,
+        "bakedWebpBytes": 67910,
+        "gap": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 14.5,
+          "closest": [
+            88.5,
+            158.5,
+            103,
+            158.5
+          ],
+          "affected": []
+        },
+        "rise": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 14.5,
+          "closest": [
+            88.5,
+            158.5,
+            103,
+            158.5
+          ],
+          "affected": []
+        },
+        "pulse": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 8.5,
+          "closest": [
+            88.5,
+            158.5,
+            97,
+            158.5
+          ],
+          "affected": []
+        },
+        "ratios": {
+          "header": 15.57,
+          "headline": 9.6
+        },
+        "originalMaxDelta": 0
+      }
+    },
+    "regular": {
+      "plates": {
+        "samples": 35246,
+        "maxRGBChange": 0,
+        "maxLuminance": 0.03019
+      },
+      "calls": 16,
+      "triangles": 17727,
+      "uncovered": 0,
+      "nextHand": {
+        "next": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 24.82,
+          "closest": [
+            325,
+            333,
+            313.5,
+            311
+          ],
+          "affected": []
+        },
+        "sit": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 10.59,
+          "closest": [
+            54,
+            464,
+            57.5,
+            474
+          ],
+          "affected": []
+        }
+      },
+      "viewportGapPt": 5.5,
+      "gap": {
+        "overlappingPixels": 0,
+        "maxAlpha": 12,
+        "centreDistancePt": 7,
+        "closest": [
+          324.5,
+          298.5,
+          317.5,
+          298.5
+        ],
+        "affected": []
+      },
+      "blinds": {
+        "corePixels": 1241,
+        "minGlyphRatio": 10.89,
+        "conservativeBoxRatio": 10.77
+      },
+      "seats": {
+        "band": [
+          30,
+          91,
+          360,
+          193
+        ],
+        "nameBand": [
+          30,
+          158,
+          360,
+          193
+        ],
+        "samples": 219,
+        "preflopSD": 0.00106,
+        "riverSD": 0.00106,
+        "winSD": 0.00106,
+        "peakSD": 0.00106,
+        "nameBandSD": 0.00097,
+        "nameBandPreflopSD": 0.00097,
+        "peakNameBandSD": 0.00097,
+        "tavernNameBandSD": 0.0162,
+        "tavernSD": 0.02081,
+        "revisionWinSD": 0.00406,
+        "winRelativeToTavern": 0.05,
+        "peakRelativeToTavern": 0.05
+      }
+    },
+    "raise": {
+      "plates": {
+        "samples": 35246,
+        "maxRGBChange": 0,
+        "maxLuminance": 0.03019
+      },
+      "calls": 16,
+      "triangles": 17727,
+      "uncovered": 0,
+      "viewportGapPt": 5.5,
+      "gap": {
+        "overlappingPixels": 0,
+        "maxAlpha": 1,
+        "centreDistancePt": 10.31,
+        "closest": [
+          77.5,
+          440,
+          87.5,
+          442.5
+        ],
+        "affected": []
+      },
+      "blinds": {
+        "corePixels": 1241,
+        "minGlyphRatio": 10.89,
+        "conservativeBoxRatio": 10.77
+      },
+      "seats": {
+        "band": [
+          30,
+          91,
+          360,
+          193
+        ],
+        "nameBand": [
+          30,
+          158,
+          360,
+          193
+        ],
+        "samples": 219,
+        "preflopSD": 0.00106,
+        "riverSD": 0.00106,
+        "winSD": 0.00106,
+        "peakSD": 0.00106,
+        "nameBandSD": 0.00097,
+        "nameBandPreflopSD": 0.00097,
+        "peakNameBandSD": 0.00097,
+        "tavernNameBandSD": 0.0162,
+        "tavernSD": 0.02081,
+        "revisionWinSD": 0.00406,
+        "winRelativeToTavern": 0.05,
+        "peakRelativeToTavern": 0.05
+      }
+    }
+  },
+  "landscape": {
+    "results": {
+      "win": {
+        "contents": 581,
+        "viewport": 344,
+        "initialOffset": 14,
+        "reviewOffset": 237,
+        "bakedWebpBytes": 79566,
+        "gap": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 12.5,
+          "closest": [
+            152.5,
+            166.5,
+            152.5,
+            179
+          ],
+          "affected": []
+        },
+        "rise": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 12.5,
+          "closest": [
+            152.5,
+            166.5,
+            152.5,
+            179
+          ],
+          "affected": []
+        },
+        "pulse": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 12.5,
+          "closest": [
+            152.5,
+            166.5,
+            152.5,
+            179
+          ],
+          "affected": []
+        },
+        "ratios": {
+          "header": 15.69,
+          "headline": 8.97,
+          "summary": 12.73,
+          "deal": 7.55,
+          "sit": 11.68,
+          "menu": 11.85,
+          "review": 8.93,
+          "unlitChip": 10.01,
+          "goldChip": 8.07,
+          "caption": 12.27,
+          "more": 16.66,
+          "send": 8.55,
+          "note": 16.71,
+          "counter": 10.61,
+          "tag": 11.83,
+          "selectedTag": 9.71,
+          "thanks": 15.45,
+          "localOnly": 12.96,
+          "watch": 7.55,
+          "dealIn": 11.66
+        },
+        "originalMaxDelta": 0
+      },
+      "loss": {
+        "contents": 581,
+        "viewport": 344,
+        "initialOffset": 14,
+        "reviewOffset": 237,
+        "bakedWebpBytes": 74758,
+        "gap": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 12.5,
+          "closest": [
+            152.5,
+            166.5,
+            152.5,
+            179
+          ],
+          "affected": []
+        },
+        "rise": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 12.5,
+          "closest": [
+            152.5,
+            166.5,
+            152.5,
+            179
+          ],
+          "affected": []
+        },
+        "pulse": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 12.5,
+          "closest": [
+            152.5,
+            166.5,
+            152.5,
+            179
+          ],
+          "affected": []
+        },
+        "ratios": {
+          "header": 15.69,
+          "headline": 8.8
+        },
+        "originalMaxDelta": 0
+      }
+    },
+    "regular": {
+      "plates": {
+        "samples": 24609,
+        "maxRGBChange": 0,
+        "maxLuminance": 0.04663
+      },
+      "calls": 16,
+      "triangles": 17703,
+      "uncovered": 0,
+      "nextHand": {
+        "next": {
+          "overlappingPixels": 0,
+          "maxAlpha": 4,
+          "centreDistancePt": 9.5,
+          "closest": [
+            715,
+            189,
+            715,
+            198.5
+          ],
+          "affected": []
+        },
+        "sit": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 10,
+          "closest": [
+            715,
+            189,
+            715,
+            199
+          ],
+          "affected": []
+        }
+      },
+      "viewportGapPt": 24,
+      "gap": {
+        "overlappingPixels": 0,
+        "maxAlpha": 3,
+        "centreDistancePt": 7.5,
+        "closest": [
+          99,
+          79,
+          99,
+          71.5
+        ],
+        "affected": []
+      },
+      "blinds": {
+        "corePixels": 1909,
+        "minGlyphRatio": 10.29,
+        "conservativeBoxRatio": 10.17
+      },
+      "seats": {
+        "band": [
+          197,
+          20,
+          649,
+          113
+        ],
+        "nameBand": [
+          197,
+          63,
+          649,
+          113
+        ],
+        "samples": 219,
+        "preflopSD": 0.00588,
+        "riverSD": 0.00588,
+        "winSD": 0.00588,
+        "peakSD": 0.00588,
+        "nameBandSD": 0.00554,
+        "nameBandPreflopSD": 0.00554,
+        "peakNameBandSD": 0.00554,
+        "tavernNameBandSD": 0.01813,
+        "tavernSD": 0.01845,
+        "revisionWinSD": 0.01546,
+        "winRelativeToTavern": 0.32,
+        "peakRelativeToTavern": 0.32
+      }
+    },
+    "raise": {
+      "plates": {
+        "samples": 24609,
+        "maxRGBChange": 0,
+        "maxLuminance": 0.04663
+      },
+      "calls": 16,
+      "triangles": 17703,
+      "uncovered": 0,
+      "viewportGapPt": 39.5,
+      "gap": {
+        "overlappingPixels": 0,
+        "maxAlpha": 0,
+        "centreDistancePt": 7.5,
+        "closest": [
+          99,
+          79,
+          99,
+          71.5
+        ],
+        "affected": []
+      },
+      "blinds": {
+        "corePixels": 1909,
+        "minGlyphRatio": 10.29,
+        "conservativeBoxRatio": 10.17
+      },
+      "seats": {
+        "band": [
+          197,
+          20,
+          649,
+          113
+        ],
+        "nameBand": [
+          197,
+          63,
+          649,
+          113
+        ],
+        "samples": 219,
+        "preflopSD": 0.00588,
+        "riverSD": 0.00588,
+        "winSD": 0.01171,
+        "peakSD": 0.01853,
+        "nameBandSD": 0.01484,
+        "nameBandPreflopSD": 0.00554,
+        "peakNameBandSD": 0.02453,
+        "tavernNameBandSD": 0.01813,
+        "tavernSD": 0.01845,
+        "revisionWinSD": 0.01546,
+        "winRelativeToTavern": 0.63,
+        "peakRelativeToTavern": 1
+      }
+    }
+  }
+}
