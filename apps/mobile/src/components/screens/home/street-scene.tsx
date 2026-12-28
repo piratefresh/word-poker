@@ -7,6 +7,7 @@ import {
   type ReactNode,
   Suspense,
   useCallback,
+  useEffect,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -28,6 +29,10 @@ export interface StreetSceneProps {
   height: number;
   /** Something on Home hides the street, so it holds still. */
   covered?: boolean;
+  /** Walks through the door while set, and stays inside until it is cleared. */
+  entering?: boolean;
+  /** Says when the live street can be walked into, and when it no longer can. */
+  onLive?: (live: boolean) => void;
 }
 
 /**
@@ -60,7 +65,7 @@ export function StreetScene(props: StreetSceneProps) {
   );
 }
 
-function LiveStreet({ street, width, height, covered }: StreetSceneProps) {
+function LiveStreet({ street, width, height, covered, entering = false, onLive }: StreetSceneProps) {
   const awake = useLoopsEnabled() && !covered;
   const framing = `${street.view} ${width} ${height} ${street.art.top}`;
   const [shown, setShown] = useState({ framing, ready: false });
@@ -69,6 +74,12 @@ function LiveStreet({ street, width, height, covered }: StreetSceneProps) {
   const [failed, setFailed] = useState(false);
   const onReady = useCallback(() => setShown({ framing, ready: true }), [framing]);
   const onFail = useCallback(() => setFailed(true), []);
+  const live = ready && !failed;
+  useEffect(() => {
+    if (!live) return;
+    onLive?.(true);
+    return () => onLive?.(false);
+  }, [live, onLive]);
   if (failed) return null;
   return (
     <View
@@ -82,6 +93,7 @@ function LiveStreet({ street, width, height, covered }: StreetSceneProps) {
         <Suspense fallback={null}>
           <StreetCanvas
             awake={awake}
+            entering={entering}
             height={height}
             onFail={onFail}
             onReady={onReady}

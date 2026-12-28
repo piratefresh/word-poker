@@ -72,6 +72,21 @@ test("a lost context leaves the still, and a trip to a table brings the street b
   expect(view.getByTestId("home-street-loading", hidden)).toBeOnTheScreen();
 });
 
+test("the street can be walked into only while it shows", async () => {
+  const onLive = jest.fn();
+  const live = (width = 390, height = 844) => ({ ...scene(width, height), props: { ...scene(width, height).props, onLive } });
+  const view = await render(live());
+  expect(onLive).not.toHaveBeenCalled();
+  await act(async () => mockCanvas!.onReady());
+  expect(onLive).toHaveBeenLastCalledWith(true);
+  await view.rerender(live(844, 390));
+  expect(onLive).toHaveBeenLastCalledWith(false);
+  await act(async () => mockCanvas!.onReady());
+  expect(onLive).toHaveBeenLastCalledWith(true);
+  await act(async () => mockCanvas!.onFail());
+  expect(onLive).toHaveBeenLastCalledWith(false);
+});
+
 test("a street that throws leaves the still", async () => {
   mockBroken = true;
   jest.spyOn(console, "error").mockImplementation(() => {});
