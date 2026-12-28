@@ -25,6 +25,13 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   // and would be a second copy beside the one GLTFLoader imports. Everyone gets the ES module.
   if (moduleName === "three") context = { ...context, isESMImport: true };
 
+  // Phones draw with WebGPU, so there "three" is its WebGPU build, and fiber is the browser build:
+  // the native one is tied to expo-gl.
+  if (platform !== "web") {
+    if (moduleName === "three") moduleName = "three/webgpu";
+    if (moduleName === "@react-three/fiber") context = { ...context, mainFields: ["module"] };
+  }
+
   return defaultResolveRequest
     ? defaultResolveRequest(context, moduleName, platform)
     : context.resolveRequest(context, moduleName, platform);
