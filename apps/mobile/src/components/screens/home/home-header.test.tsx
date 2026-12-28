@@ -209,3 +209,10 @@ test.each([
   // Enlarged text only ever takes room.
   if (!fits) expect(vipNameFits(width, level, tier, coins, 2)).toBe(false);
 });
+
+test("only the avatar and pills take touches, so boards and notices under the bar still do", async () => {
+  const view = await render(<HomeHeader width={600} pillsWidth={150} />);
+  const header = view.getByTestId("home-header");
+  expect(header.props.pointerEvents).toBe("box-none");
+  expect(header.parent?.props.pointerEvents).toBe("box-none");
+});

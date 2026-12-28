@@ -81,9 +81,10 @@ export function HomeHeader({ width, pillsWidth }: { width: number; pillsWidth?: 
     }
   };
 
+  // Only the avatar and pills take touches: wrapped pills hang this box over the boards and notices.
   return (
-    <View>
-      <View style={[styles.header, pillsWidth !== undefined && styles.headerTall]} testID="home-header">
+    <View pointerEvents="box-none">
+      <View pointerEvents="box-none" style={[styles.header, pillsWidth !== undefined && styles.headerTall]} testID="home-header">
         <AccountMenu name={name} onSettings={() => setSettingsOpen(true)} onSignOut={signOut}>
           <View accessibilityLabel={`Avatar for ${name}`} accessibilityRole="image" accessible style={styles.avatar}>
             {session?.user.image ? (
@@ -93,7 +94,7 @@ export function HomeHeader({ width, pillsWidth }: { width: number; pillsWidth?: 
             )}
           </View>
         </AccountMenu>
-        <View style={[styles.stats, pillsWidth !== undefined && [styles.statsWrapped, { maxWidth: pillsWidth }]]}>
+        <View pointerEvents="box-none" style={[styles.stats, pillsWidth !== undefined && [styles.statsWrapped, { maxWidth: pillsWidth }]]}>
           {standing ? (
             // Quests and the Store ride behind the Coin Store's flag; until then the pills only read out.
             <Pressable

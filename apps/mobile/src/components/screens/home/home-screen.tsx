@@ -41,6 +41,7 @@ import { artPoint, ENTER_MS, noticeSlot, SAUCERS, SKY } from "@/components/scree
 import { homeBoards, type BoardKey } from "@/components/screens/home/street-boards";
 import { StreetScene } from "@/components/screens/home/street-scene";
 import { LEDGER_CLOSE_MS } from "@/components/screens/history/ledger/ledger-stage";
+import { PageInteraction } from "@/components/screens/history/ledger/page-interaction";
 import { NightLobbyButton } from "@/components/screens/lobby/night-lobby-button";
 import { RewardNotice, VerifyNotice } from "./components/home-notice";
 import { SoloBeam } from "./components/solo-beam";
@@ -306,96 +307,100 @@ export function HomeScreen() {
         <ParlorBackground />
       </Animated.View>
 
-      {/* First, so focus reaches it before the boards; its zIndex keeps it over them. */}
-      <Animated.View
-        pointerEvents={soloOpen || trip ? "none" : "auto"}
-        aria-hidden={soloOpen}
-        importantForAccessibility={soloOpen ? "no-hide-descendants" : "auto"}
-        onLayout={onHeaderLayout}
-        style={[styles.header, headerStyle, uiFade]}
-      >
-        {/* The store draws its own copy in the same place. */}
-        <View style={storeOpen && styles.underStore}>
-          <HomeHeader width={headerWidth} pillsWidth={pillsWidth} />
-        </View>
-      </Animated.View>
-
-      <Animated.View
-        pointerEvents={soloOpen || offlineOpen || trip ? "none" : "auto"}
-        aria-hidden={soloOpen || offlineOpen}
-        importantForAccessibility={soloOpen || offlineOpen ? "no-hide-descendants" : "auto"}
-        style={[styles.fill, uiFade]}
-      >
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <View style={{ height: stack.top }}>
-            {/* The sign is painted on the street, so this names it for screen readers. */}
-            <View
-              accessible
-              accessibilityLabel="Word Poker"
-              accessibilityRole="header"
-              pointerEvents="none"
-              style={[styles.sign, street.sign]}
-              testID="street-logo"
-            />
-            {storeOpen ? null : (
-              <View pointerEvents="box-none" style={[styles.notice, { top: slot.top, left: slot.left, width: slot.width, height: slot.height }]}>
-                <View style={zoomStyle(uiScale)}>{notice}</View>
-              </View>
-            )}
+      <PageInteraction active={!soloOpen && !offlineOpen && !trip}>
+        {/* First, so focus reaches it before the boards; its zIndex keeps it over them. */}
+        <Animated.View
+          pointerEvents={soloOpen || trip ? "none" : "box-none"}
+          aria-hidden={soloOpen}
+          importantForAccessibility={soloOpen ? "no-hide-descendants" : "auto"}
+          onLayout={onHeaderLayout}
+          style={[styles.header, headerStyle, uiFade]}
+        >
+          {/* The store draws its own copy in the same place. */}
+          <View pointerEvents="box-none" style={storeOpen && styles.underStore}>
+            <HomeHeader width={headerWidth} pillsWidth={pillsWidth} />
           </View>
+        </Animated.View>
 
-          {/* The store tab dims the street and draws over it, so the menu steps aside (STO-1045). */}
-          <View style={[{ height: stack.height }, storeOpen && styles.underStore]}>
-            <MenuRails rails={stack.rails} top={stack.top} width={windowWidth} />
-            {stack.boards.map((board) => {
-              const { label, letter, href, via } = SLABS[board.key];
-              return (
-                <MenuSlab
-                  key={board.key}
-                  board={board}
-                  top={stack.top}
-                  label={label}
-                  letter={letter}
-                  disabled={via === "sky" && offline ? "Offline" : undefined}
-                  onPress={() => {
-                    if (href) go(href, via);
-                    else if (!leaving.current) showSolo(true);
-                  }}
-                  testID={soloOpen ? undefined : `home-slab-${board.key}`}
-                />
-              );
-            })}
-          </View>
-        </ScrollView>
-      </Animated.View>
+        <Animated.View
+          pointerEvents={soloOpen || offlineOpen || trip ? "none" : "auto"}
+          aria-hidden={soloOpen || offlineOpen}
+          importantForAccessibility={soloOpen || offlineOpen ? "no-hide-descendants" : "auto"}
+          style={[styles.fill, uiFade]}
+        >
+          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+            <View style={{ height: stack.top }}>
+              {/* The sign is painted on the street, so this names it for screen readers. */}
+              <View
+                accessible
+                accessibilityLabel="Word Poker"
+                accessibilityRole="header"
+                pointerEvents="none"
+                style={[styles.sign, street.sign]}
+                testID="street-logo"
+              />
+              {storeOpen ? null : (
+                <View pointerEvents="box-none" style={[styles.notice, { top: slot.top, left: slot.left, width: slot.width, height: slot.height }]}>
+                  <View style={zoomStyle(uiScale)}>{notice}</View>
+                </View>
+              )}
+            </View>
 
-      <Animated.View
-        pointerEvents={soloOpen && !offlineOpen ? "auto" : "none"}
-        aria-hidden={!soloOpen || offlineOpen}
-        importantForAccessibility={!soloOpen || offlineOpen ? "no-hide-descendants" : "auto"}
-        style={[styles.solo, { height: rackTop, paddingTop: insets.top + spacing.md }, soloMenu]}
-      >
-        <Image contentFit="cover" source={saucer.source} style={StyleSheet.absoluteFill} />
-        <LinearGradient colors={HEADER_SHADE} pointerEvents="none" style={[styles.soloShade, { height: insets.top + 110 }]} />
-        <ParlorNav
-          title="SOLO"
-          coins={coins}
-          level={state?.level}
-          guest={session?.user.isAnonymous === true}
-          me={session?.user.isAnonymous ? "Guest" : session?.user.name?.trim() || session?.user.email || "Player"}
-          onBack={trip ? resetTrip : closeSolo}
-        />
-        <ScrollView contentContainerStyle={[styles.soloContent, { paddingBottom: rackTop - padTop }]}>
-          <View style={[styles.soloButtons, zoomStyle(uiScale)]}>
-            <NightLobbyButton label="STORY" accessibilityLabel="Story" onPress={() => go("/story")} testID="home-slab-story" />
-            <NightLobbyButton label="OFFLINE" accessibilityLabel="Offline" tone="cream" onPress={() => { if (!leaving.current) setOfflineOpen(true); }} testID="home-slab-offline" />
-            {slotSpeller && (
-              <NightLobbyButton label="SLOT SPELLER" accessibilityLabel="Slot Speller" tone="cream" onPress={() => go("/slot-speller")} testID="home-slab-slot-speller" />
-            )}
-            <NightLobbyButton label="TUTORIAL" accessibilityLabel="Tutorial" tone="cream" onPress={() => go("/tutorial")} testID="home-slab-tutorial" />
-          </View>
-        </ScrollView>
-      </Animated.View>
+            {/* The store tab dims the street and draws over it, so the menu steps aside (STO-1045). */}
+            <View style={[{ height: stack.height }, storeOpen && styles.underStore]}>
+              <MenuRails rails={stack.rails} top={stack.top} width={windowWidth} />
+              {stack.boards.map((board) => {
+                const { label, letter, href, via } = SLABS[board.key];
+                return (
+                  <MenuSlab
+                    key={board.key}
+                    board={board}
+                    top={stack.top}
+                    label={label}
+                    letter={letter}
+                    disabled={via === "sky" && offline ? "Offline" : undefined}
+                    onPress={() => {
+                      if (href) go(href, via);
+                      else if (!leaving.current) showSolo(true);
+                    }}
+                    testID={soloOpen ? undefined : `home-slab-${board.key}`}
+                  />
+                );
+              })}
+            </View>
+          </ScrollView>
+        </Animated.View>
+      </PageInteraction>
+
+      <PageInteraction active={soloOpen && !offlineOpen}>
+        <Animated.View
+          pointerEvents={soloOpen && !offlineOpen ? "auto" : "none"}
+          aria-hidden={!soloOpen || offlineOpen}
+          importantForAccessibility={!soloOpen || offlineOpen ? "no-hide-descendants" : "auto"}
+          style={[styles.solo, { height: rackTop, paddingTop: insets.top + spacing.md }, soloMenu]}
+        >
+          <Image contentFit="cover" source={saucer.source} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={HEADER_SHADE} pointerEvents="none" style={[styles.soloShade, { height: insets.top + 110 }]} />
+          <ParlorNav
+            title="SOLO"
+            coins={coins}
+            level={state?.level}
+            guest={session?.user.isAnonymous === true}
+            me={session?.user.isAnonymous ? "Guest" : session?.user.name?.trim() || session?.user.email || "Player"}
+            onBack={trip ? resetTrip : closeSolo}
+          />
+          <ScrollView contentContainerStyle={[styles.soloContent, { paddingBottom: rackTop - padTop }]}>
+            <View style={[styles.soloButtons, zoomStyle(uiScale)]}>
+              <NightLobbyButton label="STORY" accessibilityLabel="Story" onPress={() => go("/story")} testID="home-slab-story" />
+              <NightLobbyButton label="OFFLINE" accessibilityLabel="Offline" tone="cream" onPress={() => { if (!leaving.current) setOfflineOpen(true); }} testID="home-slab-offline" />
+              {slotSpeller && (
+                <NightLobbyButton label="SLOT SPELLER" accessibilityLabel="Slot Speller" tone="cream" onPress={() => go("/slot-speller")} testID="home-slab-slot-speller" />
+              )}
+              <NightLobbyButton label="TUTORIAL" accessibilityLabel="Tutorial" tone="cream" onPress={() => go("/tutorial")} testID="home-slab-tutorial" />
+            </View>
+          </ScrollView>
+        </Animated.View>
+      </PageInteraction>
       {!reduceMotion && <SoloBeam progress={solo} width={windowWidth} height={windowHeight} />}
 
       {offlineOpen ? (
