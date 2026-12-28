@@ -3,10 +3,7 @@
  * door, the game's name on the rooftop sign, and the mode boards on rails to the left of the door.
  *
  * Online play rises into the sky. A beam opens the Solo menu.
- * The street door leads straight into the guided hand.
- *
- * ponytail: the zoom scales the whole street, so the door doesn't swing. The walk through it
- * (STO-1354) moves the live street's camera instead.
+ * Tutorial walks through the street door while the live street is up, and opens at once when it isn't.
  */
 
 import { isAccountEligible } from "@wordpoker/contracts";
@@ -26,13 +23,13 @@ import Animated, {
   Easing,
   interpolate,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { authClient } from "@/auth/client/auth-client";
+import { useReduceMotion } from "@/components/hud/use-reduce-motion";
 import { useFlagEnabled } from "@/lib/analytics/posthog";
 import { MenuRails, MenuSlab } from "@/components/screens/home/components/menu-slab";
 import type { ModeVariant } from "@/components/screens/home/components/mode-variants";
@@ -40,7 +37,7 @@ import { OfflineTray } from "@/components/screens/home/components/offline-tray";
 import { useTrayDismiss } from "@/components/screens/home/components/use-tray-dismiss";
 import { useHomeFrame } from "@/components/screens/home/home-frame";
 import { HomeHeader } from "@/components/screens/home/home-header";
-import { artPoint, noticeSlot, SAUCERS, SKY } from "@/components/screens/home/street-art";
+import { artPoint, ENTER_MS, noticeSlot, SAUCERS, SKY } from "@/components/screens/home/street-art";
 import { homeBoards, type BoardKey } from "@/components/screens/home/street-boards";
 import { StreetScene } from "@/components/screens/home/street-scene";
 import { LEDGER_CLOSE_MS } from "@/components/screens/history/ledger/ledger-stage";
@@ -50,19 +47,17 @@ import { SoloBeam } from "./components/solo-beam";
 import { zoomStyle } from "@/components/screens/game/screen-scale";
 import { ParlorNav } from "@/components/screens/lobby/parlor-nav";
 import { ParlorBackground } from "@/components/screens/lobby/parlor-background";
-import { nightLobby, spacing } from "@/constants/theme";
+import { colors, nightLobby, spacing } from "@/constants/theme";
 import { forceReset } from "@/motion";
 import { readItem, TUTORIAL_DONE } from "@/lib/storage/claim-store";
 import { formatCoins } from "@/lib/ui/format";
 import { useQuests } from "@/lib/quests/quests-provider";
 
 /**
- * The interior's warm wood, which fills the screen at the threshold.
+ * The interior's warm wood, which fills the screen on the way to a Solo mode.
  * ponytail: eyeballed from the door's light; STO-596 picks the real one from the table art.
  */
 const INTERIOR = "#c98a4b";
-const ENTER_MS = 900;
-const ENTER_ZOOM = 3.4;
 const SKY_RISE_MS = 1_100;
 /** A notice's widest, at a scale of one. */
 const NOTICE_WIDTH = 420;
@@ -92,21 +87,21 @@ interface Slab {
   letter: string;
   /** Omitted for buttons that change the menu in place. */
   href?: Href;
-  /** Needs the server, so it greys out when the device is offline. */
-  online?: true;
+  /** The server modes rise into the sky and grey out when the device is offline. */
+  via?: "sky" | "door";
 }
 
 const SLABS: Record<BoardKey, Slab> = {
-  online: { label: "Play Online", letter: "O", href: "/online", online: true },
+  online: { label: "Play Online", letter: "O", href: "/online", via: "sky" },
   // The lobby opens its create sheet; the dealt table carries the invite (STO-581).
   friend: {
     label: "Play a Friend",
     letter: "F",
     href: { pathname: "/online", params: { create: "1" } },
-    online: true,
+    via: "sky",
   },
   solo: { label: "Play Solo", letter: "S" },
-  tutorial: { label: "Tutorial", letter: "T", href: "/tutorial" },
+  tutorial: { label: "Tutorial", letter: "T", href: "/tutorial", via: "door" },
 };
 
 export function HomeScreen() {
@@ -116,7 +111,7 @@ export function HomeScreen() {
     useQuests();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useReduceMotion();
   const [box, setBox] = useState({ width: windowWidth, height: windowHeight });
   const { offline: requestedOffline } = useLocalSearchParams<{ offline?: string }>();
   const [soloOpen, setSoloOpen] = useState(false);
@@ -134,7 +129,7 @@ export function HomeScreen() {
   const { scale: uiScale, left, right, rackTop, street, headerBottom, avatarBottom, headerStyle, headerWidth, pillsWidth, onHeaderLayout } =
     useHomeFrame();
 
-  /** 0 on the street, 1 through the door. */
+  /** 0 on Home, 1 at the end of the way in to Tutorial or a Solo mode. */
   const enter = useSharedValue(0);
   const solo = useSharedValue(0);
   const showSolo = useCallback((open: boolean) => {
@@ -148,31 +143,44 @@ export function HomeScreen() {
   /** 0 on the street, 1 in the night sky lobby. */
   const skyRise = useSharedValue(0);
   const leaving = useRef(false);
-  /** The push waiting for the door zoom or sky rise to finish. */
+  /** The push waiting for the way in or the sky rise to finish. */
   const pendingPush = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** The way out being played, until Home is back in front. */
+  const [trip, setTrip] = useState<"sky" | "door" | "fade" | null>(null);
+  const streetLive = useRef(false);
+  const onStreetLive = useCallback((live: boolean) => {
+    streetLive.current = live;
+  }, []);
+
+  /** Puts the street back, and drops the push if it hasn't gone yet. */
+  const resetTrip = useCallback(() => {
+    clearTimeout(pendingPush.current);
+    pendingPush.current = undefined;
+    leaving.current = false;
+    forceReset(enter);
+    forceReset(skyRise);
+    setTrip(null);
+  }, [enter, skyRise]);
 
   useFocusEffect(
     useCallback(() => {
-      leaving.current = false;
-      forceReset(enter);
-      forceReset(skyRise);
+      resetTrip();
       setTutorialDone(readItem(TUTORIAL_DONE) !== null);
       return () => {
         forceReset(solo);
         setSoloOpen(false);
         setOfflineOpen(false);
-        // Left mid-zoom (another tab, a link): the slab's push is dropped, so Store doesn't
+        // Left midway (another tab, a link): the slab's push is dropped, so Store doesn't
         // open Story a beat later, and the street is put back behind whatever is now on top.
-        if (pendingPush.current === undefined) return;
-        clearTimeout(pendingPush.current);
-        pendingPush.current = undefined;
-        forceReset(enter);
-        forceReset(skyRise);
+        if (pendingPush.current !== undefined) resetTrip();
       };
-    }, [enter, skyRise, solo]),
+    }, [resetTrip, solo]),
   );
 
-  useTrayDismiss(useCallback(() => showSolo(false), [showSolo]), soloOpen && !offlineOpen);
+  const closeSolo = useCallback(() => showSolo(false), [showSolo]);
+  useTrayDismiss(closeSolo, soloOpen && !offlineOpen && !trip);
+  // Back or Escape on the way out stays on Home.
+  useTrayDismiss(resetTrip, trip !== null);
 
   // Reveal the tray after the book finishes closing over the street.
   useFocusEffect(useCallback(() => {
@@ -184,27 +192,29 @@ export function HomeScreen() {
     return () => clearTimeout(timer);
   }, [requestedOffline, reduceMotion]));
 
-  const go = (href: Href, riseToSky = false) => {
+  const go = (href: Href, via: NonNullable<typeof trip> = "fade") => {
     if (leaving.current) return;
+    leaving.current = true;
     setOfflineOpen(false);
-    if (reduceMotion) {
+    // Decided here, once: a street that loads or fails later changes nothing about this trip.
+    if (reduceMotion || (via === "door" && !streetLive.current)) {
       router.push(href);
       return;
     }
-    leaving.current = true;
+    setTrip(via);
     const pushAfter = (ms: number) => {
       pendingPush.current = setTimeout(() => {
         pendingPush.current = undefined;
         router.push(href);
       }, ms);
     };
-    if (riseToSky) {
+    if (via === "sky") {
       skyRise.set(withTiming(1, { duration: SKY_RISE_MS, easing: Easing.inOut(Easing.cubic) }));
       pushAfter(SKY_RISE_MS);
       return;
     }
     enter.set(
-      withTiming(1, { duration: ENTER_MS, easing: Easing.in(Easing.cubic) }),
+      withTiming(1, { duration: ENTER_MS, easing: via === "door" ? Easing.linear : Easing.in(Easing.cubic) }),
     );
     pushAfter(ENTER_MS);
   };
@@ -231,9 +241,6 @@ export function HomeScreen() {
     // Center account is already eligible and its placeholder is never shown.
     <VerifyNotice email={session.user.email} testID="home-verify" />
   ) : null;
-  const zoom = useAnimatedStyle(() => ({
-    transform: [{ scale: interpolate(enter.get(), [0, 1], [1, ENTER_ZOOM]) }],
-  }));
   const soloMenu = useAnimatedStyle(() => ({
     display: !soloOpen && solo.get() === 0 ? "none" : "flex",
     opacity: interpolate(solo.get(), [0.46, 0.7], [0, 1], "clamp") *
@@ -258,8 +265,10 @@ export function HomeScreen() {
       interpolate(skyRise.get(), [0, 0.5, 1], [1, 0.25, 0], "clamp"),
     transform: [{ translateY: interpolate(skyRise.get(), [0, 1], [0, 28]) }],
   }));
-  const warm = useAnimatedStyle(() => ({
-    opacity: interpolate(enter.get(), [0.5, 1], [0, 1], "clamp"),
+  const throughDoor = trip === "door";
+  // Through the door, the table shows before it fades into the colour Tutorial opens on.
+  const threshold = useAnimatedStyle(() => ({
+    opacity: interpolate(enter.get(), throughDoor ? [0.67, 0.97] : [0.5, 1], [0, 1], "clamp"),
   }));
 
   const soloBox = { width: windowWidth, height: rackTop };
@@ -280,13 +289,17 @@ export function HomeScreen() {
         style={[
           StyleSheet.absoluteFill,
           { bottom: undefined, height: windowHeight },
-          { transformOrigin: [street.door.x, street.door.y, 0] },
-          zoom,
+          skyStreet,
         ]}
       >
-        <Animated.View style={[StyleSheet.absoluteFill, skyStreet]}>
-          <StreetScene covered={soloOpen} street={street} width={windowWidth} height={windowHeight} />
-        </Animated.View>
+        <StreetScene
+          covered={soloOpen}
+          entering={throughDoor}
+          onLive={onStreetLive}
+          street={street}
+          width={windowWidth}
+          height={windowHeight}
+        />
       </Animated.View>
 
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, skyReveal]}>
@@ -295,7 +308,7 @@ export function HomeScreen() {
 
       {/* First, so focus reaches it before the boards; its zIndex keeps it over them. */}
       <Animated.View
-        pointerEvents={soloOpen ? "none" : "auto"}
+        pointerEvents={soloOpen || trip ? "none" : "auto"}
         aria-hidden={soloOpen}
         importantForAccessibility={soloOpen ? "no-hide-descendants" : "auto"}
         onLayout={onHeaderLayout}
@@ -308,7 +321,7 @@ export function HomeScreen() {
       </Animated.View>
 
       <Animated.View
-        pointerEvents={soloOpen || offlineOpen ? "none" : "auto"}
+        pointerEvents={soloOpen || offlineOpen || trip ? "none" : "auto"}
         aria-hidden={soloOpen || offlineOpen}
         importantForAccessibility={soloOpen || offlineOpen ? "no-hide-descendants" : "auto"}
         style={[styles.fill, uiFade]}
@@ -335,7 +348,7 @@ export function HomeScreen() {
           <View style={[{ height: stack.height }, storeOpen && styles.underStore]}>
             <MenuRails rails={stack.rails} top={stack.top} width={windowWidth} />
             {stack.boards.map((board) => {
-              const { label, letter, href, online } = SLABS[board.key];
+              const { label, letter, href, via } = SLABS[board.key];
               return (
                 <MenuSlab
                   key={board.key}
@@ -343,8 +356,11 @@ export function HomeScreen() {
                   top={stack.top}
                   label={label}
                   letter={letter}
-                  disabled={online && offline ? "Offline" : undefined}
-                  onPress={() => href ? go(href, online === true) : showSolo(true)}
+                  disabled={via === "sky" && offline ? "Offline" : undefined}
+                  onPress={() => {
+                    if (href) go(href, via);
+                    else if (!leaving.current) showSolo(true);
+                  }}
                   testID={soloOpen ? undefined : `home-slab-${board.key}`}
                 />
               );
@@ -367,12 +383,12 @@ export function HomeScreen() {
           level={state?.level}
           guest={session?.user.isAnonymous === true}
           me={session?.user.isAnonymous ? "Guest" : session?.user.name?.trim() || session?.user.email || "Player"}
-          onBack={() => showSolo(false)}
+          onBack={trip ? resetTrip : closeSolo}
         />
         <ScrollView contentContainerStyle={[styles.soloContent, { paddingBottom: rackTop - padTop }]}>
           <View style={[styles.soloButtons, zoomStyle(uiScale)]}>
             <NightLobbyButton label="STORY" accessibilityLabel="Story" onPress={() => go("/story")} testID="home-slab-story" />
-            <NightLobbyButton label="OFFLINE" accessibilityLabel="Offline" tone="cream" onPress={() => setOfflineOpen(true)} testID="home-slab-offline" />
+            <NightLobbyButton label="OFFLINE" accessibilityLabel="Offline" tone="cream" onPress={() => { if (!leaving.current) setOfflineOpen(true); }} testID="home-slab-offline" />
             {slotSpeller && (
               <NightLobbyButton label="SLOT SPELLER" accessibilityLabel="Slot Speller" tone="cream" onPress={() => go("/slot-speller")} testID="home-slab-slot-speller" />
             )}
@@ -395,7 +411,7 @@ export function HomeScreen() {
 
       <Animated.View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, styles.interior, warm]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: throughDoor ? colors.bg : INTERIOR }, threshold]}
       />
     </View>
   );
@@ -418,5 +434,4 @@ const styles = StyleSheet.create({
   underStore: { opacity: 0 },
   notice: { position: "absolute", justifyContent: "center" },
   header: { zIndex: 1 },
-  interior: { backgroundColor: INTERIOR },
 });

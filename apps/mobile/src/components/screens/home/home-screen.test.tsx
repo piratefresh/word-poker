@@ -1,5 +1,5 @@
 /**
- * The street menu (STO-597): each mode slab walks through the door before opening its screen.
+ * The street menu (STO-597): each mode slab plays its way out before opening its screen.
  * Home's Coin Store entry is behind `EXPO_PUBLIC_COIN_STORE` (STO-346): off until table buy-ins
  * spend the Wallet. The verify-email prompt (STO-566) rides on the session alone.
  */
@@ -19,6 +19,17 @@ jest.mock("@/auth/client/social-sign-in", () => ({ SOCIAL_PROVIDERS: [], linkSoc
 jest.mock("@/auth/client/session-coordinator", () => ({
   changeSession: (change: () => Promise<unknown>) => change(),
   setAutoRestore: jest.fn(async () => {}),
+}));
+
+let mockReduced = false;
+jest.mock("@/components/hud/use-reduce-motion", () => ({ useReduceMotion: () => mockReduced }));
+
+let mockStreet: { entering: boolean; onLive: (live: boolean) => void };
+jest.mock("./street-scene", () => ({
+  StreetScene: (props: typeof mockStreet) => {
+    mockStreet = props;
+    return null;
+  },
 }));
 
 let mockRequestedOffline: string | undefined;
@@ -77,6 +88,7 @@ function press(view: RenderResult, testID: string) {
 const saved = process.env.EXPO_PUBLIC_COIN_STORE;
 
 beforeEach(() => {
+  mockReduced = false;
   mockRequestedOffline = undefined;
   mockSessionUser = { email: "ada@example.com", emailVerified: true };
   mockConnected = undefined;
@@ -152,7 +164,7 @@ test("outlines Tutorial in gold until the guided hand has been played, then drop
   }
 });
 
-test("walks through the door, then opens the mode", async () => {
+test("rises into the sky, then opens the lobby", async () => {
   jest.useFakeTimers();
   const view = await render(<HomeScreen />);
 
@@ -437,4 +449,147 @@ test("staying through the zoom still pushes the slab's screen", async () => {
   await act(async () => jest.advanceTimersByTime(2000));
   expect(router.push).toHaveBeenCalledWith("/story");
   jest.useRealTimers();
+});
+
+describe("the ways out", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
+  /** Home with its street up, and what the router does when Home comes to the front. */
+  async function home(live = true) {
+    const view = await render(<HomeScreen />);
+    const focus = jest.mocked(useFocusEffect).mock.calls[0]![0];
+    await act(async () => mockStreet.onLive(live));
+    return { view, focus };
+  }
+
+  test("Tutorial goes through the door and opens once, however often it is tapped", async () => {
+    const { view } = await home();
+    await press(view, "home-slab-tutorial");
+    expect(mockStreet.entering).toBe(true);
+    await press(view, "home-slab-tutorial");
+    await press(view, "home-slab-online");
+    await press(view, "home-slab-solo");
+    expect(view.queryByText("SOLO")).toBeNull();
+    await wait(899);
+    expect(router.push).not.toHaveBeenCalled();
+    await wait(1);
+    await press(view, "home-slab-tutorial");
+    await wait(5_000);
+    expect(jest.mocked(router.push).mock.calls).toEqual([["/tutorial"]]);
+  });
+
+  test("Tutorial opens at once without the live street, and a late one starts nothing", async () => {
+    const { view } = await home(false);
+    await press(view, "home-slab-tutorial");
+    expect(router.push).toHaveBeenCalledTimes(1);
+    await act(async () => mockStreet.onLive(true));
+    await press(view, "home-slab-tutorial");
+    await wait(5_000);
+    expect(mockStreet.entering).toBe(false);
+    expect(jest.mocked(router.push).mock.calls).toEqual([["/tutorial"]]);
+  });
+
+  test("losing the street halfway still opens Tutorial once", async () => {
+    const { view } = await home();
+    await press(view, "home-slab-tutorial");
+    await wait(450);
+    await act(async () => mockStreet.onLive(false));
+    await wait(5_000);
+    expect(jest.mocked(router.push).mock.calls).toEqual([["/tutorial"]]);
+  });
+
+  test.each([
+    ["online", "/online"],
+    ["friend", { pathname: "/online", params: { create: "1" } }],
+    ["tutorial", "/tutorial"],
+  ])("reduced motion opens %s at once, and only once", async (key, href) => {
+    mockReduced = true;
+    const { view } = await home();
+    await press(view, `home-slab-${key}`);
+    await press(view, `home-slab-${key}`);
+    await wait(5_000);
+    expect(jest.mocked(router.push).mock.calls).toEqual([[href]]);
+  });
+
+  test.each([
+    ["online", "/online"],
+    ["friend", { pathname: "/online", params: { create: "1" } }],
+  ])("%s rises into the sky and never uses the door", async (key, href) => {
+    const { view } = await home();
+    await press(view, `home-slab-${key}`);
+    expect(mockStreet.entering).toBe(false);
+    await wait(1_099);
+    expect(router.push).not.toHaveBeenCalled();
+    await wait(1);
+    expect(jest.mocked(router.push).mock.calls).toEqual([[href]]);
+  });
+
+  test("Tutorial's replay in the Solo menu keeps clear of the door", async () => {
+    mockDisk.set("tutorial-done", "1");
+    const { view } = await home();
+    await press(view, "home-slab-solo");
+    await fireEvent.press(view.getByTestId("home-slab-tutorial"));
+    expect(mockStreet.entering).toBe(false);
+    await wait(5_000);
+    expect(jest.mocked(router.push).mock.calls).toEqual([["/tutorial"]]);
+  });
+
+  test.each([30, 450, 899])("Back %i ms in stays on Home, and Tutorial can be opened again", async (ms) => {
+    const listener = jest.spyOn(BackHandler, "addEventListener").mockReturnValue({ remove: jest.fn() });
+    const { view } = await home();
+    await press(view, "home-slab-tutorial");
+    const listen = jest.mocked(useFocusEffect).mock.calls.slice(-4).map(([effect]) => effect);
+    // Only the walk listens for Back here: the Solo menu is closed.
+    listen.forEach((effect, i) => { if (i === 2) effect(); });
+    expect(listener).toHaveBeenCalledTimes(1);
+    await wait(ms);
+    await act(async () => expect(listener.mock.calls[0]![1]({ type: "hardwareBackPress", timeStamp: 0 })).toBe(true));
+    expect(mockStreet.entering).toBe(false);
+    await wait(5_000);
+    expect(router.push).not.toHaveBeenCalled();
+
+    await press(view, "home-slab-tutorial");
+    await wait(900);
+    expect(jest.mocked(router.push).mock.calls).toEqual([["/tutorial"]]);
+    listener.mockRestore();
+  });
+
+  test.each([30, 450, 899])("another tab or a link %i ms in drops Tutorial", async (ms) => {
+    const { view, focus } = await home();
+    const blur = focus();
+    await press(view, "home-slab-tutorial");
+    await wait(ms);
+    await act(async () => { if (typeof blur === "function") blur(); });
+    expect(mockStreet.entering).toBe(false);
+    await wait(5_000);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  test("the door stays open under Tutorial, and Home is ready again on return", async () => {
+    const { view, focus } = await home();
+    const blur = focus();
+    await press(view, "home-slab-tutorial");
+    await wait(900);
+    await act(async () => { if (typeof blur === "function") blur(); });
+    expect(mockStreet.entering).toBe(true);
+    await act(async () => { focus(); });
+    expect(mockStreet.entering).toBe(false);
+    await wait(5_000);
+    expect(router.push).toHaveBeenCalledTimes(1);
+    await press(view, "home-slab-tutorial");
+    await wait(900);
+    expect(router.push).toHaveBeenCalledTimes(2);
+  });
+
+  test("the Solo menu's Back drops the mode it was opening and keeps the menu", async () => {
+    const { view } = await home();
+    await press(view, "home-slab-solo");
+    await fireEvent.press(view.getByTestId("home-slab-story"));
+    await fireEvent.press(view.getByLabelText("Back"));
+    await wait(5_000);
+    expect(router.push).not.toHaveBeenCalled();
+    expect(view.getByText("SOLO")).toBeTruthy();
+  });
 });

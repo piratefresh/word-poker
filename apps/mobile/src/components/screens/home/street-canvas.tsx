@@ -1,12 +1,12 @@
 /* eslint-disable react/no-unknown-property -- three elements, not DOM ones */
 import { useEffect, useMemo, useRef } from "react";
-import { AdditiveBlending } from "three";
+import { AdditiveBlending, MathUtils } from "three";
 
 import { SceneCanvas, useFrame, useModel, useThree } from "@/components/screens/game/backdrop/scene-canvas";
 import { IDLE_FPS } from "@/components/screens/game/backdrop/scene-motion";
 
-import type { HomeStreet } from "./street-art";
-import { streetCamera } from "./street-camera";
+import { ENTER_MS, type HomeStreet } from "./street-art";
+import { streetCamera, walkIn } from "./street-camera";
 import { streetMotion, type StreetPart } from "./street-motion";
 
 const STREET = require("../../../../assets/models/after-hours.glb");
@@ -20,6 +20,8 @@ export interface StreetCanvasProps {
   height: number;
   /** On top, uncovered and in the foreground: the only time the street moves. */
   awake: boolean;
+  /** Walks through the door while set, and stays inside until it is cleared. */
+  entering: boolean;
   /** The street has drawn at this size and view, so it can cover the still. */
   onReady: () => void;
   onFail: () => void;
@@ -47,14 +49,16 @@ export default function StreetCanvas(props: StreetCanvasProps) {
 }
 
 function Street({
-  street: { view, compact },
+  street,
   width,
   height,
   awake,
+  entering,
   camera,
   onReady,
   onFail,
 }: StreetCanvasProps & { camera: ReturnType<typeof streetCamera> }) {
+  const { view, compact } = street;
   const { scenes } = useModel(STREET);
   const canvas = useThree((state) => state.gl.domElement);
   const invalidate = useThree((state) => state.invalidate);
@@ -68,7 +72,7 @@ function Street({
   }, [canvas, onFail]);
 
   // The loader shares one copy between mounts, and an object can only be in one scene.
-  const { scene, pose } = useMemo(() => {
+  const { scene, pose, swing } = useMemo(() => {
     const authored = scenes.find((each) => each.name === view);
     if (!authored) throw new Error(`The street model has no "${view}" view.`);
     const copy = authored.clone();
@@ -84,7 +88,15 @@ function Street({
         forceSinglePass: true,
       });
     part("scores").visible = !compact;
-    return { scene: copy, pose: streetMotion(part, view === "landscape") };
+    const door = part("door");
+    const shut = door.rotation.y;
+    return {
+      scene: copy,
+      pose: streetMotion(part, view === "landscape"),
+      swing: (t: number) => {
+        door.rotation.y = MathUtils.lerp(shut, -Math.PI / 2, MathUtils.smoothstep(t, 0.035, 0.55));
+      },
+    };
   }, [scenes, view, compact]);
 
   // The loader keeps the model for the next visit, and each renderer that drew it listens on it for
@@ -108,6 +120,13 @@ function Street({
     return () => clearInterval(timer);
   }, [awake, invalidate]);
 
+  // Starts the walk, or puts the street back after one that was called off.
+  const enteredAt = useRef<number>(undefined);
+  useEffect(() => {
+    enteredAt.current = entering ? performance.now() : undefined;
+    invalidate();
+  }, [entering, invalidate]);
+
   // The first frame uploads the model; the second is drawn over a finished one. A frame counts
   // only once the canvas has caught up with a new size. Until then the loop waits at its start,
   // which is the moment the still shows.
@@ -124,6 +143,12 @@ function Street({
       Math.abs(size.height - height) > 1
     )
       return;
+    // By the clock, not by frames: Home opens the route on time, however slow the phone.
+    const from = enteredAt.current;
+    const entered = from === undefined ? 0 : Math.min(1, (performance.now() - from) / ENTER_MS);
+    walkIn(camera, street, { width, height }, entered);
+    swing(entered);
+    if (entered > 0 && entered < 1) state.invalidate();
     drawn.current.frames += 1;
     if (drawn.current.frames === 1) state.invalidate();
     if (drawn.current.frames === 2) onReady();

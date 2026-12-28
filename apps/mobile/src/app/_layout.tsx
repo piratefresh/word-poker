@@ -171,7 +171,8 @@ export function RootLayout() {
                 <Stack.Protected guard={authed}>
                   <Stack.Screen name="(tabs)" options={{ orientation: 'portrait' }} />
                   <Stack.Screen name="warm-up" />
-                  <Stack.Screen name="tutorial" />
+                  {/* Home's door walk ends on Tutorial's own green, so a slide would break it. */}
+                  <Stack.Screen name="tutorial" options={{ animation: 'fade' }} />
                   <Stack.Screen name="story" />
                   <Stack.Screen name="story-hand" />
                   <Stack.Screen name="offline" />

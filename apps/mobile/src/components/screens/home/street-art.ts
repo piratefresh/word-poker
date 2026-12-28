@@ -56,6 +56,9 @@ export function artPoint(
 /** The top of Home's stills, for the strip above them and for when the street sinks out of the way. */
 export const SKY = "#0a0e33";
 
+/** How long the walk through the club door takes. Here, not beside the camera, to keep three out of Home. */
+export const ENTER_MS = 900;
+
 /** Home's stills. The compact one drops the sign's point values, which are too small to read there. */
 const HOME_STILLS = {
   portrait: require("@/assets/images/ui/v2/bgs/home-street-portrait.webp"),
