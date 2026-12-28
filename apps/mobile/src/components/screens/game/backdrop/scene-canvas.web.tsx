@@ -1,13 +1,11 @@
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useLoader } from "@react-three/fiber";
 import { Asset } from "expo-asset";
 import { View } from "react-native";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 import type { SceneCanvasProps } from "./scene-canvas";
 
-export { useFrame, useLoader, useThree } from "@react-three/fiber";
-
-/** The browser caps its own density, so the canvas is drawn at the size it is given. */
-export const CANVAS_SCALE = 1;
+export { useFrame, useThree } from "@react-three/fiber";
 
 const PASSIVE = { pointerEvents: "none" } as const;
 /** The laid-out size: the measured one would take in whatever transform the scene is under. */
@@ -22,4 +20,4 @@ export function SceneCanvas({ width, height, ...props }: SceneCanvasProps) {
   );
 }
 
-export const modelSource = (model: number) => Asset.fromModule(model).uri;
+export const useModel = (model: number) => useLoader(GLTFLoader, Asset.fromModule(model).uri);

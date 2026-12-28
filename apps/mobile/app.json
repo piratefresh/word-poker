@@ -96,6 +96,7 @@
         }
       ],
       "expo-localization",
+      "react-native-webgpu",
       [
         "react-native-google-mobile-ads",
         {

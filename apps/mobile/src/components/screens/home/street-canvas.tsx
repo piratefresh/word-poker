@@ -1,22 +1,13 @@
 /* eslint-disable react/no-unknown-property -- three elements, not DOM ones */
 import { useEffect, useMemo, useRef } from "react";
 import { AdditiveBlending } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
-import {
-  CANVAS_SCALE,
-  modelSource,
-  SceneCanvas,
-  useFrame,
-  useLoader,
-  useThree,
-} from "@/components/screens/game/backdrop/scene-canvas";
+import { SceneCanvas, useFrame, useModel, useThree } from "@/components/screens/game/backdrop/scene-canvas";
 import { IDLE_FPS } from "@/components/screens/game/backdrop/scene-motion";
 
 import type { HomeStreet } from "./street-art";
 import { streetCamera } from "./street-camera";
 import { streetMotion, type StreetPart } from "./street-motion";
-import { StreetSmoothing } from "./street-smoothing";
 
 const STREET = require("../../../../assets/models/after-hours.glb");
 
@@ -64,10 +55,11 @@ function Street({
   onReady,
   onFail,
 }: StreetCanvasProps & { camera: ReturnType<typeof streetCamera> }) {
-  const { scenes } = useLoader(GLTFLoader, modelSource(STREET));
+  const { scenes } = useModel(STREET);
   const canvas = useThree((state) => state.gl.domElement);
   const invalidate = useThree((state) => state.invalidate);
 
+  // The browser's way of losing the GPU; on native `SceneCanvas` throws instead.
   // Fiber drops the context itself on unmount. Home outlives the canvas, so by then nobody may be
   // listening, or every trip to a table would count as a failure.
   useEffect(() => {
@@ -128,8 +120,8 @@ function Street({
     const { size } = state;
     if (
       state.camera !== camera ||
-      Math.abs(size.width - width * CANVAS_SCALE) > 1 ||
-      Math.abs(size.height - height * CANVAS_SCALE) > 1
+      Math.abs(size.width - width) > 1 ||
+      Math.abs(size.height - height) > 1
     )
       return;
     drawn.current.frames += 1;
@@ -137,10 +129,5 @@ function Street({
     if (drawn.current.frames === 2) onReady();
   });
 
-  return (
-    <>
-      <primitive object={scene} />
-      <StreetSmoothing />
-    </>
-  );
+  return <primitive object={scene} />;
 }
