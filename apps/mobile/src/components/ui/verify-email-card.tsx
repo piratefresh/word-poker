@@ -2,9 +2,9 @@
  * verify-email-card.tsx — the "confirm your email to claim the welcome coins" prompt (STO-566).
  *
  * The Wallet pays its welcome grant when the mail is verified (STO-346), so both screens that can
- * tell an unverified player where to go — Home, and the Coin Store while the grant is still
- * unclaimed — show this same card, resend button and all. `testID` names the card; its resend
- * button is `${testID}-resend`.
+ * tell an unverified player where to go share its words and resend button: the Coin Store shows
+ * this card while the grant is still unclaimed, and Home a one-line notice (`home-notice.tsx`).
+ * `testID` names the card; its resend button is `${testID}-resend`.
  */
 
 import {
@@ -30,13 +30,8 @@ import {
 import { formatCoins } from "@/lib/ui/format";
 import { fullWidth } from "@/lib/ui/full-width";
 
-export function VerifyEmailCard({
-  email,
-  testID,
-}: {
-  email: string;
-  testID: string;
-}) {
+/** The resend button's state, shared by the card and Home's one-line notice. */
+export function useResendVerification(email: string) {
   const [resend, setResend] = useState<"idle" | "sending" | "sent" | "failed">(
     "idle",
   );
@@ -54,10 +49,25 @@ export function VerifyEmailCard({
     }
   };
 
+  return { resend, resendVerification };
+}
+
+export const VERIFY_PROMPT = `Verify your email to claim ${formatCoins(WELCOME_GRANT)} coins`;
+export const RESEND_FAILED = "The email could not be sent. Try again.";
+
+export function VerifyEmailCard({
+  email,
+  testID,
+}: {
+  email: string;
+  testID: string;
+}) {
+  const { resend, resendVerification } = useResendVerification(email);
+
   return (
     <Column spacing={spacing.sm} testID={testID} {...fullWidth(styles.card)}>
       <Text textStyle={bodyText}>
-        {`Verify your email to claim ${formatCoins(WELCOME_GRANT)} coins`}
+        {VERIFY_PROMPT}
       </Text>
       <Button
         disabled={resend === "sending" || resend === "sent"}
@@ -67,7 +77,7 @@ export function VerifyEmailCard({
         variant="outlined"
       />
       {resend === "failed" ? (
-        <Text textStyle={errorText}>The email could not be sent. Try again.</Text>
+        <Text textStyle={errorText}>{RESEND_FAILED}</Text>
       ) : null}
     </Column>
   );

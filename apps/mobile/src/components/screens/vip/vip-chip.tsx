@@ -10,7 +10,8 @@ import { fonts } from "@/constants/theme";
 import { useQuests } from "@/lib/quests/quests-provider";
 import { tierColor, tierLabel } from "@/lib/vip/vip-look";
 
-export function VipChip() {
+/** `short` leaves the diamond alone, for a row with no room for the tier's name. */
+export function VipChip({ short = false }: { short?: boolean }) {
   const { vip } = useQuests();
   if (!vip) return null;
   const color = tierColor(vip.tier);
@@ -24,7 +25,7 @@ export function VipChip() {
       testID="home-vip"
     >
       <View style={[styles.diamond, { backgroundColor: color }]} />
-      <Text numberOfLines={1} style={styles.label}>{tierLabel(vip.tier)}</Text>
+      {short ? null : <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={styles.label}>{tierLabel(vip.tier)}</Text>}
     </Pressable>
   );
 }

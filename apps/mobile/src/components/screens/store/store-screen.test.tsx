@@ -23,7 +23,7 @@ jest.mock("@/lib/ads/use-rewarded-ad", () => ({
 jest.mock("@/auth/client/auth-client", () => ({
   authClient: { useSession: jest.fn(), sendVerificationEmail: jest.fn() },
 }));
-jest.mock("@/components/screens/home/home-header", () => ({ HomeHeader: () => null, homeHeaderTop: () => 54 }));
+jest.mock("@/components/screens/home/home-header", () => ({ HomeHeader: () => null }));
 jest.mock("@/lib/quests/quests-provider", () => ({ useQuests: jest.fn() }));
 jest.mock("@/lib/tile-sets/tile-sets-provider", () => ({ useTileSets: jest.fn() }));
 jest.mock("@/lib/wallet/revenuecat", () => ({

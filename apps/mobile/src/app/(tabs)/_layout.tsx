@@ -6,13 +6,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   HOME_NAV_RACK_HEIGHT,
   HOME_NAV_RACK_OVERLAP,
-  HOME_NAV_SHORT_HEIGHT,
-  HOME_NAV_SHORT_SCALE,
+  homeNavScale,
   HomeNavRack,
   homeNavBottomInset,
   type HomeNavDestination,
 } from "@/components/screens/home/home-nav-rack";
 import { LedgerStage } from "@/components/screens/history/ledger/ledger-stage";
+import { PageInteraction } from "@/components/screens/history/ledger/page-interaction";
 
 type TabLayoutProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["layout"]>>[0];
 
@@ -44,14 +44,14 @@ const AppTabsNavRack = ({ state, descriptors, navigation }: Omit<TabLayoutProps,
 // History transitions. Inactive native tab screens would hide the street beneath it.
 const TabScenes: NonNullable<ComponentProps<typeof Tabs>["layout"]> = ({ state, descriptors, navigation }) => {
   const insets = useSafeAreaInsets();
-  const k = useWindowDimensions().height < HOME_NAV_SHORT_HEIGHT ? HOME_NAV_SHORT_SCALE : 1;
+  const k = homeNavScale(useWindowDimensions());
   const sceneBottom = HOME_NAV_RACK_HEIGHT * k + homeNavBottomInset(insets.bottom) - HOME_NAV_RACK_OVERLAP;
   const active = state.routes[state.index].name;
   const home = state.routes.find((route) => route.name === "index");
   const history = state.routes.find((route) => route.name === "history");
   return (
     <View style={styles.root}>
-      <LedgerStage open={active === "history"} home={<View pointerEvents={active === "index" ? "auto" : "none"} aria-hidden={active !== "index"} accessibilityElementsHidden={active !== "index"} importantForAccessibility={active === "index" ? "auto" : "no-hide-descendants"} style={{ flex: 1, marginBottom: sceneBottom }}>{home ? descriptors[home.key].render() : null}</View>}>
+      <LedgerStage open={active === "history"} home={<View pointerEvents={active === "index" ? "auto" : "none"} aria-hidden={active !== "index"} accessibilityElementsHidden={active !== "index"} importantForAccessibility={active === "index" ? "auto" : "no-hide-descendants"} style={{ flex: 1, marginBottom: sceneBottom }}><PageInteraction active={active === "index"}>{home ? descriptors[home.key].render() : null}</PageInteraction></View>}>
         {history ? descriptors[history.key].render() : null}
       </LedgerStage>
       {state.routes.filter((route) => route.name !== "index" && route.name !== "history").map((route) => (
