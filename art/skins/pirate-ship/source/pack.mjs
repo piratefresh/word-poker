@@ -157,6 +157,13 @@ async function pack() {
     review = archive.review;
     Object.assign(ui, archive.ui);
     Object.assign(results, archive.results);
+    // Results can be rendered independently of the gameplay and Wild captures.
+    for (const { name } of screens) {
+      for (const win of [true, false]) {
+        const deck = join(scratch, win ? "results-win" : "results-loss", name + "-deck.png");
+        if (existsSync(deck)) results[name + (win ? "-results" : "-loss")].deck = webp(deck, false);
+      }
+    }
   } else {
     throw Error("Run capture.mjs first.");
   }
