@@ -1,0 +1,206 @@
+{
+  "environment": "Desktop Playwright. Cadence counts WebGL clears between successive render calls. No physical device.",
+  "results": {
+    "chromium": {
+      "winAndLoss": true,
+      "originalAtSameOffset": true,
+      "nextDeal": true,
+      "fixedHeader": true,
+      "reduced": false,
+      "entrance": {
+        "portrait": {
+          "changes": 70,
+          "elapsedMs": 1150,
+          "observedHz": 60,
+          "tableRedraws": 0
+        },
+        "landscape": {
+          "changes": 70,
+          "elapsedMs": 1150,
+          "observedHz": 60,
+          "tableRedraws": 0
+        }
+      },
+      "letter": {
+        "portrait": {
+          "samples": 61,
+          "visible": 26,
+          "minSpacingPt": 3.73
+        },
+        "landscape": {
+          "samples": 61,
+          "visible": 39,
+          "minSpacingPt": 46.3
+        }
+      },
+      "feedback": true
+    },
+    "fallback": {
+      "winAndLoss": true,
+      "originalAtSameOffset": true,
+      "nextDeal": true,
+      "fixedHeader": true,
+      "reduced": true,
+      "entrance": {},
+      "feedback": true
+    },
+    "webkit": {
+      "winAndLoss": true,
+      "originalAtSameOffset": true,
+      "nextDeal": true,
+      "fixedHeader": true,
+      "reduced": true,
+      "entrance": {},
+      "feedback": true
+    }
+  },
+  "chromium": "live",
+  "portrait": {
+    "canvas": [
+      780,
+      1688
+    ],
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1070 (0x00001B81) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "idleDrawsIn800ms": 0,
+    "order": [
+      "preflop",
+      "flop",
+      "turn",
+      "river",
+      "final"
+    ],
+    "active": {
+      "flop": {
+        "frames": 39,
+        "spanMs": 633,
+        "rate": 60.1,
+        "p50ms": 16.6,
+        "p95ms": 17.8,
+        "longestMs": 18.3,
+        "over25Ms": 0
+      },
+      "turn": {
+        "frames": 40,
+        "spanMs": 650,
+        "rate": 60,
+        "p50ms": 16.7,
+        "p95ms": 17.6,
+        "longestMs": 17.7,
+        "over25Ms": 0
+      },
+      "river": {
+        "frames": 40,
+        "spanMs": 649,
+        "rate": 60.1,
+        "p50ms": 16.6,
+        "p95ms": 17.6,
+        "longestMs": 18.7,
+        "over25Ms": 0
+      },
+      "final": {
+        "frames": 103,
+        "spanMs": 1701,
+        "rate": 60,
+        "p50ms": 16.6,
+        "p95ms": 17.7,
+        "longestMs": 18.3,
+        "over25Ms": 0
+      }
+    },
+    "wins": [
+      {
+        "frames": 104,
+        "spanMs": 1711,
+        "rate": 60.2,
+        "p50ms": 16.6,
+        "p95ms": 18.1,
+        "longestMs": 18.5,
+        "over25Ms": 0
+      },
+      {
+        "frames": 104,
+        "spanMs": 1706,
+        "rate": 60.4,
+        "p50ms": 16.6,
+        "p95ms": 17.7,
+        "longestMs": 18.7,
+        "over25Ms": 0
+      }
+    ]
+  },
+  "landscape": {
+    "canvas": [
+      1688,
+      780
+    ],
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1070 (0x00001B81) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "idleDrawsIn800ms": 0,
+    "order": [
+      "preflop",
+      "flop",
+      "turn",
+      "river",
+      "final"
+    ],
+    "active": {
+      "flop": {
+        "frames": 39,
+        "spanMs": 633,
+        "rate": 60.1,
+        "p50ms": 16.6,
+        "p95ms": 18.1,
+        "longestMs": 18.7,
+        "over25Ms": 0
+      },
+      "turn": {
+        "frames": 40,
+        "spanMs": 650,
+        "rate": 60,
+        "p50ms": 16.6,
+        "p95ms": 17.6,
+        "longestMs": 17.7,
+        "over25Ms": 0
+      },
+      "river": {
+        "frames": 40,
+        "spanMs": 650,
+        "rate": 60,
+        "p50ms": 16.6,
+        "p95ms": 17.8,
+        "longestMs": 18.4,
+        "over25Ms": 0
+      },
+      "final": {
+        "frames": 103,
+        "spanMs": 1699,
+        "rate": 60,
+        "p50ms": 16.6,
+        "p95ms": 18.1,
+        "longestMs": 19.2,
+        "over25Ms": 0
+      }
+    },
+    "wins": [
+      {
+        "frames": 103,
+        "spanMs": 1699,
+        "rate": 60.1,
+        "p50ms": 16.6,
+        "p95ms": 17.7,
+        "longestMs": 18.9,
+        "over25Ms": 0
+      },
+      {
+        "frames": 104,
+        "spanMs": 1710,
+        "rate": 60.2,
+        "p50ms": 16.6,
+        "p95ms": 17.7,
+        "longestMs": 18.6,
+        "over25Ms": 0
+      }
+    ]
+  },
+  "fallback": "still",
+  "webkit": "live"
+}
