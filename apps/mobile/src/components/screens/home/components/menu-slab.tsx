@@ -1,109 +1,50 @@
 /**
- * menu-slab.tsx — one of the street menu's mode buttons (STO-597): a slab nailed to the screen's
- * left edge, rounded on the right, tilted a hair so the stack looks hand-placed.
+ * menu-slab.tsx — one of the street menu's mode boards (STO-597, STO-1350) and the two rails they
+ * hang on. `street-boards.ts` lays everything out on the club's wall.
  *
- * Like the table's GameButton, the face sits on a darker lip; a press sinks the face into it and
- * the lip closes. A green letter tile leads the label, and an optional green tag (the Tutorial's
- * "+100") hangs off the top-right corner.
+ * Like the table's GameButton, the face sits on a darker lip; a press sinks the face onto it.
+ * The artwork is decoration: only the board's upright steps answer a touch.
  */
 
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, type TextStyle } from "react-native";
+import Svg, { Defs, G, LinearGradient, Path, Stop } from "react-native-svg";
 
+import type { Board, homeBoards, Pose } from "@/components/screens/home/street-boards";
 import { fonts } from "@/constants/theme";
 import { menuFeedback } from "@/lib/ui/menu-feedback";
 import { webTestID } from "@/lib/ui/web-id";
 
-export type MenuSlabTone = "gold" | "cream";
-
 export interface MenuSlabProps {
+  board: Board;
+  /** Where the stack's own box starts in the window; the board's points are window pixels. */
+  top: number;
   label: string;
-  /** The letter on the leading green tile. */
+  /** The letter on the leading tile. */
   letter: string;
-  tone?: MenuSlabTone;
-  /** A small reward tag on the top-right corner (e.g. "+100"). */
-  tag?: string;
-  /** The slab's width in points; the widest is the main action. */
-  width: number;
-  /** Degrees; the stack alternates ±0.8. */
-  tilt: number;
-  /** Nailed to the screen's left edge, so only the right end is rounded. A free slab rounds both. */
-  attached?: boolean;
-  /** Greyed out and inert, with the reason in the tag corner (e.g. Play Online with no internet). */
+  /** Greyed out and inert, with the reason under the label (e.g. Play Online with no internet). */
   disabled?: string;
-  /** Ringed in gold to draw the eye (the Tutorial slab on first launch). */
-  highlight?: boolean;
   onPress: () => void;
   testID?: string;
 }
 
-// The epic's palette (STO-595): gold highlight on an amber edge, cream text slabs, felt-green tiles.
-const MENU = {
-  gold: "#d4a24c",
-  goldPressed: "#c3923f",
-  goldEdge: "#e0974a",
-  goldLip: "#8f5f22",
-  goldInk: "#3a2410",
-  cream: "#f7e7b5",
-  creamPressed: "#e9d8a3",
-  creamEdge: "#d9c392",
-  creamLip: "#a58a55",
-  creamInk: "#3a2410",
-  green: "#1f4a33",
-  greenLip: "#0f2a1c",
-  grey: "#b8b2a5",
-  greyEdge: "#a29c90",
-  greyLip: "#77726a",
-  greyInk: "#3d3a35",
+const INK = "#190a22";
+const CREAM = "#fff3cf";
+const GOLD_TRIM = "#ffd23f";
+const TONES = {
+  gold: { face: ["#ffdf5c", "#ffc92e"], lip: "#d9691f", trim: "#fff0a6", shine: 0.32, neon: 0.16, ink: INK, letter: "#c4301f" },
+  purple: { face: ["#7d3f98", "#64307e"], lip: "#3a1650", trim: "#b378cb", shine: 0.07, neon: 0.36, ink: CREAM, letter: INK },
+  disabled: { face: ["#6a6272", "#564f5e"], lip: "#332d3a", trim: "#8a8193", shine: 0, neon: 0, ink: "#efe9dc", letter: "#564f5e" },
 } as const;
 
-const LIP = 5;
-const HEIGHT = 50;
-const RADIUS = 12;
-const TAG_RISE = 9;
-const TAG_OUT = 6;
+/** Room around a board's touch box for its shadow and slanted corners. */
+const BLEED = 24;
 
-const tones = {
-  gold: {
-    face: MENU.gold,
-    pressed: MENU.goldPressed,
-    edge: MENU.goldEdge,
-    lip: MENU.goldLip,
-    ink: MENU.goldInk,
-  },
-  cream: {
-    face: MENU.cream,
-    pressed: MENU.creamPressed,
-    edge: MENU.creamEdge,
-    lip: MENU.creamLip,
-    ink: MENU.creamInk,
-  },
-  disabled: {
-    face: MENU.grey,
-    pressed: MENU.grey,
-    edge: MENU.greyEdge,
-    lip: MENU.greyLip,
-    ink: MENU.greyInk,
-  },
-} as const;
-
-export function MenuSlab({
-  label,
-  letter,
-  tone = "cream",
-  tag,
-  width,
-  tilt,
-  attached = true,
-  disabled,
-  highlight = false,
-  onPress,
-  testID,
-}: MenuSlabProps) {
-  const t = tones[disabled ? "disabled" : tone];
-  const note = disabled ?? tag;
+export function MenuSlab({ board, top, label, letter, disabled, onPress, testID }: MenuSlabProps) {
   const [hovered, setHovered] = useState(false);
-  const short = useWindowDimensions().height < 700;
+  const { box, key } = board;
+  const tone = TONES[disabled ? "disabled" : key === "online" ? "gold" : "purple"];
+  const canvas = { width: box.width + BLEED * 2, height: box.height + BLEED * 2 };
 
   return (
     <Pressable
@@ -112,122 +53,153 @@ export function MenuSlab({
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
       disabled={!!disabled}
-      hitSlop={4}
-      // Composite the tilted slab as one texture to smooth Android's diagonal edges.
-      renderToHardwareTextureAndroid
       onPress={onPress}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
+      // This box overlaps its neighbours' slanted ends, so its steps take the touches for it.
+      pointerEvents="box-none"
       style={({ pressed }) => [
-        {
-          width,
-          transform: [{ rotate: `${tilt}deg` }],
-          // The hardware texture clips to the view's bounds, so pad out to hold the overhanging tag
-          // and cancel the padding with negative margins to leave the stack's layout alone.
-          ...(note && { paddingTop: TAG_RISE, paddingRight: TAG_OUT, marginTop: -TAG_RISE, marginRight: -TAG_OUT }),
-        },
+        styles.board,
+        { left: box.left, top: box.top - top, width: box.width, height: box.height },
         !disabled && menuFeedback(hovered, pressed),
       ]}
       id={webTestID(testID)}
       testID={testID}
     >
-      {({ pressed }) => (
-        <View
-          style={[
-            styles.lip,
-            !attached && styles.free,
-            {
-              backgroundColor: t.lip,
-              marginTop: pressed ? LIP : 0,
-              paddingBottom: pressed ? 0 : LIP,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.face,
-              short && styles.faceShort,
-              !attached && styles.freeFace,
-              {
-                backgroundColor: pressed ? t.pressed : t.face,
-                borderColor: t.edge,
-              },
-              highlight && !disabled && styles.highlight,
-            ]}
-            testID={testID && `${testID}-face`}
-          >
-            {/* <View style={[styles.tile, disabled && styles.dim]}>
-              <Text style={styles.tileLetter}>{letter}</Text>
-            </View> */}
-            <Text
-              maxFontSizeMultiplier={1.2}
-              numberOfLines={1}
-              style={[styles.label, short && styles.labelShort, { color: t.ink }]}
-            >
-              {label.toUpperCase()}
-            </Text>
-          </View>
-          {note ? (
-            <View style={[styles.tag, disabled && styles.offTag]}>
-              <Text style={styles.tagText}>{note}</Text>
+      {({ pressed }) => {
+        const sink = pressed ? board.sink : 0;
+        return (
+          <>
+            <View aria-hidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={StyleSheet.absoluteFill}>
+              <Svg {...canvas} viewBox={`${box.left - BLEED} ${box.top - BLEED} ${canvas.width} ${canvas.height}`} style={styles.art}>
+                <Defs>
+                  <LinearGradient id={`${key}-face`} x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor={tone.face[0]} />
+                    <Stop offset="1" stopColor={tone.face[1]} />
+                  </LinearGradient>
+                  <LinearGradient id={`${key}-neon`} x1="0" y1="0" x2="1" y2="0">
+                    <Stop offset="0.72" stopColor="#ff2f55" stopOpacity={0} />
+                    <Stop offset="1" stopColor="#ff2f55" stopOpacity={tone.neon} />
+                  </LinearGradient>
+                </Defs>
+                <G y={7}>
+                  <Path d={board.lip} fill="#0a0314" fillOpacity={0.4} stroke="#0a0314" strokeOpacity={0.2} strokeWidth={8} strokeLinejoin="round" />
+                </G>
+                <Path d={board.lip} fill={tone.lip} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+                <G y={sink}>
+                  <Path d={board.face} fill={`url(#${key}-face)`} />
+                  <Path d={board.shine} fill="#ffffff" fillOpacity={tone.shine} />
+                  <Path d={board.face} fill={`url(#${key}-neon)`} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+                  <Path
+                    d={board.trim}
+                    fill="none"
+                    stroke={key === "tutorial" ? GOLD_TRIM : tone.trim}
+                    strokeWidth={(key === "tutorial" ? 2.2 : 1.5) * Math.min(board.k, 1.3)}
+                    testID={testID && `${testID}-trim`}
+                  />
+                  <Path d={board.tileLip} fill="#c98d4f" stroke={INK} strokeWidth={4} strokeLinejoin="round" />
+                  <Path d={board.tile} fill={INK} stroke={INK} strokeWidth={4} strokeLinejoin="round" />
+                  <Path d={board.tile} fill={disabled ? "#cfc7b6" : CREAM} />
+                </G>
+              </Svg>
+              <WallText pose={board.letter} box={box} sink={sink} style={[styles.letter, { color: tone.letter }]}>
+                {letter}
+              </WallText>
+              <WallText
+                pose={disabled ? { ...board.label, size: board.label.size * 0.86 } : board.label}
+                box={box}
+                sink={sink}
+                note={disabled}
+                style={{ color: tone.ink }}
+              >
+                {label.toUpperCase()}
+              </WallText>
             </View>
-          ) : null}
-        </View>
-      )}
+            {board.steps.map((step, i) => (
+              <View
+                key={i}
+                // Android drops a view that draws nothing, and its touches with it.
+                collapsable={false}
+                style={[
+                  styles.board,
+                  { left: step.left - box.left, top: step.top - box.top, width: step.width, height: step.height },
+                ]}
+              />
+            ))}
+          </>
+        );
+      }}
     </Pressable>
   );
 }
 
+/** Text turned and squeezed to lie on the wall, with an optional second line. */
+function WallText({ pose, box, sink, note, style, children }: {
+  pose: Pose;
+  box: Board["box"];
+  sink: number;
+  note?: string;
+  style: TextStyle | TextStyle[];
+  children: string;
+}) {
+  const height = pose.size * 2.4;
+  return (
+    <View
+      style={[
+        styles.text,
+        {
+          left: pose.x - box.left - pose.width / 2,
+          top: pose.y - box.top - height / 2 + sink,
+          width: pose.width,
+          height,
+          transform: [{ rotate: `${pose.angle}rad` }, { scaleX: pose.scaleX }, { scaleY: pose.scaleY }],
+        },
+      ]}
+    >
+      <Text adjustsFontSizeToFit maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.label, { fontSize: pose.size }, style]}>
+        {children}
+      </Text>
+      {note ? (
+        <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.label, { fontSize: Math.max(11, pose.size * 0.72) }, style]}>
+          {note}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** The two steel rails that hook over the roof and carry the boards. */
+export function MenuRails({ rails, top, width }: {
+  rails: ReturnType<typeof homeBoards>["rails"];
+  top: number;
+  width: number;
+}) {
+  const ys = rails.flatMap(({ body }) => [...body.matchAll(/ (-?[\d.]+)/g)].map((match) => Number(match[1])));
+  const from = Math.min(...ys) - BLEED;
+  const height = Math.max(...ys) + BLEED - from;
+  return (
+    <View aria-hidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.board, { top: from - top, left: 0 }]} testID="home-rails">
+      <Svg width={width} height={height} viewBox={`0 ${from} ${width} ${height}`}>
+        {rails.map(({ lit, body, dark }) => (
+          <G key={lit}>
+            <G x={4} y={5}>
+              <Path d={body} fill="#0a0314" fillOpacity={0.4} />
+              <Path d={dark} fill="#0a0314" fillOpacity={0.4} />
+            </G>
+            <Path d={lit} fill="#8a4657" />
+            <Path d={body} fill="#33213f" />
+            <Path d={dark} fill="#1a1027" />
+          </G>
+        ))}
+      </Svg>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  lip: {
-    borderTopRightRadius: RADIUS,
-    borderBottomRightRadius: RADIUS,
-  },
-  free: { borderTopLeftRadius: RADIUS, borderBottomLeftRadius: RADIUS },
-  freeFace: {
-    borderTopLeftRadius: RADIUS,
-    borderBottomLeftRadius: RADIUS,
-    borderLeftWidth: 1.5,
-  },
-  face: {
-    height: HEIGHT,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingLeft: 14,
-    paddingRight: 10,
-    borderTopRightRadius: RADIUS,
-    borderBottomRightRadius: RADIUS,
-    borderWidth: 1.5,
-    borderLeftWidth: 0,
-  },
-  faceShort: { height: 42 },
-  labelShort: { fontSize: 15 },
-  tile: {
-    width: 32,
-    height: 34,
-    borderRadius: 6,
-    backgroundColor: MENU.green,
-    borderBottomWidth: 3,
-    borderBottomColor: MENU.greenLip,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  tileLetter: { color: MENU.cream, fontFamily: fonts.arcade, fontSize: 20 },
-  label: { flexShrink: 1, fontFamily: fonts.arcade, fontSize: 17 },
-  tag: {
-    position: "absolute",
-    top: -TAG_RISE,
-    right: -TAG_OUT,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 8,
-    backgroundColor: MENU.green,
-    borderWidth: 1,
-    borderColor: MENU.cream,
-  },
-  tagText: { color: MENU.cream, fontFamily: fonts.arcade, fontSize: 12 },
-  highlight: { borderColor: MENU.gold, borderWidth: 3 },
-  offTag: { backgroundColor: MENU.greyInk },
-  dim: { opacity: 0.45 },
+  board: { position: "absolute" },
+  art: { position: "absolute", left: -BLEED, top: -BLEED },
+  text: { position: "absolute", justifyContent: "center" },
+  label: { fontFamily: fonts.arcade, letterSpacing: 0.2 },
+  letter: { textAlign: "center" },
 });

@@ -24,6 +24,9 @@ jest.mock("expo-audio", () => {
 // run; it is decoration only, so tests draw nothing in its place.
 jest.mock("@/components/screens/game/backdrop/table-backdrop", () => ({ TableBackdrop: () => null }));
 
+// The 3D street behind Home is WebGL decoration, which a test renderer has no context for.
+jest.mock("@/components/screens/home/street-scene", () => ({ StreetScene: () => null }));
+
 // The pot bowl is a Rive view, native-only and decoration: tests draw no bowl.
 jest.mock("@/components/screens/game/primitives/pot-bowl", () => ({ PotBowl: () => null }));
 

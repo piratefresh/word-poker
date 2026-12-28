@@ -5,9 +5,10 @@ const { getPostHogExpoConfig } = require("posthog-react-native/metro");
 const config = getPostHogExpoConfig(__dirname);
 const defaultResolveRequest = config.resolver.resolveRequest;
 
-// Rive files are bundled as local assets by `useRiveFile(require(...))`.
-if (!config.resolver.assetExts.includes("riv")) {
-  config.resolver.assetExts.push("riv");
+// Rive files are bundled as local assets by `useRiveFile(require(...))`, and Home's 3D street
+// by `useLoader(GLTFLoader, ...)`.
+for (const ext of ["riv", "glb"]) {
+  if (!config.resolver.assetExts.includes(ext)) config.resolver.assetExts.push(ext);
 }
 
 // @colyseus/sdk imports the Node `ws` package even when React Native's native
@@ -18,6 +19,17 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
       filePath: path.resolve(__dirname, "src/lib/network/ws-shim.ts"),
       type: "sourceFile",
     };
+  }
+
+  // Fiber's native build `require`s three, whose CommonJS file needs Node's `process.emitWarning`
+  // and would be a second copy beside the one GLTFLoader imports. Everyone gets the ES module.
+  if (moduleName === "three") context = { ...context, isESMImport: true };
+
+  // Phones draw with WebGPU, so there "three" is its WebGPU build, and fiber is the browser build:
+  // the native one is tied to expo-gl.
+  if (platform !== "web") {
+    if (moduleName === "three") moduleName = "three/webgpu";
+    if (moduleName === "@react-three/fiber") context = { ...context, mainFields: ["module"] };
   }
 
   return defaultResolveRequest

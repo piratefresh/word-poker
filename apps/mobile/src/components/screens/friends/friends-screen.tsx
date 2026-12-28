@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { authClient } from "@/auth/client/auth-client";
 import { useTrayDismiss } from "@/components/screens/home/components/use-tray-dismiss";
+import { HOME_NAV_RACK_OVERLAP, HOME_NAV_TAB_RISE } from "@/components/screens/home/home-nav-rack";
 import { fonts } from "@/constants/theme";
 import { useActiveRoomId } from "@/features/online/room-session";
 import { acceptFriend, addFriend, inviteFriend, nudgeFriend, removeFriend } from "@/lib/friends/friends-client";
@@ -252,7 +253,7 @@ const styles = StyleSheet.create({
   emptyLine: { marginTop: 28, marginHorizontal: 16 },
   toast: {
     position: "absolute",
-    bottom: 20,
+    bottom: HOME_NAV_RACK_OVERLAP + HOME_NAV_TAB_RISE + 9,
     alignSelf: "center",
     maxWidth: "90%",
     paddingVertical: 10,

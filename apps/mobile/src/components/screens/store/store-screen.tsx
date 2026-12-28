@@ -11,16 +11,17 @@ import { Host } from "@expo/ui";
 import { LinearGradient } from "expo-linear-gradient";
 import { AD_REWARD_COINS, isAccountEligible, TILE_SET_PRICES, type TileSetId } from "@wordpoker/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import Animated, { FadeInUp, FadeOut } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { authClient } from "@/auth/client/auth-client";
 import { FELT } from "@/components/screens/home/account-card";
-import { HomeHeader, homeHeaderTop } from "@/components/screens/home/home-header";
+import { useHomeFrame } from "@/components/screens/home/home-frame";
+import { HomeHeader } from "@/components/screens/home/home-header";
+import { zoomStyle } from "@/components/screens/game/screen-scale";
 import { HOME_NAV_RACK_OVERLAP } from "@/components/screens/home/home-nav-rack";
 import { VerifyEmailCard } from "@/components/ui/verify-email-card";
-import { colors, fonts, layout, ledger, spacing } from "@/constants/theme";
+import { colors, fonts, layout, ledger } from "@/constants/theme";
 import { useQuests } from "@/lib/quests/quests-provider";
 import { adOutcomeNote, useRewardedAd } from "@/lib/ads/use-rewarded-ad";
 import { posthog } from "@/lib/analytics/posthog";
@@ -60,8 +61,10 @@ function useToast() {
 }
 
 export function StoreScreen() {
-  const insets = useSafeAreaInsets();
-  const windowHeight = useWindowDimensions().height;
+  // Home's own frame, so the HUD lands on the street's dimmed one, wrapped or not.
+  const { scale, headerTop, headerStyle, headerWidth, onHeaderLayout, pillsWidth } = useHomeFrame();
+  const [hudHeight, setHudHeight] = useState(HUD_HEIGHT);
+  const zoom = zoomStyle(scale);
   const { data: session } = authClient.useSession();
   const user = session?.user;
   const store = useCoinStore(user?.id);
@@ -158,7 +161,6 @@ export function StoreScreen() {
   };
 
   const onLayout = ({ nativeEvent }: LayoutChangeEvent) => setWidth(nativeEvent.layout.width);
-  const headerTop = homeHeaderTop(insets.top, windowHeight);
   const signedOut = store.balance.status === "signed-out";
   const owned = tileSets.state?.owned ?? [tileSets.equipped];
   const packIndex = (row: CoinPackRow) => (store.packs.status === "ready" ? Math.max(0, store.packs.rows.indexOf(row)) : 0);
@@ -166,12 +168,18 @@ export function StoreScreen() {
   return (
     <View onLayout={onLayout} style={styles.root} testID="store-screen">
       {width > 0 ? (
-        <View style={[styles.header, { top: headerTop }]}>
-          <HomeHeader width={width - spacing.gutter * 2} />
+        <View
+          onLayout={(event) => {
+            onHeaderLayout(event);
+            setHudHeight(Math.max(HUD_HEIGHT, event.nativeEvent.layout.height));
+          }}
+          style={[styles.header, headerStyle]}
+        >
+          <HomeHeader width={headerWidth} pillsWidth={pillsWidth} />
         </View>
       ) : null}
 
-      <View style={[styles.top, { paddingTop: headerTop + HUD_HEIGHT + 12 }]}>
+      <View style={[styles.top, { paddingTop: (headerTop + 12) / scale + hudHeight }, zoom]}>
         <View style={styles.titleRow}>
           <Text accessibilityRole="header" style={styles.title}>STORE</Text>
           <Text style={styles.subtitle}>Coins buy tile sets</Text>
@@ -199,7 +207,7 @@ export function StoreScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: HOME_NAV_RACK_OVERLAP + 24 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: HOME_NAV_RACK_OVERLAP + 24 }, zoom]}
         showsVerticalScrollIndicator={false}
       >
         <DailyBonusCard bonus={daily.bonus} onClaim={daily.claim} />
@@ -251,7 +259,7 @@ export function StoreScreen() {
           exiting={FadeOut.duration(200)}
           key={toast.id}
           pointerEvents="none"
-          style={[styles.toastSlot, { top: headerTop + HUD_HEIGHT + 16 }]}
+          style={[styles.toastSlot, { top: headerTop + hudHeight * scale + 16 }]}
         >
           <View style={styles.toast}>
             <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.toastLabel} testID="store-toast">{toast.text}</Text>
@@ -331,7 +339,7 @@ function TileSetSheet({
 
 const styles = StyleSheet.create({
   root: { backgroundColor: "rgba(4, 6, 14, 0.82)", flex: 1 },
-  header: { left: spacing.gutter, position: "absolute", right: spacing.gutter, zIndex: 2 },
+  header: { zIndex: 2 },
   top: { alignSelf: "center", maxWidth: layout.maxContentWidth, paddingHorizontal: 20, width: "100%" },
   titleRow: { alignItems: "flex-end", flexDirection: "row", gap: 10, justifyContent: "space-between", paddingBottom: 12, paddingTop: 4 },
   title: {

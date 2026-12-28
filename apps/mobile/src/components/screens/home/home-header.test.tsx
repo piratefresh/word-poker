@@ -6,7 +6,7 @@ import { linkGameCenter } from "@/auth/client/game-center";
 
 import { AccountSettings } from "./account-settings";
 import { NotificationSettings } from "./notification-settings";
-import { HomeHeader } from "./home-header";
+import { HomeHeader, vipNameFits } from "./home-header";
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 let mockUser: Record<string, unknown> = { name: "Ada", email: "ada@example.com" };
@@ -61,7 +61,7 @@ beforeEach(() => {
 
 test("shows coins and XP, opens Settings, and signs out through the avatar menu", async () => {
   jest.mocked(authClient.signOut).mockResolvedValue({ data: { success: true }, error: null } as never);
-  const view = await render(<HomeHeader width={342} />);
+  const view = await render(<HomeHeader width={350} />);
   expect(view.getByLabelText("Wallet, 1,250 coins")).toBeTruthy();
   expect(view.getByTestId("home-level")).toBeTruthy();
 
@@ -78,7 +78,7 @@ test("takes the push token back before the session goes", async () => {
     mockOrder.push("signOut");
     return { data: { success: true }, error: null };
   }) as never);
-  const view = await render(<HomeHeader width={342} />);
+  const view = await render(<HomeHeader width={350} />);
   await fireEvent(view.getByTestId("home-account-menu"), "pressAction", { nativeEvent: { event: "sign-out" } });
   await act(async () => {});
   expect(mockOrder).toEqual(["unregister", "signOut"]);
@@ -198,4 +198,14 @@ test("Delete account opens the typed confirmation, and KEEP IT closes it", async
   await fireEvent.press(view.getByTestId("delete-account-back"));
   expect(view.queryByText("Delete your account?")).toBeNull();
   expect(view.getByTestId("account-delete")).toBeTruthy();
+});
+
+test.each([
+  ["LV 21", "HIGH ROLLER", "1,250,000", 350, false],
+  ["LV 21", "HIGH ROLLER", "1,250,000", 400, true],
+  ["LV 3", "ROOKIE", "5,000", 320, true],
+])("a phone row fits %s, %s and %s in %i: %s", (level, tier, coins, width, fits) => {
+  expect(vipNameFits(width, level, tier, coins, 1)).toBe(fits);
+  // Enlarged text only ever takes room.
+  if (!fits) expect(vipNameFits(width, level, tier, coins, 2)).toBe(false);
 });

@@ -1,0 +1,133 @@
+/* eslint-disable react/no-unknown-property -- three elements, not DOM ones */
+import { useEffect, useMemo, useRef } from "react";
+import { AdditiveBlending } from "three";
+
+import { SceneCanvas, useFrame, useModel, useThree } from "@/components/screens/game/backdrop/scene-canvas";
+import { IDLE_FPS } from "@/components/screens/game/backdrop/scene-motion";
+
+import type { HomeStreet } from "./street-art";
+import { streetCamera } from "./street-camera";
+import { streetMotion, type StreetPart } from "./street-motion";
+
+const STREET = require("../../../../assets/models/after-hours.glb");
+
+/** Light rather than paint. glTF has no additive blending, so the model can't say so itself. */
+const GLOWS = ["lights", "glow", "neon_glow", "spill_glow", "bulbs_glow"];
+
+export interface StreetCanvasProps {
+  street: HomeStreet;
+  width: number;
+  height: number;
+  /** On top, uncovered and in the foreground: the only time the street moves. */
+  awake: boolean;
+  /** The street has drawn at this size and view, so it can cover the still. */
+  onReady: () => void;
+  onFail: () => void;
+}
+
+/** The live 3D street. Loaded lazily by `StreetScene`, which keeps three out of the first bundle. */
+export default function StreetCanvas(props: StreetCanvasProps) {
+  const { width, height, street } = props;
+  const { view } = street;
+  const { left, top, width: artWidth, height: artHeight } = street.art;
+  const camera = useMemo(
+    () =>
+      streetCamera(
+        { view, art: { left, top, width: artWidth, height: artHeight } },
+        { width, height },
+      ),
+    [view, left, top, artWidth, artHeight, width, height],
+  );
+  return (
+    // No tone mapping: the light is painted in, so colours must land as they were made.
+    <SceneCanvas camera={camera} flat frameloop="demand" height={height} width={width}>
+      <Street {...props} camera={camera} />
+    </SceneCanvas>
+  );
+}
+
+function Street({
+  street: { view, compact },
+  width,
+  height,
+  awake,
+  camera,
+  onReady,
+  onFail,
+}: StreetCanvasProps & { camera: ReturnType<typeof streetCamera> }) {
+  const { scenes } = useModel(STREET);
+  const canvas = useThree((state) => state.gl.domElement);
+  const invalidate = useThree((state) => state.invalidate);
+
+  // The browser's way of losing the GPU; on native `SceneCanvas` throws instead.
+  // Fiber drops the context itself on unmount. Home outlives the canvas, so by then nobody may be
+  // listening, or every trip to a table would count as a failure.
+  useEffect(() => {
+    canvas.addEventListener("webglcontextlost", onFail);
+    return () => canvas.removeEventListener("webglcontextlost", onFail);
+  }, [canvas, onFail]);
+
+  // The loader shares one copy between mounts, and an object can only be in one scene.
+  const { scene, pose } = useMemo(() => {
+    const authored = scenes.find((each) => each.name === view);
+    if (!authored) throw new Error(`The street model has no "${view}" view.`);
+    const copy = authored.clone();
+    const part = (name: string) => {
+      const mesh = copy.getObjectByName(`${view}_${name}`) as StreetPart;
+      if (!mesh) throw new Error(`The street model has no "${view}_${name}".`);
+      return mesh;
+    };
+    for (const name of GLOWS)
+      Object.assign(part(name).material, {
+        blending: AdditiveBlending,
+        depthWrite: false,
+        forceSinglePass: true,
+      });
+    part("scores").visible = !compact;
+    return { scene: copy, pose: streetMotion(part, view === "landscape") };
+  }, [scenes, view, compact]);
+
+  // The loader keeps the model for the next visit, and each renderer that drew it listens on it for
+  // its disposal. Undisposed, it would hold every visit's canvas for good.
+  useEffect(
+    () => () =>
+      scene.traverse((part) => {
+        const { geometry, material } = part as StreetPart;
+        geometry?.dispose();
+        material?.dispose();
+      }),
+    [scene],
+  );
+
+  // Asleep, nothing asks for a frame, so nothing is drawn. Once on waking too: Android may have
+  // dropped the picture while the app was away.
+  useEffect(() => {
+    if (!awake) return;
+    invalidate();
+    const timer = setInterval(invalidate, 1000 / IDLE_FPS);
+    return () => clearInterval(timer);
+  }, [awake, invalidate]);
+
+  // The first frame uploads the model; the second is drawn over a finished one. A frame counts
+  // only once the canvas has caught up with a new size. Until then the loop waits at its start,
+  // which is the moment the still shows.
+  const drawn = useRef({ camera, frames: 0, seconds: 0 });
+  useFrame((state, delta) => {
+    if (drawn.current.camera !== camera) drawn.current = { camera, frames: 0, seconds: 0 };
+    // The gap after a sleep or a stall doesn't count, so the loop picks up where it stopped.
+    else if (awake && drawn.current.frames >= 2) drawn.current.seconds += Math.min(delta, 0.1);
+    pose(drawn.current.seconds);
+    const { size } = state;
+    if (
+      state.camera !== camera ||
+      Math.abs(size.width - width) > 1 ||
+      Math.abs(size.height - height) > 1
+    )
+      return;
+    drawn.current.frames += 1;
+    if (drawn.current.frames === 1) state.invalidate();
+    if (drawn.current.frames === 2) onReady();
+  });
+
+  return <primitive object={scene} />;
+}
