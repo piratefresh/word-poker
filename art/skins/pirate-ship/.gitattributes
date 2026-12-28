@@ -1,0 +1,2 @@
+# The offline viewer embeds the GLB, fonts, captures and bundled JS. Review source/ instead.
+index.html -text -diff linguist-generated=true

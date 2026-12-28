@@ -1,0 +1,301 @@
+/* The card geometry ends at the torn edge. Let the live hand controls set the remaining height. */
+#paper.revised {
+  padding-top: var(--edge);
+  overflow: hidden;
+  background: #16060a;
+  overflow-anchor: none;
+}
+#paper.revised #resultSheet {
+  position: absolute;
+  inset: 0 auto auto 0;
+  mask-image: linear-gradient(black calc(100% - 66px), transparent);
+}
+#afterHand {
+  --navy: #0c2b49;
+  --paper: #ffedc8;
+  --ochre: #ffd483;
+  position: relative;
+  display: grid;
+  align-items: start;
+  justify-items: center;
+  padding: 0 11px 4px;
+  row-gap: 8px;
+  isolation: isolate;
+  color: var(--paper);
+  font-size: 14px;
+}
+#lamplight {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 48% 32%, #cf70233d, #74301914 63%, transparent 79%);
+}
+#afterHand button, .coin { user-select: none; -webkit-user-select: none; }
+#dealOptions {
+  width: 350px;
+  display: grid;
+  grid-template-columns: 142px 1fr;
+  gap: 8px;
+  padding: 8px 0 1px;
+}
+#handSummary {
+  display: flex;
+  align-items: center;
+  grid-column: 1 / -1;
+  gap: 10px;
+  justify-content: center;
+  line-height: 17px;
+  font-size: 12px;
+  color: #ffe3b6;
+  text-shadow: 0 1px 2px #16080a;
+}
+#handSummary::before, #handSummary::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #d79d4d);
+}
+#handSummary::after { transform: scaleX(-1); }
+#handSummary i { width: 5px; height: 5px; transform: rotate(45deg); background: #f4bb61; }
+#dealOptions button {
+  border: 1px solid #aa6c36;
+  background: linear-gradient(#16446a,#0d2d4b 62%,#092039);
+  box-shadow: inset 0 1.5px 0 #ffedbb44, 0 2px 0 #602a18, 0 3px 0 #130609, 0 5px 8px #120806a6;
+  font-weight: 600;
+  font-size: 14px;
+  border-radius: 10px;
+}
+#dealOptions svg { width: 18px; height: 18px; color: var(--ochre); stroke-width: 2.15; }
+#dealOptions #resultDeal {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 48px;
+  border: solid 1.5px #803d11;
+  background: linear-gradient(#ffdf8b, #ffbf43 68%, #f6941a);
+  color: #401f0c;
+  font: 400 22px/1 Lilita,sans-serif;
+  gap: 11px;
+  border-radius: 12px;
+  text-shadow: 0 1px 0 #fff1a8a6;
+  box-shadow: inset 0 3px 0 #fff1b1, inset 0 -2px 0 #ffc358, 0 3px 0 #b05814, 0 5px 0 #311207, 0 7px 12px #1003049e;
+}
+#resultDeal::before, #resultDeal::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  border-radius: 2px;
+  background: #b85e17;
+  box-shadow: inset 1px 1px 0 #7b3a0d80, 1px 1px 0 #ffec98;
+}
+#resultDeal::before { left: 16px; }
+#resultDeal::after { right: 16px; }
+.tiles { display: flex; margin-right: 1px; filter: drop-shadow(0 1px .25px #52270995); }
+.tiles i {
+  display: grid;
+  place-items: center;
+  background: #fff1cf;
+  border: 1.3px solid #512a0d;
+  width: 18px;
+  height: 21px;
+  font: 400 13px/1 Lilita,sans-serif;
+  border-radius: 4px;
+  box-shadow: inset 0 -2px #df9c53;
+  transform: rotate(-13deg);
+}
+.tiles i+i { margin-left: -3px; transform: translateY(-2px) rotate(11deg); }
+#dealOptions #sitOut[aria-pressed=true] { border-color: #ffcf60; color: #ffe59c; background: #175148; }
+.wide #afterHand {
+  grid-template-columns: 1fr 394px;
+  gap: 14px;
+  padding: 8px 20px 7px;
+}
+.wide #dealOptions { width: 362px; gap: 14px 10px; padding: 25px 0; }
+.wide #handSummary { font-size: 13px; }
+.wide #dealOptions #resultDeal { height: 54px; }
+.wide #dealOptions button { min-height: 48px; }
+#letter {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  min-height: 182px;
+  color: var(--navy);
+  text-align: center;
+  padding: 20px 38px 22px;
+}
+#stock {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  border: solid transparent;
+  border-width: 54px 70px 30px;
+  border-image: url("@LETTER@") 198 240 96 fill stretch;
+  filter: drop-shadow(0 4px 3px #0e010799);
+}
+#letter h2 { font: 400 22px/26px Lilita,sans-serif; margin: 0; text-shadow: 0 1px #fff6cf; }
+#coins { display: flex; gap: 2px; justify-content: center; }
+.coin {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  position: relative;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.coin input {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  border-radius: 50%;
+  touch-action: manipulation;
+}
+.coin span {
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: -2px;
+  padding-bottom: 2px;
+  user-select: none;
+  background: url("@SILVER@") center / contain no-repeat;
+  filter: drop-shadow(0 2px 1.25px #5f2b0055);
+  font: 400 21px/1 Lilita,sans-serif;
+  color: #fff6d6;
+  text-shadow: 0 1px 1px #0a213f;
+}
+.coin.lit span {
+  background-image: url("@DOUBLOON@");
+  color: #542906;
+  text-shadow: 0 1px #ffec93;
+}
+.coin input:focus-visible, #letter :is(button,textarea):focus-visible { outline: 2.5px solid #9d3416; outline-offset: 0; }
+#ratingCaption { min-height: 18px; font: 500 13px/18px Rubik,sans-serif; color: #6a3c20; }
+#noteActions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+#more {
+  font-size: 14px;
+  font-weight: 600;
+  gap: 4px;
+  justify-self: start;
+  padding: 0 5px;
+}
+#more svg { width: 16px; height: 16px; stroke-width: 2.6; }
+#more[aria-expanded=true] svg { transform: rotate(180deg); }
+#sendRating {
+  transition-property: transform;
+  background: linear-gradient(#204e71,#0d2e4d);
+  color: var(--paper);
+  border: 1px solid #0a2740;
+  border-radius: 10px;
+  font-weight: 600;
+  box-shadow: inset 0 1px #fff6df4d, 0 2px #071b2c;
+  width: 106px;
+  justify-self: end;
+}
+#sendRating svg { width: 17px; height: 17px; stroke-width: 2.2; }
+#sendRating:disabled { background: #6a492024; border-color: #84582e55; box-shadow: none; color: #674425; opacity: 1; }
+#details { grid-column: 1 / -1; text-align: left; }
+#tags { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin: 0 0 10px; }
+#tags button {
+  font-weight: 500;
+  font-size: 13px;
+  color: #48250d;
+  background: #fff7dd70;
+  border: 1px solid #9f62379c;
+  border-radius: 8px;
+}
+#tags button[aria-pressed="true"] { color: #fff2d8; background: var(--navy); border-color: var(--navy); }
+#note {
+  display: block;
+  resize: none;
+  width: 100%;
+  height: 94px;
+  padding: 10px 12px;
+  font: 500 16px/1.35 Rubik,sans-serif;
+  border: 1px solid #966543;
+  border-radius: 8px;
+  color: var(--navy);
+  background: #fff6d8aa;
+  caret-color: var(--navy);
+  color-scheme: light;
+  touch-action: pan-y;
+}
+#note::placeholder { font-size: 14px; color: #745038; }
+#count { position: absolute; bottom: 52px; left: 40px; color: #614024; font-size: 13px; }
+.expanded #sendRating { grid-column: 2; margin-top: 10px; }
+#thanks { display: grid; place-items: center; align-content: center; min-height: 140px; gap: 6px; }
+#thanks svg {
+  padding: 8px;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  color: #ffedb8;
+  background: #0d514e;
+  box-shadow: inset 0 0 0 3px #246c60, 0 2px 0 #093536;
+  stroke-width: 2.5;
+}
+#thanks p { font-size: 13px; }
+#thanks:focus { outline: none; }
+/* In portrait the review ends just below the last pair of opponents. The expanded letter
+   leaves the player's word on screen. On rotation the paper unfolds across the deck. */
+#afterHand.expanded #letter { padding: 26px 38px 38px; }
+#afterHand.expanded #coins { margin: 6px 0; }
+#afterHand.expanded #noteActions { margin-top: 6px; }
+.wide #letter { min-height: 202px; padding: 25px 38px 26px; }
+.wide #stock { border-width: 66px 80px 32px; }
+.wide #letter h2 { font: 400 23px/28px Lilita,sans-serif; }
+.wide #coins { margin-top: 4px; }
+.wide #ratingCaption { line-height: 20px; min-height: 20px; }
+.wide #noteActions { margin-top: 3px; }
+.wide #thanks { min-height: 151px; }
+.wide #afterHand.expanded { grid-template-columns: 1fr; padding: 10px 18px 18px; gap: 4px; }
+.wide .expanded #dealOptions {
+  width: 100%;
+  grid-template-columns: 1fr 230px 132px 180px;
+  gap: 8px;
+  padding: 10px 6px;
+  align-items: center;
+}
+.wide .expanded #dealOptions #resultDeal { grid-column: auto; height: 48px; font-size: 18px; }
+.wide .expanded #resultDeal::before, .wide .expanded #resultDeal::after { display: none; }
+.wide .expanded #handSummary { grid-column: 1; font-size: 12px; gap: 7px; }
+.wide .expanded #handSummary::before,.wide .expanded #handSummary::after { content: none; }
+.wide #afterHand.expanded #letter { padding: 23px 44px 27px 68px; }
+.wide .expanded #rateForm {
+  display: grid;
+  grid-template-columns: 1.18fr 1fr;
+  column-gap: 34px;
+  align-items: center;
+  grid-template-rows: 53px 58px 27px 58px;
+}
+.wide .expanded #details { grid-area: 1/1/5/2; align-self: start; margin-top: 14px; }
+.wide .expanded #noteActions { display: contents; }
+.wide .expanded #more,.wide .expanded #sendRating { grid-area: 4/2; margin: 0 14px; }
+.wide .expanded #count { position: static; display: block; text-align: right; margin-top: 3px; }
+.wide .expanded #note { height: 62px; }
+@media (hover:hover) and (pointer:fine) {
+  #dealOptions button:enabled:hover,#sendRating:enabled:hover { filter: brightness(1.11); }
+  #more:hover { color: #893e15; }
+}
+body:not(.quiet) main:not(.proof) .coin input:active + span { transform: scale(.92); }
+body:not(.quiet) main:not(.proof) .coin.lit span { animation: turnCoin .23s var(--ease-out) backwards; }
+body:not(.quiet) main:not(.proof) #thanks { animation: reveal .18s ease-out; }
+@keyframes turnCoin {
+  0% { transform: translateY(0) scale(.93); }
+  48% { transform: translateY(-3px) scale(1.05); }
+  100% { transform: translateY(0) scale(1); }
+}
