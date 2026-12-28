@@ -15,7 +15,8 @@
  * table does, off the room's own reveal (STO-430). Play is continuous (STO-1110): the results
  * show, a countdown runs, and the room deals the next hand with every seat still seated — the
  * primary only deals sooner, once every seat has put its results away. What a seat can say
- * between hands is "Sit out next hand"; a seat sitting out, or out of chips, sees it on the felt.
+ * between hands is "Sit out next hand"; a seat sitting out sees it on the felt. So does a seat out of
+ * chips — never an all-in one — which is offered coins if its Wallet cannot cover another buy-in.
  * Leaving goes through the session so the seat is released,
  * then back to the lobby.
  *
@@ -24,8 +25,8 @@
  * rack's flip — fed by the adapter's `PowerView`, so none of them learns which table it is at.
  */
 
-import { router } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { GAME_MESSAGES, isHostedCpu } from "@wordpoker/contracts";
@@ -49,6 +50,7 @@ import { useXpResultOverlay } from "@/components/screens/results/use-xp-result-o
 import { XpResultOverlay } from "@/components/screens/results/xp-result-overlay";
 import { GameButton } from "@/components/ui/game-button";
 import {
+  OutOfChips,
   SitOutBanner,
   SitOutToggle,
   countdownLabel,
@@ -109,6 +111,7 @@ export function OnlineFelt({
     sitOutNext,
     sittingOut,
     outOfChips,
+    buyIn,
     setSitOut,
     fold,
     primary,
@@ -124,9 +127,20 @@ export function OnlineFelt({
   // The header's chip is the signed-in player's Wallet (STO-562) — the one economy a real
   // online table touches. The read follows the hand: dealt, and again when it reaches payout
   // and the pot posts. STO-444's payouts replace the re-read with the real grant event.
+  // Coming back to the table reads it again: the Coin Store may have filled it.
+  const [returns, setReturns] = useState(0);
+  const left = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (left.current) setReturns((count) => count + 1);
+    return () => {
+      left.current = true;
+    };
+  }, []));
   const balance = useBalanceView(
-    game === null ? null : `${game.handId}:${game.phase === "payout" ? "paid" : "live"}`,
+    game === null ? null : `${game.handId}:${game.phase === "payout" ? "paid" : "live"}:${returns}`,
   );
+  // Only a balance actually read can be short: a loading or failed read never says "get coins".
+  const needsCoins = outOfChips && balance.state === "ready" && buyIn !== null && balance.amount < buyIn;
   // The signed-out chip is the one balance control, and its tap is the way in.
   const goToSignIn = useCallback(() => router.push("/sign-in"), []);
   // §44's held power, from the chip to the confirm: the rack waits for a tile while choosing.
@@ -180,10 +194,11 @@ export function OnlineFelt({
           }}
           waiting={betweenHands ? {
             stamp: countdown ?? "NEXT HAND SOON",
-            controls: <SitOutToggle onChange={setSitOut} sitOutNext={sitOutNext} />,
+            controls: outOfChips ? <OutOfChips needsCoins={needsCoins} />
+              : <SitOutToggle onChange={setSitOut} sitOutNext={sitOutNext} />,
           } : {
             stamp: "WAITING FOR PLAYERS",
-            controls: waiting.hosted ? (
+            controls: outOfChips ? <OutOfChips needsCoins={needsCoins} /> : waiting.hosted ? (
               <HostedWaiting closesAt={waiting.hosted.closesAt} sitOutNext={sitOutNext} onSitOut={setSitOut} />
             ) : (
               <ReadyControls
@@ -265,7 +280,8 @@ export function OnlineFelt({
             onFold={fold}
             onRaise={wager}
             rack={
-              <>
+              // A seat out of chips holds no tiles to play: its rack's place says why.
+              outOfChips ? <OutOfChips needsCoins={needsCoins} /> : (
                 <WordHand
                   actions={
                     <>
@@ -274,7 +290,7 @@ export function OnlineFelt({
                     </>
                   }
                 />
-              </>
+              )
             }
           />
         </View>
@@ -302,8 +318,8 @@ export function OnlineFelt({
         onClose={() => setSaveDismissed(true)}
         visible={!saveDismissed && showingResults && !!session?.user.isAnonymous}
       />
-      {reconnecting || showingResults || waiting !== null ? null : (
-        <SitOutBanner onSitOut={setSitOut} outOfChips={outOfChips} sitOutNext={sitOutNext} sittingOut={sittingOut} />
+      {reconnecting || showingResults || waiting !== null || outOfChips ? null : (
+        <SitOutBanner onSitOut={setSitOut} sitOutNext={sitOutNext} sittingOut={sittingOut} />
       )}
       {reconnecting ? <ReconnectingBanner /> : null}
       {friendSeat && waiting !== null ? (

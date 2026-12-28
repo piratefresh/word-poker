@@ -312,7 +312,7 @@ function OfflineTable({
           snapshot={results}
         />
       ) : (
-        <SitOutBanner onSitOut={setSitOut} outOfChips={false} sitOutNext={sitOutNext} sittingOut={sittingOut} />
+        <SitOutBanner onSitOut={setSitOut} sitOutNext={sitOutNext} sittingOut={sittingOut} />
       )}
       {historyError ? (
         <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent visible>

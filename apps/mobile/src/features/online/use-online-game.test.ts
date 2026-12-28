@@ -928,4 +928,58 @@ describe("useOnlineGame — continuous play (STO-1110)", () => {
     await act(async () => handle.current.setSitOut(false));
     expect(room.sends).toContainEqual({ type: GAME_MESSAGES.sitOut, payload: { sitOut: false } });
   });
+
+  // STO-1329: a stack of 0 mid-hand is an all-in, not a seat that has run out.
+  test("an all-in hero keeps its draft, submits it, and is not out of chips while live in the pot", async () => {
+    const seats = (hero: Record<string, unknown>) => new Map<string, unknown>([
+      [HERO, seat(HERO, 0, hero)],
+      [OPPONENT, seat(OPPONENT, 1)],
+    ]);
+    const room = makeRoom(HERO, liveState());
+    const handle = await mount(room);
+    await act(async () => room.emit(GAME_EVENTS.privateState, privateState()));
+    const plays = RACK.map((tile) => ({ tileId: tile.id }));
+    await act(async () => handle.current.setDraft(plays));
+    await act(async () => handle.current.allIn());
+
+    const allIn = { tableStack: 0, isAllIn: true, committedThisHand: 5_000 };
+    await act(async () => room.emitState(liveState({ toActSeat: 1, seats: seats(allIn) })));
+    expect(handle.current.outOfChips).toBe(false);
+
+    // The call runs the board out and opens §19's window with no betting turn in between.
+    await act(async () => {
+      room.emit(GAME_EVENTS.privateState, privateState({
+        isYourTurn: false, tableStack: 0, word: { status: "drafting", draft: null, confirmed: null },
+      }));
+      room.emitState(liveState({
+        phase: "river", toActSeat: -1, betting: { active: false }, seats: seats(allIn),
+        wordWindow: { active: true, status: "open", slots: [{ playerId: HERO, status: "drafting" }] },
+      }));
+    });
+    expect(handle.current.outOfChips).toBe(false);
+    expect(handle.current.game?.players[0]?.status).toBe("all-in");
+    expect(handle.current.game?.wordSubmission?.status).toBe("drafting");
+    expect(handle.current.game?.betting.canCheck).toBe(true);
+
+    await act(async () => handle.current.primary());
+    expect(room.sends).toContainEqual({ type: GAME_MESSAGES.confirmWord, payload: { submission: { plays } } });
+  });
+
+  test.each([
+    ["the hand it lost has paid out", { phase: "payout" }, {}],
+    ["the table is waiting to deal", { phase: "waiting" }, {}],
+    ["the next hand plays on without it", {}, { sittingOut: true }],
+  ])("a hero with no chips is out of chips once %s", async (_when, table, hero) => {
+    const seats = (tableStack: number) => new Map<string, unknown>([
+      [HERO, seat(HERO, 0, { ...hero, tableStack })],
+      [OPPONENT, seat(OPPONENT, 1)],
+    ]);
+    const room = makeRoom(HERO, liveState({ ...table, seats: seats(0) }));
+    const handle = await mount(room);
+    expect(handle.current.outOfChips).toBe(true);
+    expect(handle.current.buyIn).toBe(5_000);
+
+    await act(async () => room.emitState(liveState({ ...table, seats: seats(200) })));
+    expect(handle.current.outOfChips).toBe(false);
+  });
 });

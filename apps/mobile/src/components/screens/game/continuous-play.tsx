@@ -3,9 +3,10 @@
  *
  * The table deals the next hand on its own: the results show, a short countdown runs, and the
  * seat is dealt in without a tap. What is left for the seat to say is the opposite — "Sit out next
- * hand" — and, while it sits out, "I'm back". A seat with no chips is offered coins instead of
- * being removed. Online and offline both render these; the countdown's numbers are the engine's
- * (`nextHandCountdown`), so the two tables cannot disagree about when the deal lands.
+ * hand" — and, while it sits out, "I'm back". A seat with no chips is not removed; it is offered
+ * coins when its Wallet cannot cover another buy-in. Online and offline share these; the
+ * countdown's numbers are the engine's (`nextHandCountdown`), so the two tables cannot disagree
+ * about when the deal lands.
  */
 
 import { nextHandCountdown } from "@wordpoker/game-rules";
@@ -66,32 +67,39 @@ export function SitOutToggle({
 }
 
 /**
- * Over the felt while the seat is not in the hand: sitting it out, about to, or out of chips.
- * Out of chips offers the Coin Store (the coin offer) instead of removing the seat; while the
- * store is behind its flag, the line says so and the seat sits out until the table removes it.
+ * What a seat with no chips and no hand in play reads. It is offered the Coin Store only when its
+ * Wallet cannot cover another buy-in (`needsCoins`); one that can is told how to use it, since the
+ * table has no re-buy yet (§27). It stands in the rack's or the controls' place, never over a seat,
+ * and wraps to that width.
  */
+export function OutOfChips({ needsCoins }: { needsCoins: boolean }): ReactElement {
+  const store = needsCoins && coinStoreEnabled();
+  return (
+    <View style={styles.outOfChips} testID="out-of-chips">
+      <Text style={[styles.text, styles.outOfChipsText]}>
+        {store
+          ? "OUT OF CHIPS — GET COINS TO KEEP PLAYING"
+          : needsCoins
+            ? "OUT OF CHIPS — SITTING OUT"
+            : "NO CHIPS AT THIS TABLE — LEAVE AND REJOIN TO BUY IN"}
+      </Text>
+      {store ? (
+        <GameButton compact label="GET COINS" onPress={() => router.push("/store")} testID="action-get-coins" variant="gold" />
+      ) : null}
+    </View>
+  );
+}
+
+/** Over the felt while the seat, chips and all, is sitting the hand out or about to. */
 export function SitOutBanner({
   sittingOut,
   sitOutNext,
-  outOfChips,
   onSitOut,
 }: {
   sittingOut: boolean;
   sitOutNext: boolean;
-  outOfChips: boolean;
   onSitOut: (sitOut: boolean) => void;
 }): ReactElement | null {
-  if (outOfChips) {
-    const store = coinStoreEnabled();
-    return (
-      <View style={styles.banner} testID="sit-out-banner">
-        <Text style={styles.text}>{store ? "OUT OF CHIPS — GET COINS TO KEEP PLAYING" : "OUT OF CHIPS — SITTING OUT"}</Text>
-        {store ? (
-          <GameButton compact label="GET COINS" onPress={() => router.push("/store")} testID="action-get-coins" variant="gold" />
-        ) : null}
-      </View>
-    );
-  }
   if (!sittingOut && !sitOutNext) return null;
   if (sittingOut && !sitOutNext) {
     // Already said I'm back: this hand plays on without the seat, the next deals it in.
@@ -125,6 +133,22 @@ const styles = StyleSheet.create({
     // Between the board and the rack: clear of every seat around the felt.
     top: "56%",
   },
+  outOfChips: {
+    alignItems: "center",
+    alignSelf: "center",
+    backgroundColor: colors.surfaceStrong,
+    borderColor: colors.goldDeep,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginHorizontal: spacing.md,
+    // Landscape centres it beside the betting buttons: no wider than the room they leave.
+    maxWidth: 400,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  outOfChipsText: { flexShrink: 1 },
   text: {
     color: colors.goldHi,
     fontFamily: fonts.monoBold,

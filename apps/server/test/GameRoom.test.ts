@@ -1198,6 +1198,9 @@ describe("GameRoom", () => {
       other.send(GAME_MESSAGES.betting, { type: "allIn" });
       await room.waitForNextPatch();
       assert.strictEqual(room.state.wordWindow.status, "open", "the all-in showdown opens the word window");
+      for (const seat of room.state.seats.values()) {
+        assert.ok(seat.isAllIn && seat.tableStack === 0 && !seat.sittingOut, "an all-in seat is still in the hand");
+      }
 
       for (const client of clients) {
         const privateState = privateStates.get(client.sessionId);
