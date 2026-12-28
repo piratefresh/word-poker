@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src data: blob:; form-action 'none'; base-uri 'none'">
+<meta name="theme-color" content="#170d19">
+<title>Hologram table · Word Poker</title>
+<style>
+@font-face{font-family:Lilita;src:url(data:font/ttf;base64,@LILITA@)}
+@font-face{font-family:Rubik;src:url(data:font/ttf;base64,@RUBIK@);font-weight:500}
+@font-face{font-family:Rubik;src:url(data:font/ttf;base64,@BOLD@);font-weight:600}
+:root{color-scheme:dark;--gold:#ffb969;--cream:#fff3db;--ink:#1e0c16;--faded:#d9bfb8;--line:#ffc48f38;--key:#452232;--ease-out:cubic-bezier(.23,1,.32,1)}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{background:radial-gradient(ellipse at 65% 39%,#541e2c 0,#26111f 46%,#100b15 85%);color:var(--cream);font:500 15px/1.45 Rubik,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+h1,p{margin:0}
+button,select,input{font:inherit;letter-spacing:inherit;color:inherit}
+button,select{border:0;margin:0;background:none;padding:0;min-height:44px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:11px;transition:background-color .16s ease,color .16s ease,transform .16s var(--ease-out)}
+button:not(:disabled):active{transform:scale(.97)}
+button:disabled,input:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #89f3de;outline-offset:4px}
+svg{width:20px;height:20px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#field{position:fixed;width:min(107vh,86vw);height:min(107vh,86vw);left:64%;top:48%;transform:translate(-50%,-50%);opacity:.105;color:#ff885e;stroke-width:1.1;pointer-events:none}
+main{width:100%;height:100%;height:100dvh;display:grid;grid-template-columns:clamp(252px,29vw,282px) minmax(0,1fr);gap:clamp(32px,5vw,96px);max-width:1420px;margin:auto;align-items:center;padding:clamp(24px,3.4vh,56px) clamp(28px,6vw,104px)}
+main{grid-template-rows:minmax(0,1fr)}
+aside{display:flex;flex-direction:column;gap:25px;min-width:0}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;display:flex;align-items:center;gap:9px;color:var(--gold)}
+.eyebrow svg{width:22px;height:22px}
+.eyebrow b{font-weight:500;color:#a97470}
+h1{font:400 clamp(42px,4.1vw,60px)/1.13 Lilita,sans-serif;letter-spacing:-.022em;margin-top:10px}
+#frame{position:relative;display:grid;align-items:center;justify-items:center;align-self:stretch;min-height:0;min-width:0}
+#stage{isolation:isolate;position:relative;overflow:hidden;border-radius:20px;background:#1d0f1b;box-shadow:0 0 0 1px #ffdeb72c,0 24px 68px #0007,0 5px 11px #0003}
+#stage>canvas,#poster,#ui{display:block;width:100%;height:100%;inset:0;position:absolute;pointer-events:none;user-select:none}
+#ui{z-index:1}
+#projector,.hit{position:absolute;z-index:2;min-height:0}
+#projector:focus-visible,.hit:focus-visible,#resultScroll:focus-visible{outline-offset:-3px}
+.hit:not(:disabled):active{background:#ffffff26}
+#score{position:absolute;top:0;left:0;z-index:3;transform-origin:0 0;background:#180d19}
+#score:not([data-ready]){opacity:0;pointer-events:none}
+body:not(.quiet) main:not(.proof) #score[data-ready]{animation:reveal .16s var(--ease-out)}
+@keyframes reveal{from{opacity:0}to{opacity:1}}
+#score canvas{width:100%;display:block;pointer-events:none;user-select:none}
+#resultScroll{position:absolute;inset:46px 0 0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none}
+#resultScroll::-webkit-scrollbar{display:none}
+#resultContent{position:relative;margin-top:-46px}
+#resultScroll:focus-visible{outline:2px solid #89f3de}
+main.reading #win{font-size:15px}
+main.reading #win svg{width:18px}
+#mode{display:flex;padding:4px;background:#130916a8;gap:3px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line)}
+#mode button{font-size:14px;font-weight:600;flex:1;min-width:0;color:#e7c7bd}
+#mode button[aria-pressed=true]{background:#613140;color:white;box-shadow:inset 0 1px 0 #ffe4b72e,0 2px 4px #0004}
+#mode svg{width:18px;height:18px}
+.seam{height:1px;background:var(--line)}
+.choices{display:grid;gap:12px}
+.select-line,.switch{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.picker{position:relative;flex:0 1 140px;min-width:0}
+.picker select{display:block;appearance:none;width:100%;background-color:var(--key);border-radius:10px;font-size:14px;padding:0 30px 0 14px;color:var(--cream)}
+.picker svg{position:absolute;pointer-events:none;top:13px;right:10px;color:var(--gold);width:17px;height:17px}
+.switch{border-radius:6px;line-height:1.25;text-align:left}
+.switch i{position:relative;display:inline-block;width:41px;height:24px;border-radius:28px;background:#613844;transition:background-color .16s ease;flex-shrink:0}
+.switch i:before{content:"";display:block;width:18px;height:18px;border-radius:50%;background:var(--cream);margin:3px;box-shadow:0 1px 3px #0004;transition:transform .16s var(--ease-out),background-color .16s ease}
+.switch[aria-checked=true] i{background:var(--gold)}
+.switch[aria-checked=true] i:before{transform:translateX(17px);background:#482400}
+#show{display:flex;gap:10px}
+#win{flex:1;min-height:51px;background:#ffc26b;color:#381d12;box-shadow:inset 0 2px 0 #fff1b2,0 3px 0 #ae5a27,0 6px 13px #0003;font-weight:600;font-size:17px;border-radius:13px}
+#win svg{width:16px}
+#win use[href="#play"]{fill:currentColor}
+#reset,#expand,#pause{width:48px;flex-shrink:0;color:#ffe5bf;background:#ffffff0e;box-shadow:inset 0 0 0 1px var(--line)}
+#motionbar{display:flex;gap:12px;align-items:center;margin-top:10px;color:var(--faded);font-size:12px;font-variant-numeric:tabular-nums}
+input[type=range]{margin:0;accent-color:var(--gold);min-width:0;flex:1;height:38px;cursor:pointer}
+#stamp{min-width:42px;text-align:right}
+#stamp b{font-weight:500;color:#ffddb0}
+#explain{min-height:3.2em;font-size:13px;color:var(--faded);line-height:1.6;max-width:38ch}
+#lower{display:flex;gap:8px;align-items:center}
+#dimensions{font-size:13px;letter-spacing:.02em;flex:1;margin-right:auto;color:var(--faded);font-variant-numeric:tabular-nums}
+#meter{display:block;width:auto;color:#d3a598;font-size:11px;letter-spacing:.03em;white-space:nowrap}
+#message{position:absolute;inset:auto 10px 10px;background:var(--ink);padding:8px 16px;border-radius:10px;font-size:12px;text-align:center}
+#loading{position:absolute;letter-spacing:.02em;color:var(--faded)}
+#mini{display:none;position:relative;z-index:1}
+#hint{position:absolute;clip-path:inset(50%);white-space:nowrap}
+main.focus{display:block;padding:0;max-width:none}
+.focus aside,.focus #mini{display:none}
+.focus #frame{height:100%}
+.focus #stage{border-radius:0;box-shadow:none;cursor:zoom-out}
+@media (hover:hover) and (pointer:fine){
+  #reset:enabled:hover,#expand:hover,#pause:enabled:hover,#mode button[aria-pressed=false]:hover,#mini button:hover{background:#ffffff19;color:white}
+  #win:hover{background:#ffdc94}
+  .switch:hover{color:#ffe09a}
+  .picker select:hover{background:#59283b}
+}
+@media(max-height:755px){
+  aside{gap:16px}
+  .choices{gap:5px}
+  h1{font-size:44px}
+}
+@media(min-width:701px) and (max-width:968px),(min-width:701px) and (max-height:640px){
+  #mode svg{display:none}
+  #dimensions{min-width:0}
+  #meter{white-space:normal;text-wrap:balance}
+  #pause,#expand{width:43px}
+  #lower{gap:6px}
+  #stamp{min-width:48px}
+}
+@media(min-width:701px) and (max-height:640px){
+  main{grid-template-columns:252px minmax(0,1fr);gap:22px;padding:10px 18px}
+  aside{gap:12px}
+  h1{font-size:32px;margin-top:3px}
+  .eyebrow{font-size:10px}
+  #explain,.seam{display:none}
+  #mode button{font-size:13px}
+  .switch,.select-line{font-size:13px}
+  .picker{flex-basis:126px}
+  #win{min-height:45px}
+  #motionbar{margin-top:2px}
+}
+@media(max-width:700px),(max-height:500px){
+  #field{width:145vw;height:145vw;left:50%}
+  main{padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));gap:12px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+  aside{display:contents}
+  header{display:flex;align-items:center;justify-content:space-between;grid-row:1;justify-self:center;width:min(100%,510px);gap:12px}
+  .eyebrow{font-size:10px;letter-spacing:.1em}
+  .eyebrow svg{width:19px}
+  h1{font-size:27px;margin:0}
+  #mode,.seam,#explain,#lower,#motionbar{display:none}
+  .choices{display:none}
+  #mini{display:flex;align-items:center;justify-content:center;grid-row:3;gap:6px;flex-wrap:wrap;max-width:510px;justify-self:center;width:100%}
+  #mini button{width:44px;background:#ffffff0c;flex-shrink:0}
+  #mini button[aria-pressed=true]{color:var(--gold);background:#fcd2891b}
+  #mini .picker{flex:1 1 108px}
+  #mini .picker select{font-size:13px;padding-left:10px;padding-right:24px}
+  #mini .picker svg{right:6px}
+  #mini #show{width:100%;order:-1;margin-bottom:5px}
+  #mini #show button{width:48px;min-height:44px}
+  #mini #show #win{width:auto;background:var(--gold);font-size:16px}
+  #mini #meter{width:100%;text-align:center;font-size:10px;line-height:1.3}
+  #frame{grid-row:2}
+  #stage{border-radius:13px}
+  #actions{display:none}
+}
+@media(max-width:359px){
+  #mini{gap:3px}
+  #mini button{width:39px}
+  #mini .picker{flex-basis:96px}
+  .eyebrow{font-size:9px;gap:5px}
+  h1{font-size:23px}
+}
+@media(orientation:landscape) and (max-height:500px),(orientation:landscape) and (max-width:700px){
+  main{grid-template-columns:188px minmax(0,1fr);grid-template-rows:1fr auto 1fr;column-gap:14px;row-gap:8px}
+  header{grid-row:1;grid-column:1;align-self:end;justify-content:center}
+  .eyebrow{display:none}
+  #frame{grid-column:2;grid-row:1/-1}
+  #mini{grid-row:2;grid-column:1;gap:4px}
+  #mini #show{order:0;gap:4px;margin-bottom:0}
+  #mini #show #win{font-size:14px;gap:5px}
+  #mini #show button{width:44px}
+  #mini button{width:44px;min-height:44px}
+  #mini .picker{flex-basis:100%}
+  #mini #meter{white-space:normal}
+}
+
+h1 span{display:block;font-size:.79em;color:#ffad5d;letter-spacing:-.015em}
+#reset svg{fill:#ffc657;stroke:#fff4b8}
+.reading #reset svg{fill:none;stroke:currentColor}
+#shortcut{background:#592432;box-shadow:inset 0 0 0 1px #ffaf675f;font-size:14px;font-weight:600;padding:0 13px}
+#show{gap:7px}
+#show #win{font-size:15px}
+#show #reset{width:46px}
+@media(hover:hover) and (pointer:fine){#shortcut:hover{background:#7c3340}}
+body.quiet #reset[aria-label^='Return'] svg{fill:#926555;stroke:#ffcd9b}
+#mode button[aria-pressed=true]{background:#713441}
+body.quiet #win{font-size:14px}
+@media(max-width:700px),(max-height:500px){
+  header{justify-content:space-between}
+  .eyebrow{font-size:9px}
+  h1{font-size:clamp(17px,5.4vw,26px)}
+  h1 span{display:inline;font-size:inherit}
+  #mini #show button#shortcut{background:#592432;width:100px}
+}
+@media(orientation:landscape) and (max-height:500px),(orientation:landscape) and (max-width:700px){
+  header{justify-content:center;text-align:center}
+  h1 span{display:block;font-size:.88em}
+  #mini #show{display:grid;width:100%;grid-template-columns:1fr 44px}
+  #mini #show button#shortcut{grid-column:1/-1;width:100%;font-size:13px}
+}
+@media(min-width:701px) and (min-height:501px) and (max-width:968px), (min-width:701px) and (min-height:501px) and (max-height:640px){
+  #show #win{font-size:14px;gap:6px}
+  #shortcut{padding:0 10px}
+  .reading #show #win svg{display:none}
+}
+@media(max-width:359px){
+  header .eyebrow{font-size:0;gap:0}
+  header .eyebrow b{display:none}
+}
+@REVIEWCSS@
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+  button:not(:disabled):active{transform:none}
+}
+body.quiet *,body.quiet *::before,body.quiet *::after,main.proof *{transition:none!important;animation:none!important}
+body.quiet button:not(:disabled):active{transform:none}
+</style>
+<body>
+<svg hidden style="position:absolute;width:0;height:0" aria-hidden="true">
+  <defs>
+    <symbol id="prismMark" viewBox="0 0 24 24">
+      <path d="M12 1.7 22 7v10l-10 5.3L2 17V7L12 1.7ZM2 7l10 5.3L22 7M12 12.3v10M7 4.5l10 5"/>
+    </symbol>
+    <symbol id="lit" viewBox="0 0 24 24"><path d="m11 2 2.9 6.8L21 12l-7.1 2.9L11 22l-3-7.1L1 12l7-3.2ZM20 1v6m-3-3h6"/></symbol>
+    <symbol id="portrait" viewBox="0 0 24 24"><rect x="5" y="1.5" width="14" height="21" rx="3"/><path d="M10 19h4"/></symbol>
+    <symbol id="landscape" viewBox="0 0 24 24"><rect x="1.5" y="5" height="14" width="21" rx="3"/><path d="M19 10v4"/></symbol>
+    <symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 2.2 8.3M4 4v6h6"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M5 4a1 1 0 0 1 1.6-1l14 8a1.1 1.1 0 0 1 0 2l-14 8A1 1 0 0 1 5 20Z"/></symbol>
+    <symbol id="still" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M1.5 12Q12-3.5 22.5 12 12 27.5 1.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="motion" viewBox="0 0 24 24"><path d="M2 7q2 0 4-1t4 0 4 1 4-1 4 0M2 13q2 0 4-1t4 0 4 1 4-1 4 0M2 19q2 0 4-1t4 0 4 1 4-1 4 0"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  </defs>
+</svg>
+<svg id="field" viewBox="0 0 1000 1000" aria-hidden="true">
+  <g transform="rotate(-14 500 500)">
+    <path d="M500 49 914 265V735L500 951 86 735V265ZM86 265l414 219 414-219M500 484v467" />
+    <path d="M500 81 884 283V715L500 919 116 715V283ZM116 283l384 202 384-202M116 351l384 202 384-202M116 419l384 202 384-202M116 487l384 202 384-202M116 555l384 202 384-202M116 623l384 202 384-202" />
+  </g>
+</svg>
+<main>
+  <aside aria-label="Preview controls">
+    <header>
+      <div class="eyebrow"><svg aria-hidden="true"><use href="#prismMark"/></svg>Word Poker <b>/</b> Skins</div>
+      <h1>Hologram <span>table</span></h1>
+    </header>
+    <div id="mode" role="group" aria-label="Phone orientation">
+      <button id="tall" aria-pressed="true"><svg><use href="#portrait"/></svg>Portrait</button>
+      <button id="wide" aria-pressed="false"><svg><use href="#landscape"/></svg>Landscape</button>
+    </div>
+    <div class="choices">
+      <label class="select-line">Screen
+        <span class="picker"><select id="street" aria-label="Captured game screen">
+          <option value="preflop">Preflop</option><option value="flop">Flop</option><option value="turn">Turn</option>
+          <option value="river">River</option><option value="raise">Raise</option>
+          <option value="final" selected>Final word</option><option value="payout">Payout</option>
+          <option value="results">Results</option><option value="xp">XP panel</option>
+          <option value="loss">Results · loss</option>
+          <option value="next" hidden>Next hand</option><option value="next-loss" hidden>Next hand</option>
+          <option value="sit" hidden>Sitting out</option><option value="sit-loss" hidden>Sitting out</option>
+          <option value="wild">Wild hand</option>
+        </select><svg><use href="#down"/></svg></span>
+      </label>
+      <button class="switch" id="hud" role="switch" aria-checked="true">Game UI<i></i></button>
+      <button class="switch" id="reduced" role="switch" aria-checked="false">Reduced motion<i></i></button>
+    </div>
+    <div class="seam"></div>
+    <div id="actions">
+      <div id="show">
+        <button id="win" title="Play or pause the hand (Space)"><svg><use href="#play"/></svg><span>Play hand</span></button>
+        <button id="reset" aria-label="Play the win" title="Play the win (W)"><svg><use href="#lit"/></svg></button>
+        <button id="shortcut">Results</button>
+      </div>
+      <div id="motionbar">
+        <input id="time" type="range" min="0" max="1000" value="0" aria-label="Hand timeline">
+        <span id="stamp"></span>
+      </div>
+      <p id="explain">Tap the W to replay the win. Submit Word opens the payout.</p>
+    </div>
+    <div id="lower">
+      <span id="dimensions">390 × 844 <span id="meter"></span></span>
+      <button id="pause" aria-label="Pause animation" title="Pause animation"><svg><use href="#still"/></svg></button>
+      <button id="expand" aria-label="Full view" title="Full view · tap the table to return"><svg><use href="#full"/></svg></button>
+    </div>
+    <div id="mini">
+      <button id="rotate" aria-label="Rotate phone" title="Rotate phone"><svg><use href="#landscape"/></svg></button>
+      <button id="eyeToggle" aria-label="Game UI" aria-pressed="true"><svg><use href="#eye"/></svg></button>
+      <button id="waves" aria-label="Motion" title="Motion" aria-pressed="true"><svg><use href="#motion"/></svg></button>
+      <button id="zoom" aria-label="Full view" title="Full view"><svg><use href="#full"/></svg></button>
+    </div>
+  </aside>
+  <div id="frame">
+    <div id="loading" role="status">Setting the table…</div>
+    <div id="stage" hidden>
+      <canvas aria-label="Cut-corner red glass console with a projected W and a chip stack"></canvas>
+      <img id="poster" alt="" hidden>
+      <img id="ui" alt="">
+      <button id="projector" aria-label="Play the win"></button>
+      <button id="wager" class="hit" hidden></button>
+      <button id="advance" class="hit" hidden></button>
+      <section id="score" aria-label="Hand 1 results" hidden>
+        <canvas id="resultHeader" aria-hidden="true"></canvas>
+        <button id="resultBack" class="hit" aria-label="Return to the table preview"></button>
+        <div id="resultScroll" tabindex="0" role="region" aria-label="Hand results. Scroll for actions and rating.">
+          <div id="resultContent">
+            <canvas id="resultSheet" role="img"></canvas>
+            <button id="oldMenu" class="hit" aria-label="Return to the table preview" hidden></button>
+            <button id="oldDeal" class="hit" aria-label="Preview the next deal" hidden></button>
+            <div id="afterHand" hidden>
+              <div id="afterglow" aria-hidden="true"></div>
+              <section id="dealOptions" aria-label="Next hand">
+                <p id="handSummary"></p>
+                <button id="resultDeal">
+                  <svg aria-hidden="true" viewBox="0 0 26 24"><path d="m6 18-2 .5L1 5l9-2 1 3"/><rect x="8" y="6" width="15" height="16" rx="3" transform="rotate(10 15 14)"/><path d="m15 10 1.1 2.7 2.9 1.5-3 1.2-1.6 2.6-1-3-2.5-1.5 2.8-1Z" fill="currentColor" stroke="none"/></svg>
+                  <span>Deal another</span>
+                </button>
+                <button id="resultMenu" aria-label="Main menu. Return to the table preview">
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 11 12 3l9.5 8M5 10v10h5v-6h4v6h5V10"/></svg>
+                  Main menu
+                </button>
+                <button id="sitOut" aria-pressed="false">
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 11 1-7h12l1 7M4 16h16M7 16v5m10-5v5M3 10v5a1 1 0 0 0 1 1m17-6v5a1 1 0 0 1-1 1M7 12h10"/></svg>
+                  <span>Sit out next hand</span>
+                </button>
+              </section>
+              <section id="reviewPanel" aria-label="Hand feedback">
+                <div id="bezel" aria-hidden="true"></div>
+                <div id="rateForm">
+                  <h2 id="ratePrompt">How was this hand?</h2>
+                  <div id="ratingChips" role="radiogroup" aria-labelledby="ratePrompt"></div>
+                  <p id="ratingCaption" aria-live="polite"></p>
+                  <div id="noteActions">
+                    <button id="more" aria-controls="details" aria-expanded="false">
+                      <span>Tell us more</span>
+                      <svg aria-hidden="true"><use href="#down"/></svg>
+                    </button>
+                    <div id="details" hidden>
+                      <div id="tags" role="group" aria-label="What stood out?"></div>
+                      <label id="noteField">
+                        <textarea id="note" rows="3" aria-label="What stood out about this hand?" placeholder="What stood out? (optional)" aria-describedby="count" autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea>
+                        <span id="count" aria-live="off"></span>
+                      </label>
+                    </div>
+                    <button id="sendRating" disabled title="Preview feedback locally. Nothing is sent.">
+                      Send
+                      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div id="thanks" role="status" tabindex="-1" hidden>
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></svg>
+                  <h2>Thanks for playing!</h2>
+                  <p>Preview only. Nothing was sent.</p>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div id="hint" role="status" aria-live="polite"></div>
+  <div id="message" role="alert" hidden></div>
+</main>
+<script type="application/json" id="assets">@ASSETS@</script>
+<script>@ENGINE@</script>
+<!-- @LICENSES@ -->
+</body>
+</html>

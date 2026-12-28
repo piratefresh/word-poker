@@ -1,0 +1,139 @@
+{
+  "sha256": "85376cce9cda503141489c1bd8c59a186804c13f9bacdbcf60f516a60e846b7d",
+  "timing": "Desktop Chromium. Same 12 win frames per batch, rotating order. Wall time includes a final 1-pixel GPU readback. These batch averages are not presented frame times.",
+  "coverage": "Full frontal triangles including zero-alpha fringes. Opaque depth disabled, MSAA edges included. Extra layers weighted by sample coverage. All 219 poses at 2x.",
+  "portrait": {
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1070 (0x00001B81) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "pixels": [
+      780,
+      1688
+    ],
+    "batches": 36,
+    "batch": 12,
+    "stats": {
+      "full": {
+        "calls": 16,
+        "triangles": 17727,
+        "msPerFrame": {
+          "median": 0.2167,
+          "p95": 0.3333
+        }
+      },
+      "noBeams": {
+        "calls": 14,
+        "triangles": 16511,
+        "msPerFrame": {
+          "median": 0.1833,
+          "p95": 0.325
+        },
+        "medianPairedDeltaToFullMs": 0.0083
+      },
+      "opaqueOnly": {
+        "calls": 7,
+        "triangles": 10363,
+        "msPerFrame": {
+          "median": 0.1833,
+          "p95": 0.3333
+        },
+        "medianPairedDeltaToFullMs": 0.025
+      }
+    },
+    "coverage": {
+      "allTransparent": {
+        "screenPct": {
+          "median": 2.2251,
+          "p95": 2.687,
+          "max": 2.7446,
+          "peakPose": 153
+        },
+        "layersAsScreenPct": {
+          "median": 4.6569,
+          "p95": 6.2308,
+          "max": 6.2851
+        },
+        "maxLayersAtPixel": 11
+      },
+      "beams": {
+        "screenPct": {
+          "median": 2.2251,
+          "p95": 2.4184,
+          "max": 2.4484,
+          "peakPose": 153
+        },
+        "layersAsScreenPct": {
+          "median": 2.8174,
+          "p95": 2.8535,
+          "max": 2.8571
+        },
+        "maxLayersAtPixel": 2
+      }
+    }
+  },
+  "landscape": {
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1070 (0x00001B81) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "pixels": [
+      1688,
+      780
+    ],
+    "batches": 36,
+    "batch": 12,
+    "stats": {
+      "full": {
+        "calls": 16,
+        "triangles": 17703,
+        "msPerFrame": {
+          "median": 0.2333,
+          "p95": 0.3333
+        }
+      },
+      "noBeams": {
+        "calls": 14,
+        "triangles": 16487,
+        "msPerFrame": {
+          "median": 0.225,
+          "p95": 0.325
+        },
+        "medianPairedDeltaToFullMs": 0.0167
+      },
+      "opaqueOnly": {
+        "calls": 7,
+        "triangles": 10339,
+        "msPerFrame": {
+          "median": 0.2583,
+          "p95": 0.325
+        },
+        "medianPairedDeltaToFullMs": 0
+      }
+    },
+    "coverage": {
+      "allTransparent": {
+        "screenPct": {
+          "median": 5.063,
+          "p95": 5.9925,
+          "max": 6.2282,
+          "peakPose": 153
+        },
+        "layersAsScreenPct": {
+          "median": 10.5468,
+          "p95": 13.4234,
+          "max": 13.5278
+        },
+        "maxLayersAtPixel": 11
+      },
+      "beams": {
+        "screenPct": {
+          "median": 5.063,
+          "p95": 5.7537,
+          "max": 5.8158,
+          "peakPose": 152
+        },
+        "layersAsScreenPct": {
+          "median": 6.4383,
+          "p95": 6.6848,
+          "max": 6.7015
+        },
+        "maxLayersAtPixel": 2
+      }
+    }
+  }
+}
