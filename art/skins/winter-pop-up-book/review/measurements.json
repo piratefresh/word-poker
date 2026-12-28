@@ -1,0 +1,523 @@
+{
+  "asset": {
+    "bytes": 3077964,
+    "uniqueTriangles": 33619,
+    "atlases": [
+      {
+        "name": "Bookbinding",
+        "byteLength": 525343,
+        "size": "2048x2048"
+      },
+      {
+        "name": "Letterpress",
+        "byteLength": 974620,
+        "size": "2048x2048"
+      }
+    ],
+    "clips": [
+      "TallHand",
+      "TallLayout",
+      "WideHand",
+      "WideLayout"
+    ],
+    "sha256": "3c9bc9573a77af4a27ac10146983faac4dad1daabc49c0834164f21173287b81"
+  },
+  "capturesPerOrientation": 18,
+  "silhouetteFramesPerOrientation": 438,
+  "postDealCapturesPerOrientation": 4,
+  "viewportDPR": 2,
+  "physicalPhone": "Not checked",
+  "liveIntegration": "Not checked",
+  "portrait": {
+    "results": {
+      "win": {
+        "contents": 994,
+        "viewport": 798,
+        "initialOffset": 0,
+        "reviewOffset": 196,
+        "bakedWebpBytes": 97784,
+        "gap": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 10.5,
+          "closest": [
+            91.5,
+            615.5,
+            102,
+            615.5
+          ],
+          "affected": []
+        },
+        "rise": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 10.5,
+          "closest": [
+            91.5,
+            615.5,
+            102,
+            615.5
+          ],
+          "affected": []
+        },
+        "pulse": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 4,
+          "closest": [
+            91.5,
+            615.5,
+            95.5,
+            615.5
+          ],
+          "affected": []
+        },
+        "ratios": {
+          "header": 16.01,
+          "headline": 7.39,
+          "summary": 10.28,
+          "deal": 6.07,
+          "sit": 7.36,
+          "menu": 7.43,
+          "review": 10.66,
+          "frostOrnament": 6.07,
+          "goldOrnament": 8.66,
+          "caption": 7.15,
+          "more": 10.3,
+          "send": 6.57,
+          "note": 12.94,
+          "counter": 7.88,
+          "tag": 11.04,
+          "selectedTag": 10.09
+        },
+        "originalMaxDelta": 0
+      },
+      "loss": {
+        "contents": 994,
+        "viewport": 798,
+        "initialOffset": 0,
+        "reviewOffset": 196,
+        "bakedWebpBytes": 94806,
+        "gap": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 9.5,
+          "closest": [
+            93.5,
+            212.5,
+            103,
+            212.5
+          ],
+          "affected": []
+        },
+        "rise": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 9.5,
+          "closest": [
+            93.5,
+            212.5,
+            103,
+            212.5
+          ],
+          "affected": []
+        },
+        "pulse": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 3.5,
+          "closest": [
+            93.5,
+            212.5,
+            97,
+            212.5
+          ],
+          "affected": []
+        },
+        "ratios": {
+          "header": 16.01,
+          "headline": 7.2
+        },
+        "originalMaxDelta": 0
+      }
+    },
+    "regular": {
+      "plates": {
+        "samples": 35246,
+        "maxRGBChange": 0
+      },
+      "calls": 19,
+      "triangles": 26811,
+      "uncovered": 0,
+      "nextHand": {
+        "next": {
+          "overlappingPixels": 0,
+          "maxAlpha": 6,
+          "centreDistancePt": 9.5,
+          "closest": [
+            326.5,
+            305.5,
+            317,
+            305.5
+          ],
+          "affected": []
+        },
+        "sit": {
+          "overlappingPixels": 0,
+          "maxAlpha": 3,
+          "centreDistancePt": 11.54,
+          "closest": [
+            328,
+            309.5,
+            317,
+            306
+          ],
+          "affected": []
+        }
+      },
+      "gap": {
+        "overlappingPixels": 0,
+        "maxAlpha": 32,
+        "centreDistancePt": 4.12,
+        "closest": [
+          83.5,
+          496,
+          87.5,
+          495
+        ],
+        "affected": []
+      },
+      "blinds": {
+        "corePixels": 1241,
+        "minGlyphRatio": 7.42,
+        "conservativeBoxRatio": 7.42
+      },
+      "seats": {
+        "band": [
+          30,
+          91,
+          360,
+          193
+        ],
+        "nameBand": [
+          30,
+          158,
+          360,
+          193
+        ],
+        "samples": 219,
+        "preflopSD": 0.01709,
+        "riverSD": 0.01709,
+        "winSD": 0.01709,
+        "peakSD": 0.01709,
+        "nameBandSD": 0.02141,
+        "nameBandPreflopSD": 0.02141,
+        "peakNameBandSD": 0.02141,
+        "tavernNameBandSD": 0.0162,
+        "tavernSD": 0.02081,
+        "revisionWinSD": 0.02046,
+        "winRelativeToTavern": 0.82,
+        "peakRelativeToTavern": 0.82
+      }
+    },
+    "raise": {
+      "plates": {
+        "samples": 35246,
+        "maxRGBChange": 0
+      },
+      "calls": 19,
+      "triangles": 26811,
+      "uncovered": 0,
+      "gap": {
+        "overlappingPixels": 0,
+        "maxAlpha": 32,
+        "centreDistancePt": 4.12,
+        "closest": [
+          83.5,
+          496,
+          87.5,
+          495
+        ],
+        "affected": []
+      },
+      "blinds": {
+        "corePixels": 1241,
+        "minGlyphRatio": 7.42,
+        "conservativeBoxRatio": 7.42
+      },
+      "seats": {
+        "band": [
+          30,
+          91,
+          360,
+          193
+        ],
+        "nameBand": [
+          30,
+          158,
+          360,
+          193
+        ],
+        "samples": 219,
+        "preflopSD": 0.01709,
+        "riverSD": 0.01709,
+        "winSD": 0.01709,
+        "peakSD": 0.01709,
+        "nameBandSD": 0.02141,
+        "nameBandPreflopSD": 0.02141,
+        "peakNameBandSD": 0.02141,
+        "tavernNameBandSD": 0.0162,
+        "tavernSD": 0.02081,
+        "revisionWinSD": 0.02046,
+        "winRelativeToTavern": 0.82,
+        "peakRelativeToTavern": 0.82
+      }
+    }
+  },
+  "landscape": {
+    "results": {
+      "win": {
+        "contents": 581,
+        "viewport": 344,
+        "initialOffset": 14,
+        "reviewOffset": 237,
+        "bakedWebpBytes": 142610,
+        "gap": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 14.5,
+          "closest": [
+            93.5,
+            164.5,
+            93.5,
+            179
+          ],
+          "affected": []
+        },
+        "rise": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 8.5,
+          "closest": [
+            216.5,
+            307,
+            216.5,
+            298.5
+          ],
+          "affected": []
+        },
+        "pulse": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 14.5,
+          "closest": [
+            93.5,
+            164.5,
+            93.5,
+            179
+          ],
+          "affected": []
+        },
+        "ratios": {
+          "header": 16.15,
+          "headline": 11.09,
+          "summary": 9.46,
+          "deal": 6.09,
+          "sit": 7.46,
+          "menu": 7.52,
+          "review": 10.66,
+          "frostOrnament": 6.07,
+          "goldOrnament": 8.66,
+          "caption": 7.14,
+          "more": 10.27,
+          "send": 6.57,
+          "note": 12.94,
+          "counter": 8.02,
+          "tag": 11.19,
+          "selectedTag": 10.09
+        },
+        "originalMaxDelta": 0
+      },
+      "loss": {
+        "contents": 581,
+        "viewport": 344,
+        "initialOffset": 14,
+        "reviewOffset": 237,
+        "bakedWebpBytes": 141162,
+        "gap": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 14.5,
+          "closest": [
+            93.5,
+            164.5,
+            93.5,
+            179
+          ],
+          "affected": []
+        },
+        "rise": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 8.5,
+          "closest": [
+            216.5,
+            307,
+            216.5,
+            298.5
+          ],
+          "affected": []
+        },
+        "pulse": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 14.5,
+          "closest": [
+            560,
+            163.5,
+            545.5,
+            163.5
+          ],
+          "affected": []
+        },
+        "ratios": {
+          "header": 16.15,
+          "headline": 11.04
+        },
+        "originalMaxDelta": 0
+      }
+    },
+    "regular": {
+      "plates": {
+        "samples": 24609,
+        "maxRGBChange": 0
+      },
+      "calls": 19,
+      "triangles": 25947,
+      "uncovered": 0,
+      "nextHand": {
+        "next": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 13.5,
+          "closest": [
+            726,
+            185,
+            726,
+            198.5
+          ],
+          "affected": []
+        },
+        "sit": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 14,
+          "closest": [
+            726,
+            185,
+            726,
+            199
+          ],
+          "affected": []
+        }
+      },
+      "gap": {
+        "overlappingPixels": 0,
+        "maxAlpha": 2,
+        "centreDistancePt": 5.1,
+        "closest": [
+          223,
+          118.5,
+          224,
+          113.5
+        ],
+        "affected": []
+      },
+      "blinds": {
+        "corePixels": 1909,
+        "minGlyphRatio": 7.78,
+        "conservativeBoxRatio": 7.77
+      },
+      "seats": {
+        "band": [
+          197,
+          20,
+          649,
+          113
+        ],
+        "nameBand": [
+          197,
+          63,
+          649,
+          113
+        ],
+        "samples": 219,
+        "preflopSD": 0.0099,
+        "riverSD": 0.01297,
+        "winSD": 0.01297,
+        "peakSD": 0.0141,
+        "nameBandSD": 0.0154,
+        "nameBandPreflopSD": 0.01047,
+        "peakNameBandSD": 0.01712,
+        "tavernNameBandSD": 0.01813,
+        "tavernSD": 0.01845,
+        "revisionWinSD": 0.02305,
+        "winRelativeToTavern": 0.7,
+        "peakRelativeToTavern": 0.76
+      }
+    },
+    "raise": {
+      "plates": {
+        "samples": 24609,
+        "maxRGBChange": 0
+      },
+      "calls": 19,
+      "triangles": 25947,
+      "uncovered": 0,
+      "gap": {
+        "overlappingPixels": 0,
+        "maxAlpha": 4,
+        "centreDistancePt": 7.38,
+        "closest": [
+          223,
+          118.5,
+          226.5,
+          112
+        ],
+        "affected": []
+      },
+      "blinds": {
+        "corePixels": 1909,
+        "minGlyphRatio": 7.78,
+        "conservativeBoxRatio": 7.77
+      },
+      "seats": {
+        "band": [
+          197,
+          20,
+          649,
+          113
+        ],
+        "nameBand": [
+          197,
+          63,
+          649,
+          113
+        ],
+        "samples": 219,
+        "preflopSD": 0.0099,
+        "riverSD": 0.01919,
+        "winSD": 0.01919,
+        "peakSD": 0.02047,
+        "nameBandSD": 0.02455,
+        "nameBandPreflopSD": 0.01047,
+        "peakNameBandSD": 0.02636,
+        "tavernNameBandSD": 0.01813,
+        "tavernSD": 0.01845,
+        "revisionWinSD": 0.02305,
+        "winRelativeToTavern": 1.04,
+        "peakRelativeToTavern": 1.11
+      }
+    }
+  }
+}
