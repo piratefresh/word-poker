@@ -22,6 +22,7 @@ export async function readHostedTables(
   const db = (options.orm ?? await getOrm()).em.getConnection();
   const rows = await db.execute<TableRow[]>(`
     select t.id, t.name, t.starts_at as "startsAt", t.buy_in as "buyIn", t.visibility, t.deal,
+           t.format, t.split::int[] as split,
            case when t.status = 'open' and t.room_id is null then 'scheduled' else t.status end as status,
            t.room_id as "roomId", coalesce(t.host_id = viewer.id, false) as hosting,
            case when not t.house then coalesce(host.name, 'A player') end as "hostName",
@@ -82,9 +83,9 @@ export async function createHostedTable(
     const code = Array.from({ length: HOSTED_CODE_LENGTH },
       () => HOSTED_CODE_ALPHABET[randomInt(HOSTED_CODE_ALPHABET.length)]).join("");
     const [row] = await db.execute<{ id: string }[]>(`
-      insert into hosted_table (name, starts_at, buy_in, visibility, deal, host_id, house, invite_code)
-      values (?, ?, ?, ?, ?, ?, ?, ?) on conflict (invite_code) do nothing returning id`,
-      [table.name, table.startsAt, table.buyIn, table.visibility, table.deal, hostId, hostId === null, code],
+      insert into hosted_table (name, starts_at, buy_in, visibility, deal, format, split, host_id, house, invite_code)
+      values (?, ?, ?, ?, ?, ?, ?::smallint[], ?, ?, ?) on conflict (invite_code) do nothing returning id`,
+      [table.name, table.startsAt, table.buyIn, table.visibility, table.deal, table.format, `{${table.split.join(",")}}`, hostId, hostId === null, code],
     );
     if (row) return row.id;
   }

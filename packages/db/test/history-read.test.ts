@@ -4,7 +4,7 @@ import { after, before, describe, it } from "node:test";
 import type { MikroORM } from "@mikro-orm/postgresql";
 import { Client } from "pg";
 import { isHistoryPage, type HandRecord } from "@wordpoker/contracts";
-import { saveHistoryHand, readHistoryHands, readHistoryHand, HandRecordConflictError } from "../src/index";
+import { saveHistoryHand, saveKnockoutResults, readHistoryHands, readHistoryHand, HandRecordConflictError } from "../src/index";
 import { createRunTarget, openRunOrm, serverUrl, type RunTarget } from "./run-target";
 
 describe("history account isolation and insertion pagination", { skip: !serverUrl && "no test database configured" }, () => {
@@ -61,5 +61,27 @@ describe("history account isolation and insertion pagination", { skip: !serverUr
     assert.equal(detail?.summary.seats[0]?.privateTiles.length, 1);
     assert.ok(detail && !("seed" in detail));
     assert.equal(detail?.summary.community.length, 0);
+  });
+
+  it("shows a Knockout's final place and prize on its session, re-sending the newest hand already synced", async () => {
+    const online = (handNo: number, sessionId: string): HandRecord => {
+      const base = record(2000 + handNo);
+      return {
+        ...base, sessionId, handNo, mode: "online",
+        config: { ...base.config, format: "knockout", tableName: "Friday words" },
+        seats: [{ ...base.seats[0]!, userId: "ko-a" }, base.seats[1]!],
+      };
+    };
+    const sessionId = randomUUID();
+    await saveHistoryHand(online(1, sessionId), { orm });
+    await saveHistoryHand(online(2, sessionId), { orm });
+    const synced = await readHistoryHands("ko-a", null, { orm });
+    assert.deepEqual(synced.hands.map((hand) => [hand.handNo, hand.format, hand.knockoutResult]), [[1, "knockout", undefined], [2, "knockout", undefined]]);
+
+    await saveKnockoutResults(sessionId, [{ userId: "ko-a", place: 2, prize: 375 }, { userId: "ko-gone", place: 1, prize: 625 }], { orm });
+    const again = await readHistoryHands("ko-a", synced.cursor, { orm });
+    assert.ok(isHistoryPage(again));
+    assert.deepEqual(again.hands.map((hand) => [hand.handNo, hand.knockoutResult]), [[2, { place: 2, prize: 375 }]]);
+    assert.deepEqual((await readHistoryHands("ko-a", again.cursor, { orm })).hands, []);
   });
 });

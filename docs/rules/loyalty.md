@@ -36,6 +36,9 @@ betting points.
 **Purchases**: 100 coins → 100, 1,000 coins → 750, 10,000 coins → 2,500. Pro subscription points
 wait for the subscription itself.
 
+**Knockouts** (§41): a Knockout with only one human earns no VIP Points, XP or quest progress. With
+two or more humans its hands earn as normal, except betting points: tournament chips are not Coins.
+
 The tier multiplier scales play, word and bet points before the play cap is applied; streak and
 purchase points are never multiplied.
 

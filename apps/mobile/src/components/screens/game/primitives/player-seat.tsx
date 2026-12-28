@@ -27,6 +27,7 @@ import {
 } from "@/constants/theme";
 import { formatAmount, formatCoins } from "@/lib/ui/format";
 import { AvatarArt } from "@/components/ui/avatar-art";
+import { ordinal } from "@/features/online/hosted/hosted-view";
 import { webTestID } from "@/lib/ui/web-id";
 
 import type { GamePlayer, PlayerRole, PlayerStatus } from "../game-types";
@@ -273,10 +274,11 @@ export function PlayerSeat({
     (timed && seat.status !== "fold" && seat.status !== "busted" && seat.status !== "sitting-out");
   const statusColor = tabletop ? "#ffce00" : winner ? colors.goldHi : colors.gold;
   // A busted seat is dimmed like a folded one: it is at the table, and it is not playing.
-  const out = seat.status === "fold" || seat.status === "busted" || seat.status === "sitting-out";
+  const out = seat.status === "fold" || seat.status === "busted" || seat.status === "sitting-out" ||
+    seat.outPlace !== undefined;
   // Opponent tiles stay hidden entirely — no rack art, nothing to count or infer from.
   const rack = false;
-  const statusLabel =
+  const statusLabel = seat.outPlace !== undefined ? `OUT · ${ordinal(seat.outPlace).toUpperCase()}` :
     seat.bet !== undefined && seat.bet > 0 && (seat.status === "bet" || seat.status === "raise")
       ? `${seat.status === "raise" ? "RAISE TO" : "BET"} ${formatAmount(seat.bet)}`
       : STATUS_LABEL[seat.status];

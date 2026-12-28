@@ -48,6 +48,8 @@ export interface GamePlayer {
    * its status. Never what the power gave it.
    */
   powerTag?: string;
+  /** A Knockout seat that is out (§41): its finishing place, shown on the felt to everyone. */
+  outPlace?: number;
 }
 
 /**
@@ -147,8 +149,11 @@ export interface GameScreenState {
    * numbers, because the table fixes both — the big blind is also the minimum bet the row's floor
    * is built from.
    */
-  blinds: { smallBlind: number; bigBlind: number };
+  blinds: Blinds;
   betting: BettingState;
   /** Present only during the shared final word window; null hero means spectating. */
   wordSubmission?: { status: "drafting" | "submitting" | "confirmed" | "timed-out" | null };
 }
+
+/** The table's two forced bets; a Knockout (§41) also names the hand its next, higher level starts. */
+export type Blinds = { smallBlind: number; bigBlind: number; nextLevelAtHand?: number };

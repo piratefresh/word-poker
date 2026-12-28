@@ -1,3 +1,4 @@
+import { KNOCKOUT_HANDS_PER_LEVEL, KNOCKOUT_STARTING_STACK } from "@wordpoker/game-rules";
 import { MAX_SEATS, hostedTableWindow, type HostedSignupRequest, type HostedTable } from "@wordpoker/contracts";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -5,7 +6,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { fonts, nightLobby as night } from "@/constants/theme";
 import { changeSignup, type TableLookup } from "@/features/online/hosted/hosted-client";
-import { blindLabel, countdown, hostLine, startLabel } from "@/features/online/hosted/hosted-view";
+import { blindLabel, countdown, hostLine, knockoutPayouts, startLabel } from "@/features/online/hosted/hosted-view";
 import { useHostedTables } from "@/features/online/hosted/use-hosted-tables";
 import { joinTable, useRoomSession } from "@/features/online/room-session";
 import { useQuests } from "@/lib/quests/quests-provider";
@@ -27,10 +28,12 @@ function TableFacts({ table, now, busy, onRemind }: {
   const label = table.status === "open" ? "Playing now" : table.status === "cancelled" ? "Cancelled"
     : table.status === "done" ? "Finished" : Date.parse(table.startsAt) <= now ? "Opening table…"
       : `Starts in ${countdown(table.startsAt, now)}`;
+  const knockout = table.format === "knockout";
+  const payouts = knockoutPayouts(table.buyIn, table.split, table.seats.length);
   return (
     <>
       <View style={s.row}>
-        <Text style={s.text}>{table.deal === "off" ? "Classic" : "Wild"} · {table.visibility === "private" ? "Private" : "Public"}</Text>
+        <Text style={s.text}>{knockout ? "Knockout · " : ""}{table.deal === "off" ? "Classic" : "Wild"} · {table.visibility === "private" ? "Private" : "Public"}</Text>
         <Text style={s.caption}>{MAX_SEATS} seats</Text>
       </View>
       <View style={s.card}>
@@ -50,7 +53,7 @@ function TableFacts({ table, now, busy, onRemind }: {
         {[
           ["Buy-in", formatCoins(table.buyIn)],
           ["Seats", `${table.seats.length}/${MAX_SEATS}`],
-          ["Blinds", blindLabel(table.buyIn)],
+          ["Blinds", blindLabel(table.buyIn, table.format)],
         ].map(([title, value]) => (
           <View key={title} style={[s.card, s.flex, styles.fact]}>
             <Text style={s.label}>{title}</Text>
@@ -58,6 +61,17 @@ function TableFacts({ table, now, busy, onRemind }: {
           </View>
         ))}
       </View>
+      {knockout && (
+        <View style={s.card} testID="hosted-knockout-split">
+          <Text style={s.label}>Prize split</Text>
+          <Text style={s.text} testID="hosted-knockout-pool">
+            Prize pool {table.status === "scheduled" ? "if everyone checks in " : ""}· {formatCoins(payouts.pool)} Coins ({table.seats.length} × {formatCoins(table.buyIn)})
+          </Text>
+          {payouts.places.map((place) => <Text key={place} style={s.text}>{place}</Text>)}
+          <Text style={s.caption}>Every seat starts on {formatCoins(KNOCKOUT_STARTING_STACK)} chips. Blinds rise every {KNOCKOUT_HANDS_PER_LEVEL} hands. No re-buys. The buy-ins make the prize pool. CPUs never take a prize.</Text>
+          <Text style={s.caption} testID="hosted-knockout-solo">With only one player, a Knockout earns no XP, quests or VIP Points.</Text>
+        </View>
+      )}
     </>
   );
 }
@@ -143,7 +157,7 @@ export function HostedDetail({ lookup, back }: DetailProps) {
 
   const roomId = table.roomId;
   const buyLiveSeat = async () => {
-    if (!roomId || busy || occupied || !table.joinable || mine) return;
+    if (!roomId || busy || occupied || !table.joinable || mine || table.format === "knockout") return;
     setFailure(null);
     setBusy(true);
     try {
@@ -168,6 +182,7 @@ export function HostedDetail({ lookup, back }: DetailProps) {
       table.status === "open" && roomId ? (
         occupied ? <Text style={[s.text, s.center]}>Leave your current table before taking another seat.</Text>
         : mine ? <NightLobbyButton label="Open table" onPress={() => goToRoom(roomId)} testID="hosted-open" />
+        : table.format === "knockout" ? <Text style={[s.text, s.center]}>This Knockout has started. Entries are closed.</Text>
         : <NightLobbyButton testID="hosted-buy-live" busy={busy} disabled={!table.joinable || busy}
             label={full ? "Table full" : !table.joinable ? "Join between hands" : `Join · ${formatCoins(table.buyIn)} Coins`}
             onPress={buyLiveSeat} />
@@ -201,13 +216,13 @@ export function HostedDetail({ lookup, back }: DetailProps) {
       <TableFacts table={table} now={now} busy={busy}
         onRemind={active && window === "upcoming" ? () => send("reminder") : undefined} />
       <HostedSeats table={table} checkIn={false} />
-      {table.status === "open" && !mine && !full && (
+      {table.status === "open" && !mine && !full && table.format !== "knockout" && (
         <Text style={s.caption}>Join between hands with your own buy-in. You take an open seat first, then a CPU seat. You can win or lose Coins against CPUs.</Text>
       )}
       {active && <>
-        <Text style={s.caption}>{table.seats.length} human {table.seats.length === 1 ? "seat" : "seats"} held · {cpu} expected CPU {cpu === 1 ? "seat" : "seats"}. You can win or lose Coins against CPU players.</Text>
+        <Text style={s.caption}>{table.seats.length} human {table.seats.length === 1 ? "seat" : "seats"} held · {cpu} expected CPU {cpu === 1 ? "seat" : "seats"}. {table.format === "knockout" ? "CPUs play for places but never take a prize." : "You can win or lose Coins against CPU players."}</Text>
         {table.visibility === "private" && <PrivateInvites table={table} />}
-        <Text style={s.caption}>Your buy-in becomes your Table Stack at the start. Check-in opens 10 minutes before play and closes refunds.</Text>
+        <Text style={s.caption}>{table.format === "knockout" ? "Your buy-in goes into the prize pool." : "Your buy-in becomes your Table Stack at the start."} Check-in opens 10 minutes before play and closes refunds.</Text>
         <Text style={s.caption}>Miss check-in and you get a refund but lose your seat. If nobody checks in, the table is cancelled.</Text>
       </>}
     </HostedLayout>

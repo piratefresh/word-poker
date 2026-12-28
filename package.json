@@ -22,6 +22,7 @@
     "kill:ports": "node scripts/kill-ports.mjs",
     "dev:server": "pnpm --filter @wordpoker/server start",
     "build": "pnpm --filter @wordpoker/server build",
+    "test:knockout": "node scripts/knockout-e2e.mjs",
     "smoke:online": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/smoke-online.ps1",
     "smoke:online:wild": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/smoke-online.ps1 -Wild",
     "smoke:online:guest": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/smoke-online.ps1 -Guest",

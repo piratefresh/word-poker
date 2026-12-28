@@ -5,6 +5,10 @@ export const HOSTED_BUY_INS = [100, 250, 500, 1_000, 2_500] as const;
 export const CHECK_IN_MS = 10 * 60_000;
 /** §29: nobody joined the last player within a minute. */
 export const HOSTED_CLOSED_CODE = 4404;
+/** §41: the Knockout is over and its final standing has been up for a minute. */
+export const KNOCKOUT_OVER_CODE = 4405;
+/** §41: how long a finished Knockout stays open so every seat sees the final standing. */
+export const KNOCKOUT_OVER_HOLD_MS = 60_000;
 export const HOSTED_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 export const HOSTED_CODE_LENGTH = 8;
 
@@ -17,6 +21,50 @@ export function hostedSeatName(playerId: string, seat: number): string {
   return isHostedCpu(playerId) ? `CPU ${playerId.slice(4)}` : `Seat ${seat + 1}`;
 }
 
+/** A hosted table is a cash game, or a Knockout Sit & Go (formats §41). */
+export type HostedFormat = "cash" | "knockout";
+
+/** The host's prize split presets for a Knockout, in percent of the pool by paid place (§41). */
+export const PRIZE_SPLIT_PRESETS = {
+  "winner-takes-all": [100],
+  "70-30": [70, 30],
+  "50-30-20": [50, 30, 20],
+} as const satisfies Record<string, readonly number[]>;
+export const DEFAULT_PRIZE_SPLIT: readonly number[] = PRIZE_SPLIT_PRESETS["50-30-20"];
+
+/** One to four whole, positive percentages, by paid place, that add up to 100. */
+export function isPrizeSplit(value: unknown): value is readonly number[] {
+  return Array.isArray(value) && value.length >= 1 && value.length <= MAX_SEATS &&
+    value.every((share) => Number.isSafeInteger(share) && share > 0) &&
+    value.reduce((sum: number, share: number) => sum + share, 0) === 100;
+}
+
+/**
+ * A Knockout's public standing, broadcast whenever it changes (STO-1321, STO-1324). `places`
+ * lists every seat that has a finishing place: knocked-out seats during play, every seat once
+ * `over`. `prize` is the Coins won, null for a CPU (CPUs never take a prize).
+ */
+export interface KnockoutStanding {
+  /** Hands dealt so far. */
+  readonly hand: number;
+  readonly smallBlind: number;
+  readonly bigBlind: number;
+  /** The first hand of the next blind level. */
+  readonly nextLevelAtHand: number;
+  /** The checked-in humans' buy-ins, in Coins. */
+  readonly pool: number;
+  /** Whether this Knockout's hands earn XP, quest progress and VIP Points: two or more humans (STO-1325). */
+  readonly earns: boolean;
+  readonly split: readonly number[];
+  readonly places: readonly {
+    readonly seat: number;
+    readonly name: string;
+    readonly place: number;
+    readonly prize: number | null;
+  }[];
+  readonly over: boolean;
+}
+
 export interface HostedTableOptions {
   readonly name: string;
   /** ISO UTC, as returned by Date.toISOString(). */
@@ -24,6 +72,9 @@ export interface HostedTableOptions {
   readonly buyIn: (typeof HOSTED_BUY_INS)[number];
   readonly visibility: "public" | "private";
   readonly deal: PowerUpDealMode;
+  readonly format: HostedFormat;
+  /** A Knockout's prize split; empty for a cash table. */
+  readonly split: readonly number[];
 }
 
 export interface HostedSeat {
@@ -114,6 +165,7 @@ export function validateHostedTable(value: unknown, now: number):
   const input = (value ?? {}) as Record<string, unknown>;
   const name = typeof input.name === "string" ? input.name.trim() : "";
   const { startsAt, buyIn, visibility, deal } = input;
+  const format = input.format ?? "cash";
   if (!name || name.length > ROOM_NAME_MAX_LENGTH || /[\u0000-\u001f]/.test(name)) {
     return { ok: false, error: `Give the table a name up to ${ROOM_NAME_MAX_LENGTH} characters long.` };
   }
@@ -124,7 +176,12 @@ export function validateHostedTable(value: unknown, now: number):
   if (!isStake(buyIn)) return { ok: false, error: "Choose a hosted buy-in." };
   if (visibility !== "public" && visibility !== "private") return { ok: false, error: "Choose Public or Private." };
   if (!isPowerUpDealMode(deal)) return { ok: false, error: "Choose Classic or Wild." };
-  return { ok: true, options: { name, startsAt, buyIn, visibility, deal } };
+  if (format !== "cash" && format !== "knockout") return { ok: false, error: "Choose Cash table or Knockout." };
+  if (format === "knockout" && !isPrizeSplit(input.split)) {
+    return { ok: false, error: "The prize split must add up to 100%." };
+  }
+  const split = format === "knockout" ? [...(input.split as readonly number[])] : [];
+  return { ok: true, options: { name, startsAt, buyIn, visibility, deal, format, split } };
 }
 
 function isSeat(value: unknown): value is HostedSeat {

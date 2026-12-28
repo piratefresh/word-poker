@@ -17,7 +17,7 @@ jest.mock("@wordpoker/economy", () => ({ applyPendingWalletChange: jest.fn() }))
 const url = "https://api.test/api/hosted-tables";
 const tableId = "c644d2b7-1328-4ddf-a1c0-fb7a87d533ed";
 const options: HostedTableOptions = {
-  name: "Thursday", startsAt: "2099-07-01T18:00:00.000Z", deal: "off", visibility: "private", buyIn: 250,
+  name: "Thursday", startsAt: "2099-07-01T18:00:00.000Z", deal: "off", visibility: "private", buyIn: 250, format: "cash", split: [],
 };
 const table: HostedTable = {
   ...options, id: tableId, hostName: "Ada", hosting: true, code: "ABCD2345", status: "scheduled",
@@ -73,8 +73,12 @@ test("never shares a cached list or accepts a caller-supplied identity", async (
   const created = await post({ action: "create", ...options, userId: "another", hostId: null, house: true, status: "open" });
   expect(created.status).toBe(201);
   expect(createHostedTable).toHaveBeenCalledWith("caller", options);
+  const knockout = { ...options, format: "knockout", split: [70, 30] } as const;
+  expect((await post({ action: "create", ...knockout })).status).toBe(201);
+  expect(createHostedTable).toHaveBeenLastCalledWith("caller", knockout);
+  expect((await post({ action: "create", ...knockout, split: [70, 20] })).status).toBe(400);
   expect((await post({ ...options, action: "create", startsAt: "2001-01-01T01:00:00.000Z" })).status).toBe(400);
-  expect(createHostedTable).toHaveBeenCalledTimes(1);
+  expect(createHostedTable).toHaveBeenCalledTimes(2);
 });
 
 test("rejects malformed, cross-site form and unversioned requests before a Wallet change", async () => {

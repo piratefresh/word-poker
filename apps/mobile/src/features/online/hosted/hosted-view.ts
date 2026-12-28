@@ -1,4 +1,7 @@
-import { blindsFor, hostedTableWindow, type HostedTable } from "@wordpoker/contracts";
+import { blindsFor, hostedTableWindow, isPrizeSplit, type HostedTable, type KnockoutStanding } from "@wordpoker/contracts";
+import { knockoutBlinds, knockoutPrizes } from "@wordpoker/game-rules";
+
+import { formatCoins } from "@/lib/ui/format";
 
 export type HostedTab = "Upcoming" | "Live" | "Mine";
 
@@ -34,8 +37,9 @@ export function startLabel(startsAt: string): string {
   return `${day.format(date)} · ${time.format(date)}`;
 }
 
-export function blindLabel(buyIn: number): string {
-  const { smallBlind, bigBlind } = blindsFor(buyIn);
+/** The blinds a table opens on: a cash table's follow its buy-in, a Knockout's start at level one (§41). */
+export function blindLabel(buyIn: number, format: HostedTable["format"] = "cash"): string {
+  const { smallBlind, bigBlind } = format === "knockout" ? knockoutBlinds(1) : blindsFor(buyIn);
   return `${smallBlind}/${bigBlind}`;
 }
 
@@ -63,3 +67,83 @@ export function utcStart(day: string, time: string): string | null {
   const fields = localFields(date);
   return fields.day === day && fields.time === time ? date.toISOString() : null;
 }
+
+/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st. */
+export function ordinal(place: number): string {
+  const teen = place % 100 >= 11 && place % 100 <= 13;
+  const suffix = teen ? "th" : ["th", "st", "nd", "rd"][place % 10] ?? "th";
+  return `${place}${suffix}`;
+}
+
+/** "1st 50% · 2nd 30% · 3rd 20%". */
+export function splitLabel(split: readonly number[]): string {
+  return split.map((share, index) => `${ordinal(index + 1)} ${share}%`).join(" · ");
+}
+
+/** Why a custom prize split can't be scheduled yet, or null when it adds up (§41). */
+export function splitProblem(split: readonly number[]): string | null {
+  if (!split.every((share) => Number.isSafeInteger(share) && share > 0)) {
+    return "Give every paid place a whole percentage above 0.";
+  }
+  const total = split.reduce((sum, share) => sum + share, 0);
+  return isPrizeSplit(split) ? null : `The split adds up to ${total}%. Make it add up to 100% to schedule.`;
+}
+
+/** A Knockout's public standing, checked at the socket boundary before the felt reads it. */
+export function isKnockoutStanding(value: unknown): value is KnockoutStanding {
+  if (!value || typeof value !== "object") return false;
+  const input = value as Partial<KnockoutStanding>;
+  const counts = [input.hand, input.smallBlind, input.bigBlind, input.nextLevelAtHand, input.pool];
+  return counts.every((n) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0) &&
+    Array.isArray(input.split) && input.split.every((share) => typeof share === "number") &&
+    typeof input.over === "boolean" && typeof input.earns === "boolean" && Array.isArray(input.places) &&
+    input.places.every((entry) => !!entry && typeof entry.seat === "number" && typeof entry.name === "string" &&
+      typeof entry.place === "number" && (entry.prize === null || typeof entry.prize === "number"));
+}
+
+/** What a knocked-out viewer reads: their place, and their Coins once the game is over. */
+export function knockoutOutcome(standing: KnockoutStanding, heroSeat: number | null): string | null {
+  const mine = standing.places.find((entry) => entry.seat === heroSeat);
+  if (!mine) return null;
+  const place = `You finished ${ordinal(mine.place)}.`;
+  if (!standing.over) return `${place} Prizes are paid when the game ends.`;
+  return mine.prize ? `${place} You won ${formatCoins(mine.prize)} Coins.` : `${place} You finished outside the prizes.`;
+}
+
+/** A results row's prize: Coins for a human, nothing for a CPU, "—" outside the prizes. */
+export function prizeText(prize: number | null): string {
+  if (prize === null) return "";
+  return prize > 0 ? `${formatCoins(prize)} Coins` : "—";
+}
+
+/** §41: each knocked-out seat on the felt carries its place, whoever is watching. */
+export function withKnockoutPlaces<T extends { id: string; outPlace?: number }>(
+  players: readonly (T | null)[],
+  standing: KnockoutStanding,
+  seats: readonly { playerId: string; seat: number }[],
+): (T | null)[] {
+  return players.map((player) => {
+    if (!player) return player;
+    const seat = seats.find((entry) => entry.playerId === player.id)?.seat;
+    const out = standing.places.find((entry) => entry.seat === seat);
+    return out ? { ...player, outPlace: out.place } : player;
+  });
+}
+
+/**
+ * A Knockout's pool so far and each paid place's Coins if it ended with the humans held now
+ * (§41): "1st 50% · 313 Coins". A place no human can reach yet shows its share alone.
+ */
+export function knockoutPayouts(buyIn: number, split: readonly number[], humans: number): { pool: number; places: string[] } {
+  const pool = buyIn * humans;
+  const ids = Array.from({ length: humans }, (_, index) => String(index));
+  const prizes = knockoutPrizes(pool, split, ids, Object.fromEntries(ids.map((id, index) => [id, index + 1])), () => true);
+  return {
+    pool,
+    places: split.map((share, index) => {
+      const coins = prizes[String(index)];
+      return `${ordinal(index + 1)} ${share}%${coins ? ` · ${formatCoins(coins)} Coins` : ""}`;
+    }),
+  };
+}
+

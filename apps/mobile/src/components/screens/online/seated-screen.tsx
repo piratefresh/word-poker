@@ -40,6 +40,7 @@ import {
   type TableSnapshot,
 } from "@/features/online/room-session";
 import {
+  KNOCKOUT_OVER,
   SEAT_LOST,
   SEATED_ELSEWHERE,
   SIGN_IN_REQUIRED,
@@ -353,6 +354,8 @@ export function noticeFor(message: string): NoticeCopy {
       };
     case SEAT_LOST:
       return { word: "GONE", title: "Your seat is gone", body: message };
+    case KNOCKOUT_OVER:
+      return { word: "DONE", title: "Knockout over", body: message };
     case TABLE_UNREACHABLE:
       return {
         word: "LOST",

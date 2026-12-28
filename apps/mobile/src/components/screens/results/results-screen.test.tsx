@@ -175,6 +175,16 @@ describe("<ResultsActions />", () => {
     expect(onDeal).toHaveBeenCalledTimes(1);
   });
 
+  test("a Knockout's last hand opens the final standing, with no countdown to a next hand", async () => {
+    const onDeal = jest.fn();
+    const view = await render(<ResultsScreen snapshot={snapshotFixture()} onDeal={onDeal} onExit={jest.fn()}
+      replay={{ requested: 0, total: 4 }} nextHand={{ at: Date.now() + 4_000, sitOutNext: false, last: true }} />);
+    expect(view.getByTestId("results-deal")).toHaveTextContent("FINAL STANDING");
+    expect(view.getByTestId("results-deal").props.accessibilityLabel).toBe("See the final standing");
+    await fireEvent.press(view.getByTestId("results-deal"));
+    expect(onDeal).toHaveBeenCalledTimes(1);
+  });
+
   /** The row on its own, so the gate can be held on either side of the sequence settling. */
   async function renderActions(ready: boolean) {
     const onDeal = jest.fn();

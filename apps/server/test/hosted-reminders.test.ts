@@ -64,7 +64,7 @@ interface Push {
 
   it("sends one private check-in link per eligible device and a separate opening push only to seats", async () => {
     const tableId = await createHostedTable("paid", {
-      name: "Sunday words", deal: "off", buyIn: 250, visibility: "private",
+      name: "Sunday words", deal: "off", buyIn: 250, visibility: "private", format: "cash", split: [],
       startsAt: new Date(Date.now() + 3600_000).toISOString(),
     }, { orm });
     const [table] = await readHostedTables("paid", { tableId }, { orm });

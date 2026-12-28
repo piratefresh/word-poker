@@ -23,6 +23,7 @@ import {
   GAME_ROOM_NAME,
   HOSTED_CLOSED_CODE,
   isPowerUpSettings,
+  KNOCKOUT_OVER_CODE,
   PowerUpSettings,
   RoomPhase,
   SAT_OUT_REMOVED_CODE,
@@ -33,6 +34,7 @@ import { useSyncExternalStore } from "react";
 
 import { authenticateTableClient, tableClient } from "./game-client";
 import {
+  KNOCKOUT_OVER,
   SAT_OUT_REMOVED,
   SEAT_LOST,
   SEATED_ELSEWHERE,
@@ -225,6 +227,7 @@ function hold(room: Room, taken: number): boolean {
     activeRoomId = null;
     // STO-1110: the table gave the seat up after it sat out too many hands in a row.
     const error = code === HOSTED_CLOSED_CODE ? "The table closed after a minute without an opponent. Your remaining chips go back to your Wallet."
+      : code === KNOCKOUT_OVER_CODE ? KNOCKOUT_OVER
       : code === SAT_OUT_REMOVED_CODE ? SAT_OUT_REMOVED : SEAT_LOST;
     publish({ status: "lost", roomId: room.roomId, error });
   });

@@ -39,6 +39,7 @@ describe("online message vocabulary", () => {
       powerSwap: "powerSwap",
       powerUsed: "powerUsed",
       vipAwarded: "vipAwarded",
+      knockout: "knockout",
     });
 
     const actions: readonly OnlineBettingAction[] = [

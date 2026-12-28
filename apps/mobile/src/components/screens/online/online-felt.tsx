@@ -78,6 +78,7 @@ import { useQuests } from "@/lib/quests/quests-provider";
 import { posthog } from "@/lib/analytics/posthog";
 
 import { InviteSheet } from "./invite-sheet";
+import { KnockoutOverlay } from "./knockout-overlay";
 import { SaveProgressSheet } from "./save-progress-sheet";
 import { SeatFriendSheet } from "./seat-friend-sheet";
 import type { GamePlayer } from "@/components/screens/game/game-types";
@@ -117,6 +118,8 @@ export function OnlineFelt({
     setDraft,
     checkWord,
     powers,
+    knockout,
+    heroSeat,
     pickPower,
     usePower,
     endPowerUsed,
@@ -127,6 +130,12 @@ export function OnlineFelt({
   const balance = useBalanceView(
     game === null ? null : `${game.handId}:${game.phase === "payout" ? "paid" : "live"}`,
   );
+  // §41: leaving knocks a Knockout seat out for good, so a seat still in confirms first.
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
+  const [standingShown, setStandingShown] = useState(false);
+  const stillInKnockout = knockout !== null && !knockout.over && heroSeat !== null
+    && !knockout.places.some((entry) => entry.seat === heroSeat);
+  const leave = stillInKnockout ? () => setConfirmingLeave(true) : onLeave;
   // The signed-out chip is the one balance control, and its tap is the way in.
   const goToSignIn = useCallback(() => router.push("/sign-in"), []);
   // §44's held power, from the chip to the confirm: the rack waits for a tile while choosing.
@@ -143,15 +152,18 @@ export function OnlineFelt({
 
   // One quest claim per hand (STO-525), and the XP overlay a lost showdown opens on it (STO-573):
   // `powers` is non-null only at a Wild table (`use-online-game.ts`), so it doubles as the
-  // wild-table flag without a room message of its own. A mounted felt is one session.
-  const xp = useXpResultOverlay(results, 0, {
+  // wild-table flag without a room message of its own. A mounted felt is one session. A one-human
+  // Knockout earns no XP or quest progress (STO-1325), so its hands are never claimed.
+  const xp = useXpResultOverlay(knockout?.earns === false ? null : results, 0, {
     wildTable: powers !== null,
     heroUsedPower: powers?.held?.used === true,
   });
 
   const reconnecting = connection === "reconnecting";
+  // §41: no hand follows a Knockout's last one, so its results card gives way to the final standing.
+  const lastHand = knockout?.over === true;
   // Between hands (the hero has put the results away), the felt waits on the room's own deal.
-  const countdown = countdownLabel(useNextHandCountdown(nextHandAt));
+  const countdown = countdownLabel(useNextHandCountdown(lastHand ? null : nextHandAt));
   const betweenHands = nextHandAt !== null;
   const submitWord = useCallback(() => {
     if (game?.wordSubmission !== null && game?.wordSubmission !== undefined) {
@@ -173,14 +185,14 @@ export function OnlineFelt({
           balance={balance}
           game={game}
           onPickCommunityTile={power.tablePick}
-          onBack={onLeave}
+          onBack={leave}
           onBalancePress={goToSignIn}
           onSeatPress={session?.user.isAnonymous ? undefined : (player) => {
             if (!player.isHero && !isHostedCpu(player.id)) setFriendSeat(player);
           }}
-          waiting={betweenHands ? {
+          waiting={lastHand ? { stamp: "KNOCKOUT OVER", controls: null } : betweenHands ? {
             stamp: countdown ?? "NEXT HAND SOON",
-            controls: <SitOutToggle onChange={setSitOut} sitOutNext={sitOutNext} />,
+            controls: knockout === null ? <SitOutToggle onChange={setSitOut} sitOutNext={sitOutNext} /> : null,
           } : {
             stamp: "WAITING FOR PLAYERS",
             controls: waiting.hosted ? (
@@ -258,7 +270,7 @@ export function OnlineFelt({
               )
             }
             onAllIn={allIn}
-            onBack={onLeave}
+            onBack={leave}
             onBalancePress={goToSignIn}
             onBet={wager}
             onCheckOrCall={submitWord}
@@ -281,7 +293,8 @@ export function OnlineFelt({
       </WordBuilder>
     );
 
-  const showingResults = waiting === null && results !== null && !celebratingWin && !xp.holding;
+  const showingResults = waiting === null && results !== null && !celebratingWin && !xp.holding
+    && !(lastHand && standingShown);
 
   return (
     <View style={styles.root}>
@@ -289,10 +302,11 @@ export function OnlineFelt({
       {showingResults ? (
         <ResultsScreen
           onDeal={() => {
+            if (lastHand) setStandingShown(true);
             room.send(GAME_MESSAGES.resultsSeen);
           }}
-          onExit={onLeave}
-          nextHand={{ at: nextHandAt, sitOutNext, onSitOut: setSitOut }}
+          onExit={leave}
+          nextHand={{ at: nextHandAt, sitOutNext, last: lastHand, ...(knockout === null ? { onSitOut: setSitOut } : {}) }}
           replay={replay ?? undefined}
           review={reviewOf(powers?.review, game)}
           snapshot={results}
@@ -302,8 +316,13 @@ export function OnlineFelt({
         onClose={() => setSaveDismissed(true)}
         visible={!saveDismissed && showingResults && !!session?.user.isAnonymous}
       />
-      {reconnecting || showingResults || waiting !== null ? null : (
+      {reconnecting || showingResults || waiting !== null || knockout !== null ? null : (
+        // §41: a Knockout has no sit-out and no re-buy: the overlay and the seat name a place instead.
         <SitOutBanner onSitOut={setSitOut} outOfChips={outOfChips} sitOutNext={sitOutNext} sittingOut={sittingOut} />
+      )}
+      {knockout === null || (reconnecting && !knockout.over) ? null : (
+        <KnockoutOverlay confirmingLeave={confirmingLeave && stillInKnockout} covered={showingResults} heroSeat={heroSeat}
+          onLeave={onLeave} onStay={() => setConfirmingLeave(false)} standing={knockout} />
       )}
       {reconnecting ? <ReconnectingBanner /> : null}
       {friendSeat && waiting !== null ? (

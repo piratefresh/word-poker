@@ -21,6 +21,7 @@ const ERASURE = [
   `delete from nudge where to_user = $1 or from_user = $1`,
   `delete from hosted_table_signup where user_id = $1`,
   `delete from hosted_table_stack where user_id = $1`,
+  `delete from knockout_result where user_id = $1`,
   `update hosted_table set host_id = null where host_id = $1`,
   `delete from push_token where user_id = $1`,
   `delete from quest_progress where user_id = $1`,
