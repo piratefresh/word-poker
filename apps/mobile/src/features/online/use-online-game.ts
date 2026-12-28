@@ -137,8 +137,13 @@ export interface OnlineGame {
   sitOutNext: boolean;
   /** The hero is sitting this hand out: chips at the table, no tiles, no turn. */
   sittingOut: boolean;
-  /** The hero's Table Stack is empty: it cannot cover the next hand, and is offered coins instead. */
+  /**
+   * The hero has no chips and no hand to win any back in: it cannot be dealt in again. An all-in
+   * seat's stack is 0 too, but it is live in the pot, so it is never this (STO-1329).
+   */
   outOfChips: boolean;
+  /** What a seat at this table costs, or null before the room's state is in. */
+  buyIn: number | null;
   /** "Sit out next hand": `false` deals the hero back in. */
   setSitOut: (sitOut: boolean) => void;
   /** Surrenders the hand (§22). */
@@ -251,6 +256,7 @@ interface RoomView {
   hosted?: { closesAt: number | null };
   handCount: number;
   maxSeats: number;
+  buyIn: number;
   /** The table's own blinds (§5, ADR 0004), off the config the room broadcasts. */
   blinds: { smallBlind: number; bigBlind: number };
   /** Engine seat index of the dealer / the seat to act, mapped to a playerId below. */
@@ -745,7 +751,9 @@ export function useOnlineGame({
     nextHandAt: view?.nextHandAt ?? null,
     sitOutNext: heroSeatView?.sitOutNext === true,
     sittingOut: view?.phase !== WAITING_PHASE && heroSeatView?.sittingOut === true,
-    outOfChips: heroSeatView !== undefined && heroSeatView.tableStack <= 0 && view?.phase !== "payout",
+    outOfChips: heroSeatView !== undefined && heroSeatView.tableStack <= 0 &&
+      (heroSeatView.sittingOut || view?.phase === WAITING_PHASE || view?.phase === "payout"),
+    buyIn: view?.buyIn ?? null,
     setSitOut,
     fold,
     check,
@@ -930,6 +938,7 @@ function decodeRoom(state: unknown, previous?: RoomView | null): RoomView | null
     phase: (state.phase as RoomPhase) ?? WAITING_PHASE,
     handCount: numberOf(state.handCount),
     maxSeats: numberOf(table.maxSeats),
+    buyIn: numberOf(table.buyIn),
     blinds: { smallBlind: numberOf(table.smallBlind), bigBlind: numberOf(table.bigBlind) },
     dealerSeat: sentinelSeat(state.dealerSeat),
     toActSeat: sentinelSeat(state.toActSeat),

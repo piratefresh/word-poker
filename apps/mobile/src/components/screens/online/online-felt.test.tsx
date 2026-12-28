@@ -1,0 +1,105 @@
+import { render } from "@testing-library/react-native";
+import type { ReactNode } from "react";
+
+import type { BalanceView } from "@/components/hud";
+import type { OnlineGame } from "@/features/online/use-online-game";
+
+import { OnlineFelt } from "./online-felt";
+
+let mockGame: Partial<OnlineGame>;
+let mockBalance: BalanceView;
+
+// The felt, the rack and the results are their own suites'; this one is when the felt says a seat
+// is out of chips, so the screen stands in as its rack or waiting row.
+jest.mock("@/components/screens/game/game-screen", () => ({
+  GameScreen: ({ rack, waiting }: { rack?: ReactNode; waiting?: { controls: ReactNode } }) => waiting?.controls ?? rack,
+}));
+jest.mock("@/components/word-builder", () => ({
+  WordBuilder: ({ children }: { children: ReactNode }) => children,
+  WordHand: () => null,
+}));
+jest.mock("@/components/powers", () => ({
+  swapFlipOf: () => null,
+  usePowerTargeting: () => ({ discarded: null, targeting: { stage: "idle" } }),
+}));
+jest.mock("@/components/screens/results/results-screen", () => ({
+  ResultsScreen: () => null,
+}));
+jest.mock("@/components/screens/results/river-review", () => ({ reviewOf: () => undefined }));
+jest.mock("@/components/screens/results/simple-win-result-overlay", () => ({ SimpleWinResultOverlay: () => null }));
+jest.mock("@/components/screens/results/use-simple-win-celebration", () => ({
+  useSimpleWinCelebration: () => ({ active: false, complete: jest.fn() }),
+}));
+jest.mock("@/components/screens/results/use-xp-result-overlay", () => ({
+  useXpResultOverlay: () => ({ hero: null, holding: false }),
+}));
+jest.mock("@/components/screens/results/xp-result-overlay", () => ({ XpResultOverlay: () => null }));
+jest.mock("./invite-sheet", () => ({ InviteSheet: () => null }));
+jest.mock("./save-progress-sheet", () => ({ SaveProgressSheet: () => null }));
+jest.mock("./seat-friend-sheet", () => ({ SeatFriendSheet: () => null }));
+jest.mock("@/features/online/use-online-game", () => ({ useOnlineGame: () => mockGame }));
+jest.mock("@/features/online/use-room-connection", () => ({ useRoomConnection: () => "connected" }));
+jest.mock("@/lib/wallet/use-balance-view", () => ({ useBalanceView: () => mockBalance }));
+jest.mock("@/lib/quests/quests-provider", () => ({ useQuests: () => ({ applyVipAward: jest.fn() }) }));
+jest.mock("@/lib/analytics/posthog", () => ({ posthog: null }));
+jest.mock("@/auth/client/auth-client", () => ({
+  authClient: { useSession: () => ({ data: null, isPending: false }) },
+}));
+jest.mock("expo-router", () => ({ router: { push: jest.fn() }, useFocusEffect: jest.fn() }));
+jest.mock("react-native-safe-area-context", () =>
+  jest.requireActual<{ default: unknown }>("react-native-safe-area-context/jest/mock").default,
+);
+
+const BUY_IN = 500;
+const SEATED = { ready: 1, seated: 2, heroReady: true };
+
+function online(over: Partial<OnlineGame>): Partial<OnlineGame> {
+  return {
+    game: { handId: "hand-1", phase: "river", community: [], privateTiles: [] } as never,
+    results: null, waiting: null, nextHandAt: null, sitOutNext: false, sittingOut: false,
+    outOfChips: false, buyIn: BUY_IN, powers: null, setSitOut: jest.fn(), setReady: jest.fn(), ...over,
+  };
+}
+
+const felt = () => render(<OnlineFelt dictionary={{} as never} onLeave={jest.fn()} room={{} as never} />);
+
+describe("OnlineFelt — out of chips (STO-1329)", () => {
+  const store = process.env.EXPO_PUBLIC_COIN_STORE;
+  // The countdown to the next deal ticks on its own; these tests never let it.
+  beforeEach(() => {
+    jest.useFakeTimers();
+    process.env.EXPO_PUBLIC_COIN_STORE = "1";
+    mockBalance = { state: "ready", amount: 100 };
+  });
+  afterAll(() => {
+    jest.useRealTimers();
+    if (store === undefined) delete process.env.EXPO_PUBLIC_COIN_STORE;
+    else process.env.EXPO_PUBLIC_COIN_STORE = store;
+  });
+
+  test("says nothing while the seat is live in a hand, all-in or not", async () => {
+    mockGame = online({});
+    expect((await felt()).queryByTestId("out-of-chips")).toBeNull();
+  });
+
+  test.each([
+    ["the results are put away", { waiting: SEATED, nextHandAt: 1 }],
+    ["the table waits for players", { waiting: SEATED }],
+    ["a hand runs without the seat", { sittingOut: true }],
+  ])("offers coins to a short Wallet once %s", async (_when, over) => {
+    mockGame = online({ outOfChips: true, ...over });
+    expect((await felt()).getByTestId("action-get-coins")).toBeTruthy();
+  });
+
+  test.each<[string, BalanceView]>([
+    ["covers the buy-in exactly", { state: "ready", amount: BUY_IN }],
+    ["is still loading", { state: "loading" }],
+    ["could not be read", { state: "unavailable" }],
+  ])("offers no coins when the Wallet %s", async (_when, balance) => {
+    mockBalance = balance;
+    mockGame = online({ outOfChips: true, waiting: SEATED });
+    const view = await felt();
+    expect(view.queryByTestId("action-get-coins")).toBeNull();
+    expect(view.queryByText(/OUT OF CHIPS/)).toBeNull();
+  });
+});

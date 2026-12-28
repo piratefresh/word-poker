@@ -217,9 +217,10 @@ Leaving takes a tap; staying does not.
 - **Removal:** a seat that has sat out **3** hands in a row is removed from the table before the
   next deal instead of sitting out a fourth (§28: its Table Stack goes back to its Wallet). It is
   told why.
-- **Out of chips:** a seat whose Table Stack is empty cannot cover the next hand. It is not
-  removed; it sits out and is offered coins (the Coin Store) instead. It counts as sitting out,
-  so the removal above still applies.
+- **Out of chips:** a seat whose Table Stack is empty once its hand is over cannot cover the next
+  one. An all-in seat's stack is empty too, but it is live in the pot and is not out of chips. The
+  seat is not removed; it sits out, and is offered coins (the Coin Store) if its Wallet cannot
+  cover the table's buy-in. It counts as sitting out, so the removal above still applies.
 - **Joining between hands:** a player may sit down while a paid-out hand's results show; they are
   dealt into the next hand.
 - **Fewer than two:** if fewer than two seats can be dealt in, the table goes back to waiting.
