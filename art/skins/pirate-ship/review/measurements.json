@@ -1,0 +1,372 @@
+{
+  "asset": {
+    "bytes": 3076272,
+    "uniqueTriangles": 37674,
+    "atlases": [
+      {
+        "name": "Timbers and ink",
+        "byteLength": 486467,
+        "size": "2048x2048"
+      },
+      {
+        "name": "Brass and tide",
+        "byteLength": 1500105,
+        "size": "2048x2048"
+      }
+    ],
+    "clips": [
+      "TallTide",
+      "TallWin",
+      "WideTide",
+      "WideWin"
+    ],
+    "sha256": "06f66af714fdfd644a8884df37bf075828b84f4f915c3cc0d3367aba32a48122"
+  },
+  "capturesPerOrientation": 18,
+  "winStartTimesPerTide": 24,
+  "silhouetteFramesPerOrientation": 2064,
+  "viewportDPR": 2,
+  "physicalPhone": "Not checked",
+  "portrait": {
+    "idle": {
+      "calls": 8,
+      "triangles": 13562
+    },
+    "peak": {
+      "calls": 17,
+      "triangles": 24680
+    },
+    "maxDeckCodeDelta": 1,
+    "changedWater": 261049,
+    "uncovered": 0,
+    "maxLoopCodeDelta": 1,
+    "seaFrames": 361,
+    "winFrames": 86,
+    "seconds": 12,
+    "winSeconds": 1.4167,
+    "blinds": {
+      "minGlyphRatio": 9.2,
+      "conservativeBoxRatio": 9.16,
+      "corePixels": 1241
+    },
+    "seats": {
+      "band": [
+        30,
+        91,
+        360,
+        193
+      ],
+      "samples": 25,
+      "meanSD": 0.01827,
+      "peakSD": 0.02028,
+      "blockoutSD": 0.07971,
+      "revisionSD": 0.03099,
+      "tavernSD": 0.02081,
+      "changeFromTavernPercent": -12.2,
+      "changeFromBlockoutPercent": -77.1
+    },
+    "gap": {
+      "redX": {
+        "overlappingPixels": 0,
+        "maxAlpha": 5,
+        "centreDistancePt": 5.59,
+        "closest": [
+          321,
+          231,
+          316,
+          233.5
+        ],
+        "affected": []
+      },
+      "play": {
+        "overlappingPixels": 0,
+        "maxAlpha": 26,
+        "centreDistancePt": 4.03,
+        "closest": [
+          51.5,
+          57,
+          51,
+          53
+        ],
+        "affected": []
+      },
+      "wager": {
+        "overlappingPixels": 0,
+        "maxAlpha": 8,
+        "centreDistancePt": 6.71,
+        "closest": [
+          83.5,
+          434.5,
+          89.5,
+          437.5
+        ],
+        "affected": []
+      },
+      "wagerWithWin": {
+        "overlappingPixels": 0,
+        "maxAlpha": 8,
+        "centreDistancePt": 4.03,
+        "closest": [
+          51.5,
+          57,
+          51,
+          53
+        ],
+        "affected": []
+      }
+    },
+    "results": {
+      "win": {
+        "contents": 982,
+        "viewport": 798,
+        "initialOffset": 0,
+        "reviewOffset": 184,
+        "bakedWebpBytes": 92376,
+        "gap": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 8,
+          "closest": [
+            94,
+            486,
+            102,
+            486
+          ],
+          "affected": []
+        },
+        "rise": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 6.96,
+          "closest": [
+            231,
+            403.5,
+            233.5,
+            397
+          ],
+          "affected": []
+        },
+        "ratios": {
+          "header": 10.26,
+          "headline": 9.05,
+          "summary": 12.51,
+          "deal": 9.14,
+          "sit": 10.64,
+          "review": 9.51,
+          "blueCoin": 6.89,
+          "goldCoin": 6.52,
+          "caption": 5.95,
+          "send": 9.08
+        },
+        "originalMaxDelta": 0
+      },
+      "loss": {
+        "contents": 982,
+        "viewport": 798,
+        "initialOffset": 0,
+        "reviewOffset": 184,
+        "bakedWebpBytes": 81604,
+        "gap": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 7,
+          "closest": [
+            293.5,
+            195,
+            286.5,
+            195
+          ],
+          "affected": []
+        },
+        "rise": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 6.96,
+          "closest": [
+            231,
+            403.5,
+            233.5,
+            397
+          ],
+          "affected": []
+        },
+        "ratios": {
+          "header": 10.26,
+          "headline": 9.06
+        },
+        "originalMaxDelta": 0
+      }
+    }
+  },
+  "landscape": {
+    "idle": {
+      "calls": 9,
+      "triangles": 14610
+    },
+    "peak": {
+      "calls": 18,
+      "triangles": 25728
+    },
+    "maxDeckCodeDelta": 1,
+    "changedWater": 207891,
+    "uncovered": 0,
+    "maxLoopCodeDelta": 0,
+    "seaFrames": 361,
+    "winFrames": 86,
+    "seconds": 12,
+    "winSeconds": 1.4167,
+    "blinds": {
+      "minGlyphRatio": 9.33,
+      "conservativeBoxRatio": 9.33,
+      "corePixels": 1909
+    },
+    "seats": {
+      "band": [
+        197,
+        20,
+        649,
+        113
+      ],
+      "samples": 25,
+      "meanSD": 0.01547,
+      "peakSD": 0.01724,
+      "blockoutSD": 0.08,
+      "revisionSD": 0.06422,
+      "tavernSD": 0.01845,
+      "changeFromTavernPercent": -16.2,
+      "changeFromBlockoutPercent": -80.7
+    },
+    "gap": {
+      "redX": {
+        "overlappingPixels": 0,
+        "maxAlpha": 0,
+        "centreDistancePt": 10,
+        "closest": [
+          599,
+          120,
+          599,
+          110
+        ],
+        "affected": []
+      },
+      "play": {
+        "overlappingPixels": 0,
+        "maxAlpha": 2,
+        "centreDistancePt": 5,
+        "closest": [
+          642.5,
+          88,
+          637.5,
+          88
+        ],
+        "affected": []
+      },
+      "wager": {
+        "overlappingPixels": 0,
+        "maxAlpha": 11,
+        "centreDistancePt": 6,
+        "closest": [
+          73,
+          291,
+          73,
+          297
+        ],
+        "affected": []
+      },
+      "wagerWithWin": {
+        "overlappingPixels": 0,
+        "maxAlpha": 11,
+        "centreDistancePt": 5,
+        "closest": [
+          642.5,
+          88,
+          637.5,
+          88
+        ],
+        "affected": []
+      }
+    },
+    "results": {
+      "win": {
+        "contents": 581,
+        "viewport": 344,
+        "initialOffset": 14,
+        "reviewOffset": 237,
+        "bakedWebpBytes": 117832,
+        "gap": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 11,
+          "closest": [
+            93.5,
+            168,
+            93.5,
+            179
+          ],
+          "affected": []
+        },
+        "rise": {
+          "overlappingPixels": 0,
+          "maxAlpha": 0,
+          "centreDistancePt": 8.5,
+          "closest": [
+            181.5,
+            307,
+            181.5,
+            298.5
+          ],
+          "affected": []
+        },
+        "ratios": {
+          "header": 12.56,
+          "headline": 9.29,
+          "summary": 11.74,
+          "deal": 9.14,
+          "sit": 10.68,
+          "review": 9.5,
+          "blueCoin": 6.89,
+          "goldCoin": 6.52,
+          "caption": 5.94,
+          "send": 9.08
+        },
+        "originalMaxDelta": 0
+      },
+      "loss": {
+        "contents": 581,
+        "viewport": 344,
+        "initialOffset": 14,
+        "reviewOffset": 237,
+        "bakedWebpBytes": 107206,
+        "gap": {
+          "overlappingPixels": 0,
+          "maxAlpha": 1,
+          "centreDistancePt": 9.06,
+          "closest": [
+            299,
+            142,
+            308,
+            141
+          ],
+          "affected": []
+        },
+        "rise": {
+          "overlappingPixels": 0,
+          "maxAlpha": 1,
+          "centreDistancePt": 6.5,
+          "closest": [
+            299,
+            142,
+            305,
+            139.5
+          ],
+          "affected": []
+        },
+        "ratios": {
+          "header": 12.56,
+          "headline": 9.26
+        },
+        "originalMaxDelta": 0
+      }
+    }
+  }
+}
