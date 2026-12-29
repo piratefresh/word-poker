@@ -43,13 +43,14 @@ export function DailyBonusCard({ bonus, onClaim }: { bonus: DailyBonus; onClaim:
       <Chest />
       <View style={styles.copy}>
         <Text style={styles.title}>DAILY BONUS</Text>
-        <Text numberOfLines={1} style={styles.caption}>{caption(bonus, vip?.tier ?? null)}</Text>
+        <Text style={styles.caption}>{caption(bonus, vip?.tier ?? null)}</Text>
       </View>
       {bonus.status === "ready" ? (
         <GoldButton
           accessibilityLabel={`Claim daily bonus, ${formatCoins(bonus.reward)} coins`}
           label="CLAIM"
           onPress={onClaim}
+          style={styles.end}
           testID="store-daily-claim"
         />
       ) : bonus.status === "claimed" ? (
@@ -73,12 +74,16 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 2,
     boxShadow: "0px 4px 0px #6b3416",
+    columnGap: 10,
     flexDirection: "row",
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    // On a narrow glass the button takes a line of its own.
+    flexWrap: "wrap",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    rowGap: 4,
   },
-  copy: { flex: 1, gap: 3, minWidth: 0 },
+  copy: { flexBasis: 100, flexGrow: 1, flexShrink: 1, gap: 3 },
+  end: { marginLeft: "auto" },
   title: { color: STORE.tagEdge, fontFamily: fonts.arcade, fontSize: 17, letterSpacing: 0.7, lineHeight: 18 },
   caption: { color: "#cfe3d4", fontFamily: fonts.rubikMedium, fontSize: 12 },
   waiting: {
@@ -89,6 +94,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     height: 38,
     justifyContent: "center",
+    marginLeft: "auto",
     minWidth: 84,
     paddingHorizontal: 12,
   },

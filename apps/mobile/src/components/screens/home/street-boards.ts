@@ -136,7 +136,8 @@ export function homeBoards(street: HomeStreet, rackTop: number, tutorialDone: bo
 
   // Sized for all four boards even once Tutorial has gone, so the others don't change under it.
   const fit = (rackTop - RACK_CLEAR - roof) / (58 + 48 * 3 + 11 * 3 + 18);
-  const k = compact ? 0.88 : Math.min(1.42, room / 188, fit);
+  // Home can scroll. Don't let a short portrait window shrink the type to zero on Android.
+  const k = compact ? 0.88 : Math.min(1.42, room / 188, Math.max(0.7, fit));
   const width = pairs ? room : Math.min(room, 240 * k);
   const last: BoardKey[] = tutorialDone ? ["solo"] : ["solo", "tutorial"];
   const rows: BoardKey[][] = pairs ? [["online", "friend"], last] : compact ? [["online"], ["friend"], last] : [["online"], ["friend"], ...last.map((key) => [key])];

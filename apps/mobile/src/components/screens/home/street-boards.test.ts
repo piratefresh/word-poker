@@ -78,6 +78,20 @@ test.each(CASES)("gives each board its own touch area at %i × %i, rack %i, tuto
   }
 });
 
+test.each([320, 331])("Home keeps readable boards when a 320-wide window shrinks to %i behind Store", (height) => {
+  const window = { width: 320, height };
+  const rackTop = height - 88;
+  const street = homeStreet(window, rackTop, headerBox(window, { ...NO_INSETS, top: 28 }));
+  const { boards } = homeBoards(street, rackTop, false);
+
+  for (const { label, letter, box, steps } of boards) {
+    expect(label.size).toBeGreaterThanOrEqual(12);
+    expect(letter.size).toBeGreaterThanOrEqual(12);
+    expect(box.width).toBeGreaterThanOrEqual(48);
+    for (const step of steps) expect(step.height).toBeGreaterThanOrEqual(48);
+  }
+});
+
 test("a sideways phone puts Solo and Tutorial on one row, and Solo takes it over", () => {
   const street = homeStreet({ width: 667, height: 375 }, 311, headerBox({ width: 667, height: 375 }, NO_INSETS));
   const find = (done: boolean, key: string) => homeBoards(street, 311, done).boards.find((board) => board.key === key);

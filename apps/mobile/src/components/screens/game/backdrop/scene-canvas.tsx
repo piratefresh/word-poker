@@ -8,11 +8,14 @@ import {
 } from "@react-three/fiber";
 import { Asset } from "expo-asset";
 import { File } from "expo-file-system";
-import { Component, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Component, createContext, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { PixelRatio } from "react-native";
 import { Canvas, type CanvasRef, type RNCanvasContext } from "react-native-webgpu";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { type Camera, Loader, type Object3D } from "three";
+import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DirectRenderPipeline, WebGPURenderer } from "three/webgpu";
+
+import { missingModel } from "./missing-model";
 
 export { useFrame, useThree };
 
@@ -58,8 +61,9 @@ export function SceneCanvas({ width, height, children, ...props }: SceneCanvasPr
     fiber.render(
       <SceneBoundary onError={(error) => setFailure({ error })}>
         <Suspense fallback={null}>
-          {children}
-          <Present context={context} onError={(error) => setFailure({ error })} />
+          <Present context={context} onError={(error) => setFailure({ error })}>
+            {children}
+          </Present>
         </Suspense>
       </SceneBoundary>,
     );
@@ -72,28 +76,48 @@ export function SceneCanvas({ width, height, children, ...props }: SceneCanvasPr
     [],
   );
 
-  return <Canvas ref={canvas} style={{ height, width }} />;
+  // Let the surface fill the native view while a rotation reaches the camera.
+  return <Canvas ref={canvas} style={{ flex: 1 }} />;
 }
 
 type OnError = (error: unknown) => void;
 
+/** A shot can take over the surface without spinning up a second WebGPU renderer. */
+export const SceneRenderer = createContext<{
+  draw: (scene: Object3D, camera: Camera) => void;
+  takeOver: () => () => void;
+} | null>(null);
+
 /** Draws each frame and puts it on screen, which React Native leaves to us. */
-function Present({ context, onError }: { context: RNCanvasContext; onError: OnError }) {
+function Present({ context, onError, children }: { context: RNCanvasContext; onError: OnError; children: ReactNode }) {
   const gl = useThree((state) => state.gl) as unknown as WebGPURenderer;
   // Blends see-through parts after the colours are encoded, as WebGL does. The usual pipeline
   // blends before, and light painted for the one is wrong in the other.
   const pipeline = useMemo(() => new DirectRenderPipeline(gl), [gl]);
   useEffect(() => () => pipeline.dispose(), [pipeline]);
-  // A priority above 0 takes the drawing over from fiber.
-  useFrame(({ scene, camera }) => {
-    try {
+  const manual = useRef(false);
+  const renderer = useMemo(() => ({
+    takeOver() {
+      manual.current = true;
+      return () => {
+        manual.current = false;
+      };
+    },
+    draw(scene: Object3D, camera: Camera) {
       pipeline.render(scene, camera);
       context.present();
+    },
+  }), [pipeline, context]);
+  // A priority above 0 takes the drawing over from fiber.
+  useFrame(({ scene, camera }) => {
+    if (manual.current) return;
+    try {
+      renderer.draw(scene, camera);
     } catch (error) {
       onError(error);
     }
   }, 1);
-  return null;
+  return <SceneRenderer.Provider value={renderer}>{children}</SceneRenderer.Provider>;
 }
 
 /** An error inside the scene stops at fiber's own root, so it is handed out to the app's. */
@@ -114,12 +138,12 @@ class SceneBoundary extends Component<{ children: ReactNode; onError: OnError },
 }
 
 /** three fetches with browser streams, which native lacks, so the file is read here. */
-class ModelLoader extends GLTFLoader {
-  load(...[model, onLoad, , onError]: Parameters<GLTFLoader["load"]>) {
+class ModelLoader extends Loader<GLTF | null> {
+  load(...[model, onLoad]: Parameters<Loader<GLTF | null>["load"]>) {
     Asset.loadAsync(Number(model))
       .then(([asset]) => new File(asset.localUri!).arrayBuffer())
-      .then((bytes) => this.parse(bytes, "", onLoad, onError))
-      .catch(onError);
+      .then((bytes) => new GLTFLoader().parseAsync(bytes, ""))
+      .then(onLoad, missingModel(onLoad));
   }
 }
 

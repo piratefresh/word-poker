@@ -13,6 +13,7 @@ import {
 } from "@/components/screens/home/home-nav-rack";
 import { LedgerStage } from "@/components/screens/history/ledger/ledger-stage";
 import { PageInteraction } from "@/components/screens/history/ledger/page-interaction";
+import { storeStage } from "@/components/screens/store/store-stage";
 
 type TabLayoutProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["layout"]>>[0];
 
@@ -29,7 +30,9 @@ const AppTabsNavRack = ({ state, descriptors, navigation }: Omit<TabLayoutProps,
     if (route === undefined) return;
     const selected = currentName === routeName;
     const event = emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-    if (!selected && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+    if (event.defaultPrevented) return;
+    if (!selected) navigation.navigate(route.name, route.params);
+    else if (destination === "store") storeStage.skip();
   };
 
   const longPress = (destination: HomeNavDestination) => {
@@ -44,14 +47,15 @@ const AppTabsNavRack = ({ state, descriptors, navigation }: Omit<TabLayoutProps,
 // History transitions. Inactive native tab screens would hide the street beneath it.
 const TabScenes: NonNullable<ComponentProps<typeof Tabs>["layout"]> = ({ state, descriptors, navigation }) => {
   const insets = useSafeAreaInsets();
-  const k = homeNavScale(useWindowDimensions());
+  const window = useWindowDimensions();
+  const k = homeNavScale(window);
   const sceneBottom = HOME_NAV_RACK_HEIGHT * k + homeNavBottomInset(insets.bottom) - HOME_NAV_RACK_OVERLAP;
   const active = state.routes[state.index].name;
   const home = state.routes.find((route) => route.name === "index");
   const history = state.routes.find((route) => route.name === "history");
   return (
     <View style={styles.root}>
-      <LedgerStage open={active === "history"} home={<View pointerEvents={active === "index" ? "auto" : "none"} aria-hidden={active !== "index"} accessibilityElementsHidden={active !== "index"} importantForAccessibility={active === "index" ? "auto" : "no-hide-descendants"} style={{ flex: 1, marginBottom: sceneBottom }}><PageInteraction active={active === "index"}>{home ? descriptors[home.key].render() : null}</PageInteraction></View>}>
+      <LedgerStage open={active === "history"} skipClose={active === "store"} home={<View pointerEvents={active === "index" ? "auto" : "none"} aria-hidden={active !== "index"} accessibilityElementsHidden={active !== "index"} importantForAccessibility={active === "index" ? "auto" : "no-hide-descendants"} style={{ flex: 1, marginBottom: sceneBottom }}><PageInteraction active={active === "index"}>{home ? descriptors[home.key].render() : null}</PageInteraction></View>}>
         {history ? descriptors[history.key].render() : null}
       </LedgerStage>
       {state.routes.filter((route) => route.name !== "index" && route.name !== "history").map((route) => (

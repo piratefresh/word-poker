@@ -1,8 +1,10 @@
 import { Canvas, useLoader } from "@react-three/fiber";
 import { Asset } from "expo-asset";
 import { View } from "react-native";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { Loader } from "three";
+import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 
+import { missingModel } from "./missing-model";
 import type { SceneCanvasProps } from "./scene-canvas";
 
 export { useFrame, useThree } from "@react-three/fiber";
@@ -20,4 +22,10 @@ export function SceneCanvas({ width, height, ...props }: SceneCanvasProps) {
   );
 }
 
-export const useModel = (model: number) => useLoader(GLTFLoader, Asset.fromModule(model).uri);
+class ModelLoader extends Loader<GLTF | null> {
+  load(...[url, onLoad, onProgress]: Parameters<Loader<GLTF | null>["load"]>) {
+    new GLTFLoader().load(url, onLoad, onProgress, missingModel(onLoad));
+  }
+}
+
+export const useModel = (model: number) => useLoader(ModelLoader, Asset.fromModule(model).uri);

@@ -5,15 +5,13 @@
  */
 
 import { LinearGradient } from "expo-linear-gradient";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
+import { vipPurchaseBonus, vipTier as vipTierAt } from "@wordpoker/game-rules";
 
 import { fonts, ledger } from "@/constants/theme";
 import { formatCoins } from "@/lib/ui/format";
 import { useQuests } from "@/lib/quests/quests-provider";
 import { packVipPoints, tierColor } from "@/lib/vip/vip-look";
-import { vipPurchaseBonus, vipTier as vipTierAt } from "@wordpoker/game-rules";
-
-const vipTierName = (tier: number) => vipTierAt(tier).name;
 
 import type { CoinPackRow } from "../coin-packs";
 import { CoinPile, STORE } from "./store-art";
@@ -42,16 +40,20 @@ export function CoinPackGrid({
   onSelect: (row: CoinPackRow) => void;
 }) {
   const { vip } = useQuests();
-  // Two to a row, always: an odd last pack keeps its column width beside an empty half.
+  const { fontScale } = useWindowDimensions();
+  // Leave 140 points for the price at normal text size, plus the card and button edges.
+  const cell: ViewStyle = { flexBasis: 28 + 140 * Math.max(1, fontScale), flexGrow: 1, flexShrink: 1 };
+  // Two to a row where they fit: an odd last pack keeps its column width beside an empty half.
   const pairs = Array.from({ length: Math.ceil(rows.length / 2) }, (_, i) => rows.slice(i * 2, i * 2 + 2));
 
   return (
     <View style={styles.grid}>
       {pairs.map((pair, rowIndex) => (
-        <View key={pair[0].productId} style={styles.row}>
+        <View key={pair[0].productId} style={[styles.row, pair.length === 2 && styles.pair]}>
           {pair.map((row, column) => (
             <PackCard
               buying={buying === row.productId}
+              cell={cell}
               disabled={disabled}
               index={rowIndex * 2 + column}
               key={row.productId}
@@ -60,7 +62,7 @@ export function CoinPackGrid({
               vipTier={vip?.tier ?? null}
             />
           ))}
-          {pair.length === 1 ? <View style={styles.cell} /> : null}
+          {pair.length === 1 ? <View style={cell} /> : null}
         </View>
       ))}
     </View>
@@ -70,6 +72,7 @@ export function CoinPackGrid({
 function PackCard({
   row,
   index,
+  cell,
   disabled,
   buying,
   onPress,
@@ -77,6 +80,7 @@ function PackCard({
 }: {
   row: CoinPackRow;
   index: number;
+  cell: ViewStyle;
   disabled: boolean;
   buying: boolean;
   onPress: () => void;
@@ -92,7 +96,8 @@ function PackCard({
         <CoinPile count={index + 1} dx={20} dy={12} size={30} top={16} />
       </View>
       <Text style={styles.amount}>{formatCoins(row.coins)}</Text>
-      <Text style={styles.bonus}>{row.bonusPercent > 0 ? `+${row.bonusPercent}% bonus` : ""}</Text>
+      {/* Reserve the same scaled line on packs with no bonus so their prices line up. */}
+      <Text style={styles.bonus}>{row.bonusPercent > 0 ? `+${row.bonusPercent}% bonus` : "\u00a0"}</Text>
       {vipTier !== null && vipPoints > 0 ? (
         <View style={[styles.vip, { borderColor: tierColor(vipTier) }]} testID={`store-vip-${row.productId}`}>
           <View style={[styles.vipDiamond, { backgroundColor: tierColor(vipTier) }]} />
@@ -101,7 +106,7 @@ function PackCard({
       ) : null}
       {vipTier !== null && tierBonus > 0 ? (
         <Text numberOfLines={1} style={styles.bonus} testID={`store-tier-bonus-${row.productId}`}>
-          {`+${formatCoins(tierBonus)} ${vipTierName(vipTier)} bonus`}
+          {`+${formatCoins(tierBonus)} ${vipTierAt(vipTier).name} bonus`}
         </Text>
       ) : null}
       <LinearGradient colors={ledger.goldButton} style={styles.price} testID={`store-buy-${row.productId}`}>
@@ -117,7 +122,7 @@ function PackCard({
       accessibilityState={{ disabled, busy: buying }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.cell, pressed && styles.pressed, disabled && styles.disabled]}
+      style={({ pressed }) => [cell, pressed && styles.pressed, disabled && styles.disabled]}
       testID={`store-pack-${row.productId}`}
     >
       {tagged ? (
@@ -136,8 +141,9 @@ function PackCard({
 
 const styles = StyleSheet.create({
   grid: { gap: 12, paddingTop: 6 },
-  row: { flexDirection: "row", gap: 12 },
-  cell: { flex: 1 },
+  row: { columnGap: 12, flexDirection: "row", flexWrap: "wrap" },
+  // Only real packs need a gap when the second cell wraps below the first.
+  pair: { rowGap: 18 },
   card: {
     alignItems: "center",
     backgroundColor: STORE.card,
@@ -155,7 +161,7 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.6 },
   art: { alignItems: "center", height: 46, justifyContent: "flex-start", width: 70 },
   amount: { color: STORE.ink, fontFamily: fonts.arcade, fontSize: 22, letterSpacing: 0.6, lineHeight: 24 },
-  bonus: { color: STORE.bonus, fontFamily: fonts.rubikSemiBold, fontSize: 11, height: 14, lineHeight: 14 },
+  bonus: { color: STORE.bonus, fontFamily: fonts.rubikSemiBold, fontSize: 11, lineHeight: 14, textAlign: "center" },
   price: {
     alignItems: "center",
     alignSelf: "stretch",
@@ -163,10 +169,10 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 2,
     boxShadow: "0px 3px 0px #8a4f14",
-    height: 36,
     justifyContent: "center",
+    minHeight: 36,
   },
-  priceLabel: { color: STORE.darkInk, fontFamily: fonts.arcade, fontSize: 17, letterSpacing: 0.5 },
+  priceLabel: { alignSelf: "stretch", color: STORE.darkInk, fontFamily: fonts.arcade, fontSize: 17, letterSpacing: 0.5, textAlign: "center" },
   vip: {
     alignItems: "center",
     backgroundColor: "rgba(0, 0, 0, 0.35)",

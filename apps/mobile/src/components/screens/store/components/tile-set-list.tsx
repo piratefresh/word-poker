@@ -65,13 +65,15 @@ export function TileSetList({
 
         return (
           <View key={set} style={[styles.row, inUse && styles.rowInUse]} testID={`store-tile-set-${set}`}>
-            <TilePreview set={set} word="WORD" />
-            <View style={styles.copy}>
-              <Text numberOfLines={1} style={styles.name}>{name}</Text>
-              <Text numberOfLines={1} style={styles.description}>{description}</Text>
+            <View style={styles.set}>
+              <TilePreview set={set} word="WORD" />
+              <View style={styles.copy}>
+                <Text style={styles.name}>{name}</Text>
+                <Text style={styles.description}>{description}</Text>
+              </View>
             </View>
             {inUse ? (
-              <View accessibilityLabel={`${name} tiles, in use`} accessible testID={`store-tile-in-use-${set}`}>
+              <View accessibilityLabel={`${name} tiles, in use`} accessible style={styles.action} testID={`store-tile-in-use-${set}`}>
                 <FeltTag label="IN USE" />
               </View>
             ) : owned.includes(set) ? (
@@ -80,6 +82,7 @@ export function TileSetList({
                 label="EQUIP"
                 onPress={() => onEquip(set)}
                 size="sm"
+                style={styles.action}
                 testID={`store-tile-equip-${set}`}
               />
             ) : (
@@ -89,6 +92,7 @@ export function TileSetList({
                 label={formatCoins(TILE_SET_PRICES[set])}
                 onPress={() => onBuy(set)}
                 size="sm"
+                style={styles.action}
                 testID={`store-tile-buy-${set}`}
               />
             )}
@@ -108,12 +112,19 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1.5,
     flexDirection: "row",
-    gap: 12,
-    padding: 12,
+    flexWrap: "wrap",
+    gap: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
   },
   rowInUse: { borderColor: STORE.gold },
   preview: { flexDirection: "row" },
-  copy: { flex: 1, gap: 3, minWidth: 0 },
+  // Reserve the WORD preview's width before deciding if the action fits beside it.
+  set: { alignItems: "center", columnGap: 12, flexBasis: 110, flexGrow: 1, flexDirection: "row", flexWrap: "wrap", rowGap: 6 },
+  // At the end of the scroll the last action stays visible even below a tall description.
+  action: { alignSelf: "flex-end", marginLeft: "auto" },
+  // Move the name below WORD before a price can squeeze it down to a few letters.
+  copy: { flexGrow: 1, gap: 3, minWidth: 110 },
   name: { color: STORE.cream, fontFamily: fonts.rubikMedium, fontSize: 15 },
   description: { color: STORE.mute, fontFamily: fonts.rubik, fontSize: 12 },
 });

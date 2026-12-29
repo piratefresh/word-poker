@@ -7,7 +7,7 @@
  */
 
 import { LinearGradient } from "expo-linear-gradient";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { fonts, ledger } from "@/constants/theme";
@@ -92,8 +92,11 @@ interface ButtonProps {
 const SIZES: Record<ButtonSize, { box: ViewStyle; font: number; lip: string }> = {
   sm: { box: { height: 34, minWidth: 70, borderRadius: 10, paddingHorizontal: 10 }, font: 14, lip: "0px 3px 0px #8a4f14" },
   md: { box: { height: 38, minWidth: 84, borderRadius: 10, paddingHorizontal: 12 }, font: 15, lip: "0px 3px 0px #8a4f14" },
-  lg: { box: { height: 54, borderRadius: 14, paddingHorizontal: 12 }, font: 18, lip: "0px 5px 0px #9a5f1c, 0px 10px 16px rgba(0, 0, 0, 0.4)" },
+  lg: { box: { minHeight: 54, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }, font: 18, lip: "0px 5px 0px #9a5f1c, 0px 10px 16px rgba(0, 0, 0, 0.4)" },
 };
+
+/** The smaller faces are shorter than a comfortable touch, so the press area around them isn't. */
+const TOUCH: ViewStyle = { justifyContent: "center", minHeight: 48 };
 
 /** The gold action: gradient face on a lip, sinking onto it when pressed. */
 export function GoldButton({ label, onPress, accessibilityLabel, disabled = false, icon, size = "md", style, testID }: ButtonProps) {
@@ -106,7 +109,7 @@ export function GoldButton({ label, onPress, accessibilityLabel, disabled = fals
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [pressed && styles.pressed, disabled && styles.disabled, style]}
+      style={({ pressed }) => [TOUCH, pressed && styles.pressed, disabled && styles.disabled, style]}
       testID={testID}
     >
       <LinearGradient
@@ -121,7 +124,7 @@ export function GoldButton({ label, onPress, accessibilityLabel, disabled = fals
 }
 
 /** The quiet action: a gold outline, for EQUIP and CANCEL. */
-export function OutlineButton({ label, onPress, accessibilityLabel, disabled = false, size = "md", style, testID }: ButtonProps) {
+export function OutlineButton({ label, onPress, accessibilityLabel, disabled = false, size = "md", style, testID, ref }: ButtonProps & { ref?: Ref<View> }) {
   const { box, font } = SIZES[size];
 
   return (
@@ -131,10 +134,15 @@ export function OutlineButton({ label, onPress, accessibilityLabel, disabled = f
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.face, styles.outline, box, pressed && styles.outlinePressed, disabled && styles.disabled, style]}
+      ref={ref}
+      style={[TOUCH, disabled && styles.disabled, style]}
       testID={testID}
     >
-      <Text style={[styles.label, { color: STORE.tagEdge, fontSize: font }]}>{label}</Text>
+      {({ pressed }) => (
+        <View style={[styles.face, styles.outline, box, pressed && styles.outlinePressed]}>
+          <Text style={[styles.label, { color: STORE.tagEdge, fontSize: font }]}>{label}</Text>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -185,7 +193,7 @@ const styles = StyleSheet.create({
   outline: { borderColor: STORE.gold, borderWidth: 2 },
   outlinePressed: { backgroundColor: "rgba(224, 151, 74, 0.15)" },
   feltTag: { backgroundColor: STORE.felt, borderColor: STORE.gold, borderWidth: 2 },
-  label: { fontFamily: fonts.arcade, letterSpacing: 0.6 },
+  label: { flexShrink: 1, fontFamily: fonts.arcade, letterSpacing: 0.6, textAlign: "center" },
   pressed: { transform: [{ translateY: 2 }] },
   disabled: { opacity: 0.5 },
 });

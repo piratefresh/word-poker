@@ -29,6 +29,8 @@ export interface StreetSceneProps {
   height: number;
   /** Something on Home hides the street, so it holds still. */
   covered?: boolean;
+  /** The Store takes over the canvas and the still beneath it. */
+  storeOpen?: boolean;
   /** Walks through the door while set, and stays inside until it is cleared. */
   entering?: boolean;
   /** Says when the live street can be walked into, and when it no longer can. */
@@ -65,8 +67,8 @@ export function StreetScene(props: StreetSceneProps) {
   );
 }
 
-function LiveStreet({ street, width, height, covered, entering = false, onLive }: StreetSceneProps) {
-  const awake = useLoopsEnabled() && !covered;
+function LiveStreet({ street, width, height, covered, storeOpen = false, entering = false, onLive }: StreetSceneProps) {
+  const awake = useLoopsEnabled() && !covered && !storeOpen;
   const framing = `${street.view} ${width} ${height} ${street.art.top}`;
   const [shown, setShown] = useState({ framing, ready: false });
   if (shown.framing !== framing) setShown({ framing, ready: false });
@@ -97,6 +99,8 @@ function LiveStreet({ street, width, height, covered, entering = false, onLive }
             height={height}
             onFail={onFail}
             onReady={onReady}
+            ready={ready}
+            storeOpen={storeOpen}
             street={street}
             width={width}
           />
