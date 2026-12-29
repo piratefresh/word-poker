@@ -10,6 +10,7 @@ import { ColyseusTestServer, boot } from "@colyseus/testing";
 import {
   GAME_EVENTS,
   GAME_MESSAGES,
+  POWER_DRAW_MS,
   SAT_OUT_REMOVED_CODE,
   WAITING_PHASE,
   type GameRejectionEvent,
@@ -2075,11 +2076,18 @@ describe("GameRoom", () => {
       assert.ok(restored.rack.some((tile) => tile.id === swap.tile.id), "the new tile is back in the rack");
     });
 
-    it("closes the draw on the room's clock, each seat keeping its first offer", async function (this: Mocha.Context) {
-      this.timeout(20_000);
+    it("closes the draw on the room's clock, each seat keeping its first offer", async () => {
       const table = await wildTable(4_993);
+      const draw = last<PrivatePowerDraw>(table.inboxOf(table.clients[0]), GAME_EVENTS.powerDraw)!;
+      assert.ok(draw.deadline - draw.now > POWER_DRAW_MS - 1_000, "the seats are given the whole clock");
+      assert.strictEqual(table.room.state.toActSeat, -1, "nobody bets while the draw is open");
 
-      await until(() => table.room.state.toActSeat >= 0, "the draw's clock to run out", 15_000);
+      // The room reads every deadline off its own `now`: move that on rather than wait it out.
+      const room = table.room as unknown as { now: () => number };
+      const read = room.now.bind(room);
+      room.now = () => read() + POWER_DRAW_MS;
+
+      await until(() => table.room.state.toActSeat >= 0, "the draw's clock to run out");
       for (const client of table.clients) {
         const inbox = table.inboxOf(client);
         const [first] = last<PrivatePowerDraw>(inbox, GAME_EVENTS.powerDraw)!.offers;

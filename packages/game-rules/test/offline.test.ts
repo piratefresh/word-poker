@@ -820,6 +820,24 @@ describe("reduce — §44's Power Draw", () => {
     assert.deepEqual(offersOf(state, "ellis"), drawOffers(SEED, 1));
   });
 
+  it("keeps a table's own draw clock through every later deal", () => {
+    const hour = 60 * 60 * 1000;
+    const state = wildHand({ powerUps: { deal: "choose3", drawMs: hour } });
+    assert.equal(drawOf(state).endsAtMs, NOW + hour);
+
+    // Long after the online clock, the seat still picks for itself.
+    const late = NOW + POWER_DRAW_MS * 10;
+    const picked = reduce(state, { type: "pickPower", playerId: "hero", powerUpId: offersOf(state, "hero")[1]! }, late);
+    assert.equal(drawOf(picked).slots[0]?.picked, offersOf(state, "hero")[1]);
+
+    let hand = reduce(state, { type: "timeoutPowerDraw" }, NOW + hour);
+    while (hand.phase !== "payout") {
+      hand = reduce(hand, { type: "fold", playerId: hand.seats[hand.toActIndex!]!.id }, NOW + hour);
+    }
+    const next = reduce(hand, { type: "deal" }, NOW + hour);
+    assert.equal(drawOf(next).endsAtMs, NOW + hour * 2);
+  });
+
   it("refuses every betting action while the draw is open", () => {
     const state = wildHand();
     const before = cloneState(state);

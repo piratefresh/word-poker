@@ -547,6 +547,23 @@ describe("<WordBuilder /> and a held power (§44)", () => {
     expect(view.queryByTestId("word-builder-tile-power-0-powered", { includeHiddenElements: true })).toBeNull();
   });
 
+  test("a new blank says how to choose its letter once its swap has turned over, until it has one", async () => {
+    const blank: Tile = { id: "power-0", letter: "?", points: 0, blank: true };
+    const privateTiles = [blank, PRIVATE_TILES[1]!];
+    const flip = { tileId: "power-0", from: PRIVATE_TILES[0]! };
+
+    const turning = await renderBuilder({ privateTiles, swapFlip: { ...flip, revealed: false } });
+    expect(turning.view.queryByTestId("word-builder-blank-hint")).toBeNull();
+    await turning.view.unmount();
+
+    const waiting = await renderBuilder({ privateTiles, swapFlip: { ...flip, revealed: true } });
+    expect(waiting.view.getByTestId("word-builder-blank-hint")).toHaveTextContent("Tap ? to choose its letter");
+    await waiting.view.unmount();
+
+    const named = await renderBuilder({ privateTiles, plays: [{ tileId: "power-0", chosenFace: "Q" }], word: "Q" });
+    expect(named.view.queryByTestId("word-builder-blank-hint")).toBeNull();
+  });
+
   test("tapping a blank not yet in the word raises the keyboard, and only a typed letter plays it", async () => {
     // A faceless blank is a draft the adapters refuse, so the tap must not report one.
     const blank: Tile = { id: "power-0", letter: "?", points: 0, blank: true };

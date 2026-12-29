@@ -99,6 +99,8 @@ export interface HeroPerspective {
    * Classic table.
    */
   powerDraw?: boolean;
+  /** The table's Power Draw waits for the hero: no countdown while it is open. */
+  powerDrawUntimed?: boolean;
   /**
    * The table's own betting-turn budget, in ms. A table that sets one says so here — the tuning
    * preview runs on a clock nobody can run out of — and one that says nothing gets the budget the
@@ -257,6 +259,7 @@ function screenState(p: HeroPerspective, local: HeroLocal): GameScreenState {
     phaseNumber: PHASE_NUMBER[p.phase],
     secondsRemaining: clockBudgetMs(p) / 1_000,
     ...(p.word.open && p.word.endsAtMs !== undefined ? { turnEndsAtMs: p.word.endsAtMs } : {}),
+    ...(p.powerDraw && p.powerDrawUntimed ? { untimed: true } : {}),
     seatCount: p.seatCount,
     players,
     // Every chip committed this hand, in §25's layers: the main pot first, side pots above it.

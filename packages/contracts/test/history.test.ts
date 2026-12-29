@@ -47,6 +47,14 @@ function record(): HandRecord {
 }
 
 describe("hand record boundary", () => {
+  it("accepts a hand with or without its Power Draw clock, and refuses one that is no duration", () => {
+    const base = record();
+    const drawn = (powerDrawMs: unknown) => ({ ...base, config: { ...base.config, powerDrawMs } });
+    assert.ok(isHandRecord(base));
+    assert.ok(isHandRecord(drawn(20_000)));
+    for (const invalid of [0, -1, 1.5, "20000", null]) assert.ok(!isHandRecord(drawn(invalid)));
+  });
+
   it("accepts a zero-point Wild blank only in the rack", () => {
     const base = record();
     const blank = { id: "power-1", letter: "?", points: 0, blank: true };

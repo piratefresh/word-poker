@@ -21,8 +21,8 @@ import type { PowerOpponent, PowerTargeting } from "./use-power-targeting";
  *
  * Lit while the table would take the power — the hero's own betting turn, or §19's window before
  * it confirms — and dimmed otherwise; once spent it wears USED until the next deal. A tap starts
- * choosing a tile, and a second tap while choosing is the cancel. Unavailable Spotlight explains
- * its flop/turn window when tapped.
+ * choosing a tile, and a second tap while choosing is the cancel. While the table would not take
+ * it, a tap says when it works instead (`whenItWorks`).
  */
 export function PowerHeldChip({
   held,
@@ -37,15 +37,16 @@ export function PowerHeldChip({
   const scale = useScreenScale();
   const compact = useCompactControls();
   const [showHint, setShowHint] = useState(false);
-  const explainsSpotlight = held?.id === "spotlight" && !held.used && !held.usable;
-  if (!explainsSpotlight && showHint) setShowHint(false);
+  const explains = held !== null && !held.used && !held.usable;
+  if (!explains && showHint) setShowHint(false);
   if (held === null) return null;
 
   // As tall as the buttons beside it, and a card's shape at that height.
   const height = compact ? 60 : 66 * scale;
   const width = Math.round(height / POWER_CARD_ASPECT);
   const state = held.used ? "used" : held.usable ? "ready" : "waiting";
-  const hint = "Use Spotlight on your betting turn during the flop or turn.";
+  const hint = whenItWorks(held.id);
+  const automatic = POWER_UPS[held.id].family === "review";
 
   return (
     <View>
@@ -62,17 +63,17 @@ export function PowerHeldChip({
       ) : null}
       <Pressable
         accessibilityHint={
-          explainsSpotlight ? "Explains when Spotlight can be used" : state === "ready"
+          explains ? "Explains when it works" : state === "ready"
             ? (active ? "Cancels using it" : held.id === "spotlight" || held.id === "tile_lock" ? "Choose a table tile" : "Choose one of your tiles") : undefined
         }
-        accessibilityLabel={`${powerCardLabel(held.id)}${held.used ? " Used." : explainsSpotlight ? " Unavailable." : ""}`}
+        accessibilityLabel={`${powerCardLabel(held.id)}${held.used ? " Used." : explains && !automatic ? " Unavailable." : ""}`}
         accessibilityRole="button"
-        accessibilityState={{ disabled: state !== "ready" && !explainsSpotlight, expanded: explainsSpotlight ? showHint : active }}
-        disabled={state !== "ready" && !explainsSpotlight}
+        accessibilityState={{ disabled: held.used, expanded: explains ? showHint : active }}
+        disabled={held.used}
         id={webTestID("power-held")}
-        onPress={explainsSpotlight ? () => {
-          setShowHint((shown) => !shown);
-          AccessibilityInfo.announceForAccessibility(hint);
+        onPress={explains ? () => {
+          setShowHint(!showHint);
+          if (!showHint) AccessibilityInfo.announceForAccessibility(hint);
         } : onPress}
         style={[
           styles.chip,
@@ -92,6 +93,21 @@ export function PowerHeldChip({
       </Pressable>
     </View>
   );
+}
+
+/** What a tap on a held power says while the table would not take it: when it works, by family. */
+function whenItWorks(id: PowerUpId): string {
+  const { family, title } = POWER_UPS[id];
+  switch (family) {
+    case "review":
+      return `${title} works by itself. After the hand, it shows the 3 best words you could have played.`;
+    case "spotlight":
+      return `Use ${title} on your betting turn during the flop or turn.`;
+    case "tileLock":
+      return `Use ${title} after the flop: on your betting turn, or in the final stage before you submit your word.`;
+    default:
+      return `Use ${title} on your betting turn, or in the final stage before you submit your word.`;
+  }
 }
 
 /** The confirm sheet's power card: wide enough that its rule reads at a glance. */

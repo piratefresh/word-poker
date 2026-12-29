@@ -730,7 +730,7 @@ function GameScreenBody({
             (game.wordSubmission ? "FINAL STAGE" : undefined)
           }
           style={{ top: insets.top, elevation: 2, zIndex: 2 }}
-          turn={waiting || lesson ? null : view}
+          turn={waiting || lesson || game.untimed ? null : view}
           turnPhrase={
             game.wordSubmission
               ? "Word submission deadline"

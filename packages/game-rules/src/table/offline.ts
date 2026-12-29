@@ -43,6 +43,7 @@ import {
   type BettingAction,
   type OfflineAction,
   type PayoutResult,
+  POWER_DRAW_MS,
   WORD_CHECKS_PER_HAND,
   type PrivateWordCheckState,
   type PlayerId,
@@ -158,6 +159,8 @@ export interface HandResult {
  */
 export interface HandPowers {
   readonly draw: PowerDraw;
+  /** How long this table's draws stay open, carried into every later hand. */
+  readonly drawMs: number;
   /** Each drawing seat's power once it has picked, by player id. */
   readonly held: Readonly<Record<PlayerId, HeldPower>>;
   /**
@@ -285,8 +288,15 @@ export interface StartHandOptions {
    *
    * `offers` makes it story mode's draw (STO-973): only the seats it names draw, each offered
    * exactly the powers listed (its drafted ones), and every other seat holds nothing.
+   *
+   * `drawMs` is the draw's clock; absent is `POWER_DRAW_MS`. A table with nobody waiting on the
+   * player passes a very long one.
    */
-  powerUps?: { deal: PowerUpDealMode; offers?: Readonly<Record<PlayerId, readonly PowerUpId[]>> };
+  powerUps?: {
+    deal: PowerUpDealMode;
+    offers?: Readonly<Record<PlayerId, readonly PowerUpId[]>>;
+    drawMs?: number;
+  };
   /**
    * An authored hand (`fixedDeal`, STO-860) to play instead of the seed's deal. Story-mode
    * lessons only; online tables never pass one.
@@ -422,7 +432,7 @@ export function startHand({
   };
 
   if (powerUps?.deal === "choose3") {
-    return openPowerDraw(state, nowMs, powerUps.offers);
+    return openPowerDraw(state, nowMs, powerUps.drawMs ?? POWER_DRAW_MS, powerUps.offers);
   }
 
   // Nobody left to act means the whole table is all in on the posts alone: the streets below
@@ -440,6 +450,7 @@ export function startHand({
 function openPowerDraw(
   state: OfflineState,
   nowMs: number,
+  drawMs: number,
   authored?: Readonly<Record<PlayerId, readonly PowerUpId[]>>,
 ): OfflineState {
   const drawing: DrawSeat[] = [];
@@ -454,9 +465,9 @@ function openPowerDraw(
 
   const draw: PowerDraw =
     drawing.length > 0
-      ? powerDraw.openDraw(drawing, state.seed, nowMs)
+      ? powerDraw.openDraw(drawing, state.seed, nowMs, drawMs)
       : { status: "closed", endsAtMs: nowMs, slots: [] };
-  const powers: HandPowers = { draw, held: {}, firstToAct: state.toActIndex };
+  const powers: HandPowers = { draw, drawMs, held: {}, firstToAct: state.toActIndex };
 
   return draw.status === "open"
     ? { ...state, toActIndex: null, endsAtMs: draw.endsAtMs, powers }
@@ -1359,7 +1370,7 @@ function nextHand(state: OfflineState, nowMs: number, sitOut?: readonly PlayerId
     ...(state.restack === undefined ? {} : { restack: true }),
     turnDurationMs: state.turnDurationMs,
     wordWindowMs: state.wordWindowMs,
-    ...(state.powers === undefined ? {} : { powerUps: { deal: "choose3" } }),
+    ...(state.powers === undefined ? {} : { powerUps: { deal: "choose3", drawMs: state.powers.drawMs } }),
     ...(state.bosses === undefined ? {} : { bosses: state.bosses }),
     ...(sitOut === undefined || sitOut.length === 0 ? {} : { sitOut }),
   });

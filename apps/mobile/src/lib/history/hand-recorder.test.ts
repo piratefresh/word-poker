@@ -7,6 +7,30 @@ const dictionary = createDictionary({
   count: 1, words: ["AA"],
 });
 
+test("a hand saved before the draw's clock was recorded replays on its 10 seconds, and a slow pick replays on its own", () => {
+  const dealtAt = 1_000_000;
+  const play = (drawMs: number, pickAt: number, action: OfflineAction) => {
+    let state = startHand({ seed: 42, players: ["hero", "ellis"], dictionary, nowMs: dealtAt, powerUps: { deal: "choose3", drawMs } });
+    const recorder = new OfflineHandRecorder(state, dealtAt, "account-a");
+    for (let next = action; ; next = { type: "fold", playerId: state.seats[state.toActIndex ?? 0].id }) {
+      const before = state;
+      if (next.type === "fold" && state.powers?.draw.status === "open") next = { type: "pickPower", playerId: "ellis", powerUpId: "river_review" };
+      state = reduce(state, next, pickAt);
+      const record = recorder.transition(before, state, next, pickAt);
+      if (record) return record;
+    }
+  };
+
+  const old = play(10_000, dealtAt + 10_025, { type: "timeoutPowerDraw" });
+  const { powerDrawMs, ...unrecorded } = old.config;
+  expect(powerDrawMs).toBe(10_000);
+  expect(verifyHandRecord({ ...old, config: unrecorded }, dictionary)).toMatchObject({ ok: true });
+
+  const slow = play(24 * 60 * 60 * 1000, dealtAt + 5 * 60_000, { type: "pickPower", playerId: "hero", powerUpId: "spotlight" });
+  expect(isHandRecord(slow)).toBe(true);
+  expect(verifyHandRecord(slow, dictionary)).toMatchObject({ ok: true });
+});
+
 test.each(["off", "choose3"] as const)("captures replayable %s hands including a later deal and changing stacks", (powerUpDeal) => {
   let nowMs = 1_000_000;
   let state = startHand({ seed: 42, players: ["hero", "ellis", "jay", "mira"], dictionary, nowMs, powerUps: { deal: powerUpDeal } });

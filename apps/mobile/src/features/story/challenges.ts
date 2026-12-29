@@ -23,7 +23,7 @@ import {
 import { randomSeed } from "@/features/offline/offline-seed";
 import { bossName } from "@/features/story/bosses";
 import { FRIENDS, type FriendId, type MapNode } from "@/features/story/chapter-map";
-import { nextCpuMove, type OfflineSession } from "@/features/offline/use-offline-game";
+import { NO_CLOCK_MS, nextCpuMove, type OfflineSession } from "@/features/offline/use-offline-game";
 
 export interface Challenge {
   id: string;
@@ -89,11 +89,8 @@ export interface StoryTable {
   bosses?: Readonly<Record<string, BossId>>;
 }
 
-/** A story hand has no clock: a day is more betting turn, and word window, than anyone takes. */
-export const NO_CLOCK_MS = 24 * 60 * 60 * 1000;
-
 /**
- * The offline table for one story hand. A seat holding drafted powers opens the hand on a Power
+ * The offline table for one story hand, which has no clock anywhere (`NO_CLOCK_MS`). A seat holding drafted powers opens the hand on a Power
  * Draw of exactly those, and keeps one for the hand; with none drafted the hand is Classic.
  */
 export function storySession(
@@ -118,7 +115,7 @@ export function storySession(
         wordWindowMs: NO_CLOCK_MS,
         ...(deal === undefined ? {} : { deal }),
         ...(table.bosses === undefined ? {} : { bosses: table.bosses }),
-        ...(powers.length === 0 ? {} : { powerUps: { deal: "choose3", offers: { [players[0]!]: powers } } }),
+        ...(powers.length === 0 ? {} : { powerUps: { deal: "choose3", offers: { [players[0]!]: powers }, drawMs: NO_CLOCK_MS } }),
       });
     },
     reduce,

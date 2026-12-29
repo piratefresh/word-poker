@@ -41,6 +41,7 @@ import {
   usePowerTargeting,
 } from "@/components/powers";
 import { authClient } from "@/auth/client/auth-client";
+import { HELPER_TOUR } from "@/components/onboarding/tours";
 import { GameScreen } from "@/components/screens/game/game-screen";
 import { reviewOf } from "@/components/screens/results/river-review";
 import { ResultsScreen } from "@/components/screens/results/results-screen";
@@ -48,6 +49,7 @@ import { SimpleWinResultOverlay } from "@/components/screens/results/simple-win-
 import { useSimpleWinCelebration } from "@/components/screens/results/use-simple-win-celebration";
 import { useXpResultOverlay } from "@/components/screens/results/use-xp-result-overlay";
 import { XpResultOverlay } from "@/components/screens/results/xp-result-overlay";
+import { CoachProvider, useCoachTour } from "@/components/ui/coach";
 import { GameButton } from "@/components/ui/game-button";
 import {
   OutOfChips,
@@ -149,6 +151,9 @@ export function OnlineFelt({
   const ownCardShowing = powers?.used.some((notice) => notice.mine) ?? false;
   const { active: celebratingWin, complete: finishWinCelebration } =
     useSimpleWinCelebration(results);
+  // The HUD's "How to play". The hand runs on under it: its shade takes no touches, so the seat can
+  // act, or close it, the moment its turn comes.
+  const help = useCoachTour("helper", HELPER_TOUR);
   const connection = useRoomConnection(room);
   const [inviting, setInviting] = useState(false);
   // A guest is asked once, at the first results screen, whether to keep what they played.
@@ -189,6 +194,7 @@ export function OnlineFelt({
           onPickCommunityTile={power.tablePick}
           onBack={onLeave}
           onBalancePress={goToSignIn}
+          onHelp={help.open}
           onSeatPress={session?.user.isAnonymous ? undefined : (player) => {
             if (!player.isHero && !isHostedCpu(player.id)) setFriendSeat(player);
           }}
@@ -278,6 +284,7 @@ export function OnlineFelt({
             onBet={wager}
             onCheckOrCall={submitWord}
             onFold={fold}
+            onHelp={help.open}
             onRaise={wager}
             rack={
               // A seat out of chips holds no tiles to play: its rack's place says why.
@@ -301,7 +308,7 @@ export function OnlineFelt({
 
   return (
     <View style={styles.root}>
-      {body}
+      <CoachProvider tour={help.tour}>{body}</CoachProvider>
       {showingResults ? (
         <ResultsScreen
           onDeal={() => {

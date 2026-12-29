@@ -61,7 +61,15 @@ describe("<PowerDrawReveal />", () => {
     expect(offers.map((offer) => offer.props.testID)).toEqual(OFFERS.map((id) => `power-offer-${id}`));
     expect(screen.getByLabelText("Wild Tile: Swap one of your tiles for a random letter.")).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: "Wild power" })).toBeOnTheScreen();
-    expect(announce).toHaveBeenCalledWith("Pick a power, 10 seconds");
+    expect(announce).toHaveBeenCalledWith("Pick a power, 20 seconds");
+  });
+
+  test("names no time for a draw that waits on the hero", async () => {
+    const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
+    announce.mockClear();
+    await render(<PowerDrawReveal draw={{ ...openDraw(), untimed: true }} held={null} onPick={jest.fn()} />);
+
+    expect(announce.mock.calls).toEqual([["Pick a power. Take your time."]]);
   });
 
   test("holds the cards shut until the row has landed, and ignores a tap before then", async () => {

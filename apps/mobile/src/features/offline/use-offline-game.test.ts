@@ -21,7 +21,7 @@ import type { GamePlayer } from "@/components/screens/game/game-types";
 
 import { testDictionary } from "@/test-support/dictionary-fixtures";
 import { storySession } from "@/features/story/challenges";
-import { useOfflineGame, type OfflineGame } from "./use-offline-game";
+import { NO_CLOCK_MS, useOfflineGame, type OfflineGame } from "./use-offline-game";
 
 // The adapter reaches the HUD for the phase numbers, and the HUD's loop gate asks the router
 // whether its screen is on top. expo-router reaches a navigation package Jest cannot parse, so
@@ -896,20 +896,6 @@ describe("useOfflineGame — the Wild table (§44)", () => {
     expect(first).toEqual([["ellis", "blank_tile"], ["jay", "vowel_magnet"], ["mira", "vowel_magnet"]]);
   });
 
-  test("preserves a late hero pick and one bot pick when the shared draw deadline supplies the rest", async () => {
-    const result = await wildTable();
-    await act(async () => jest.advanceTimersByTime(POWER_DRAW_MS - BEAT_MS * 1.5));
-    await pick(result, "random_wild");
-    await beat();
-    expect(chooseBotPower).toHaveBeenCalledTimes(1);
-    expect(result.current.powers?.draw?.picked).toBe("random_wild");
-    await act(async () => jest.advanceTimersByTime(BEAT_MS * 0.5 + 25));
-    expect(result.current.powers?.draw).toBeNull();
-    expect(result.current.powers?.held?.id).toBe("random_wild");
-    expect(result.current.game.secondsRemaining).toBe(OFFLINE_TURN_MS / 1000);
-    expect(chooseBotPower).toHaveBeenCalledTimes(1);
-  });
-
   test("commits Mira's actual power use separately from its bet and keeps its swap private", async () => {
     const result = await wildTable();
     await pick(result, "random_wild");
@@ -1032,7 +1018,7 @@ describe("useOfflineGame — the Wild table (§44)", () => {
     clock.mockRestore();
     expect(chooseBotPower).not.toHaveBeenCalled();
     expect(result.current.powers?.draw?.picked).toBe("vowel_magnet");
-    await act(async () => jest.advanceTimersByTime(POWER_DRAW_MS - BEAT_MS + 25));
+    await act(async () => jest.advanceTimersByTime(NO_CLOCK_MS - BEAT_MS + 25));
     expect(result.current.powers?.draw).toBeNull();
     expect(chooseBotPower).not.toHaveBeenCalled();
   });
@@ -1112,8 +1098,8 @@ describe("useOfflineGame — the Wild table (§44)", () => {
     await beat();
     await beat();
     expect(result.current.game.pot).toBe(BLINDS_POSTED);
-    // The HUD runs the draw's clock, and the action row waits with it.
-    expect(result.current.game.secondsRemaining).toBe(POWER_DRAW_MS / 1_000);
+    // Nobody is waiting on the hero, so the HUD counts nothing down; the action row waits too.
+    expect(result.current.game.untimed).toBe(true);
     expect(row(result)).toMatchObject({ canFold: false, canCheck: false, canBet: false, canAllIn: false });
   });
 
@@ -1143,16 +1129,22 @@ describe("useOfflineGame — the Wild table (§44)", () => {
     expect(result.current.powers?.held).toEqual({ id: kept, used: false, usable: true });
   });
 
-  test("keeps the first offer for a hero whose draw clock runs out", async () => {
+  test("waits for a hero who takes minutes over the draw, and keeps the power it picked", async () => {
     const result = await wildTable();
 
     await act(async () => {
-      jest.advanceTimersByTime(POWER_DRAW_MS + 100);
+      jest.advanceTimersByTime(POWER_DRAW_MS * 30);
     });
+    expect(result.current.powers?.draw?.picked).toBeNull();
+    expect(result.current.powers?.held).toBeNull();
 
+    const kept = drawOffers(SEED, 0)[2]!;
+    await pick(result, kept);
+    for (let step = 0; step < 3; step += 1) await beat();
     expect(result.current.powers?.draw).toBeNull();
-    expect(result.current.powers?.held?.id).toBe(drawOffers(SEED, 0)[0]);
-    // The draw closing starts the table: the bots move on their beat again.
+    expect(result.current.powers?.held?.id).toBe(kept);
+    // The draw closing starts the table, and its clock: the bots move on their beat again.
+    expect(result.current.game.untimed).toBeUndefined();
     await passedToTheHero(result);
     expect(row(result).canFold).toBe(true);
   });

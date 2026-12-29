@@ -60,21 +60,25 @@ describe("<PowerHeldChip />", () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  test("is inert off the power's window", async () => {
+  test.each([
+    ["random_wild", "Use Wild Tile on your betting turn, or in the final stage before you submit your word."],
+    ["vowel_magnet", "Use Vowel Magnet on your betting turn, or in the final stage before you submit your word."],
+    ["blank_tile", "Use Blank Tile on your betting turn, or in the final stage before you submit your word."],
+    ["spotlight", "Use Spotlight on your betting turn during the flop or turn."],
+    ["river_review", "River Review works by itself. After the hand, it shows the 3 best words you could have played."],
+    ["tile_lock", "Use Tile Lock after the flop: on your betting turn, or in the final stage before you submit your word."],
+  ] as const)("a tap on an unavailable %s says when it works, aloud too, and starts nothing", async (id, hint) => {
+    const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
+    announce.mockClear();
     const onPress = jest.fn();
     const screen = await render(
-      <PowerHeldChip
-        active={false}
-        held={held({ usable: false })}
-        onPress={onPress}
-      />,
+      <PowerHeldChip active={false} held={held({ id, usable: false })} onPress={onPress} />,
     );
 
     await fireEvent.press(screen.getByTestId("power-held"));
+    expect(screen.getByText(hint)).toBeTruthy();
+    expect(announce.mock.calls).toEqual([[hint]]);
     expect(onPress).not.toHaveBeenCalled();
-    expect(
-      screen.getByTestId("power-held").props.accessibilityState,
-    ).toMatchObject({ disabled: true });
   });
 
   test("wears USED once spent", async () => {
