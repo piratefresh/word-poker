@@ -1,0 +1,119 @@
+{
+  "sha256": "7e88135f683a3779fb9a5524081bdac46467ab947670b1147657c4db2f962c90",
+  "tests": {
+    "landscape": {
+      "browser": "156.0.8078.4",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "checks": [
+        "PREFLOP",
+        "FLOP",
+        "rotate twice without replay",
+        "TURN",
+        "RIVER",
+        "wager drag, preset and dismissal with fixed jug",
+        "FINAL",
+        "toast and payout",
+        "five hits and three drinks in sync",
+        "PREFLOP",
+        "clear next deal",
+        "no HTTP or page errors"
+      ],
+      "wager": {
+        "ownsInput": true,
+        "drag": "$880",
+        "preset": "$640",
+        "dismissed": true
+      },
+      "result": "Guest (you), WIND, 22 points, base 11, mult +11, rack +0, 1st place, net +$700, in $340, best word, takes the pot"
+    },
+    "portrait": {
+      "browser": "156.0.8078.4",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "checks": [
+        "PREFLOP",
+        "FLOP",
+        "rotate twice without replay",
+        "TURN",
+        "RIVER",
+        "wager drag, preset and dismissal with fixed jug",
+        "FINAL",
+        "toast and payout",
+        "five hits and three drinks in sync",
+        "PREFLOP",
+        "clear next deal",
+        "no HTTP or page errors"
+      ],
+      "wager": {
+        "ownsInput": true,
+        "drag": "$860",
+        "preset": "$640",
+        "dismissed": true
+      },
+      "result": "Guest (you), WIND, 22 points, base 11, mult +11, rack +0, 1st place, net +$700, in $340, best word, takes the pot"
+    },
+    "reduced": {
+      "browser": "156.0.8078.4",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "checks": [
+        "PREFLOP",
+        "FLOP",
+        "reduced motion",
+        "restart",
+        "leave and deal again",
+        "no HTTP or page errors"
+      ]
+    },
+    "fallback": {
+      "browser": "156.0.8078.4",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "checks": [
+        "PREFLOP",
+        "FLOP",
+        "2D table and software rack",
+        "restart",
+        "leave and deal again",
+        "no HTTP or page errors"
+      ]
+    },
+    "webkit": {
+      "browser": "27.2",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "checks": [
+        "PREFLOP",
+        "FLOP",
+        "restart",
+        "leave and deal again",
+        "no HTTP or page errors"
+      ]
+    },
+    "firefox": {
+      "browser": "157.0",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "checks": [
+        "PREFLOP",
+        "FLOP",
+        "restart",
+        "leave and deal again",
+        "no HTTP or page errors"
+      ]
+    }
+  }
+}

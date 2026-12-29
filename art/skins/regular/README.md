@@ -1,0 +1,99 @@
+# Word Poker · Regular
+
+[Play a practice hand](practice.html) · [Watch Raise over the jug](review/wager.mp4) · [Portrait slam and sip](review/portrait-slam.mp4) · [Landscape slam and sip](review/gameplay-slam.mp4) · [Inspect the 3D skin](index.html) · [Fixed-camera sip sequence](review/offscreen.mp4) · [Storyboard](review/storyboard.png) · [First hit in detail](review/first-hit.png) · [First slam at 1× and ¼×](review/hammer.mp4) · [Game views](review/overview.png) · [2D and 3D](review/comparison.png) · [Jug sequence](review/jug.png) · [Watch the close-up](review/tankard.mp4) · [Blender](regular.blend) · [GLB](regular.glb)
+
+A green stitched mat on worn walnut, with a single oak beer jug. The handle faces right in both orientations. In portrait it extends over the stitching onto the wooden margin. In landscape the jug straddles the left edge of the felt, leaving the middle free for the pot and rack. Preflop starts clear. On the flop the jug comes in from above the outer edge of the table and slams down, throwing a little foam over the rim. At each of the next three stages the jug lifts clear of its damp ring, leaves the picture for a sip and comes back with less beer. Three sips empty the jug. Every strike lands upright in the same spot. The empty jug gives a short toast on a win. The game owns the pot and betting chips.
+
+| View | Full hand | Deal and flop | Drinking | Raise and win | Clean renders |
+| --- | --- | --- | --- | --- | --- |
+| Portrait · 390 × 844 | [MP4](review/portrait.mp4) | [Clear](review/portrait-preflop.png) · [Splash](review/portrait-slam.png) · [Served](review/portrait-game.png) | [Lift](review/portrait-sip.png) · [Away](review/portrait-away.png) · [River](review/portrait-river.png) | [Raise](review/portrait-raise.png) · [Winner](review/portrait-winner.png) | [Full](review/portrait-clean.png) · [Toast](review/portrait-win.png) |
+| Landscape · 844 × 390 | [MP4](review/landscape.mp4) | [Clear](review/landscape-preflop.png) · [Splash](review/landscape-slam.png) · [Served](review/landscape-game.png) | [Lift](review/landscape-sip.png) · [Away](review/landscape-away.png) · [River](review/landscape-river.png) | [Raise](review/landscape-raise.png) · [Winner](review/landscape-winner.png) | [Full](review/landscape-clean.png) · [Toast](review/landscape-win.png) |
+
+## Play a hand
+
+Open [practice.html](practice.html) in a current desktop browser. This file contains the Expo practice game, its dictionary and CPU opponents, the 3D scene and an in-memory practice account. It runs from disk with networking disabled.
+
+- **Call $20** when the turn indicator reaches you. The flop lands and the jug slams down as you regain control. The opening impact is at **2.20 s** in both the [portrait](review/portrait-slam.mp4) and [landscape](review/gameplay-slam.mp4) excerpts.
+- **Check** to take the first sip, then **Call $80** for the next. Open **Raise** on the river. The slider overlays the full-size jug in portrait. Drag the knob, choose **½ POT**, then tap outside the panel to dismiss it. Select **W I N D**, **Call $240** and **Submit word** to follow the recorded hand.
+- **Rotate** preserves the current deal and the beer level. **Restart** repeats the seeded deal. The speaker toggles effects where Web Audio is available. The first player action unlocks sound.
+- Reduced motion switches straight to the new fill level. The original 2D table and a software-rendered rack keep the game playable without WebGL.
+
+## Inspect the skin
+
+Open `index.html` directly in a browser. The model, renderer, typefaces, practice screens and original 2D backgrounds are embedded. No server or login is needed.
+
+- Choose **Inspect jug** and **Slam** to replay the first impact. If the jug is already on the table, it lifts out of view first. Tap **1×** beside the timeline to switch to **¼×**. **Q** switches speed and **H** replays the slam. For a direct slow-motion replay, open [the close-up](index.html?wide&inspect&slow&slam).
+- **Play hand** runs a 16-second sequence with captured practice screens. **Flop** replays the entrance. **Take a sip** advances one drink at a time. After a pause or scrub it finishes the drink already in progress. **Serve jug** starts again.
+- **Inspect jug** or a tap on the jug opens the close-up. Drag or use the arrow keys to orbit. Double-click or press **Home** to reset. The slam, sip controls and timeline work here too.
+- Use the **Hand** menu for a fixed pose, including Wild and sitting out. At the river, try **Raise**. The panel opens in front of the jug. The jug, its shadow and its wet ring keep their position and scale in both orientations. Use `practice.html` to drag the live slider.
+- **S** serves or takes a sip, **W** replays the win, **I** inspects, **R** rotates, **G** switches the game overlay, **B** compares 2D, **F** expands and **Esc** returns. **M** toggles the wooden impacts, first splash and offscreen sips. Sound starts off and requires Web Audio.
+- The viewer respects reduced motion and uses a stationary sparkle on a win. Choose **2D** at any time. A missing or lost WebGL context brings back the original tabletop and mat automatically.
+
+The two full hands and three short gameplay excerpts were recorded from a local Expo practice build using [the integration harness](source/practice.mjs). [The overview](review/overview.png) uses frames from these recordings. The other boards and individual stills use the inspection viewer or a close-up render. The CPU hand uses seed 262. WIND scores 22 and takes the 1,040 pot. The harness puts this GLB behind the game and holds the payout overlay while the toast plays. The only audio in the movies comes from the jug and foam. To account for display latency, the encoder matches the lower hoop in each recording against a render of the exact contact pose. The [playable version](source/game.js) follows the phase, betting controls and outcome in the running game. The separate inspection viewer uses captured controls and a fixed sequence. Shipping the skin in the mobile app still requires connecting it to the app's skin selection and gameplay events.
+
+## Animation and placement
+
+The Blender file opens at the served pose with separate Portrait and Landscape scenes. Load the corresponding GLB scene and camera. Play only its `Tall` or `Wide` clips. The GLB starts at preflop. The jug is full size and beyond the camera edge. A soft shadow reaches the wood before the jug touches down.
+
+| Event | Blender frame at rest | Hand clip, seconds | Table contact, Blender frame | Fill |
+| --- | ---: | ---: | ---: | --- |
+| Preflop or new hand | 1 | 0 | — | Offstage |
+| Flop | 73 | 1.20 | 28 | Full |
+| Turn | 181 | 3.00 | 154 | Two thirds |
+| River | 289 | 4.80 | 262 | One third |
+| Final word | 397 | 6.60 | 370 | Empty |
+
+The entrance takes 0.45 seconds on the `Hand` clock. Each sip starts at the previous resting pose, lifts vertically for 150 ms and arcs out toward the nearest corner. The beer level changes only while the whole jug is beyond the frame, 0.55–0.80 seconds after pickup. The grip straightens on the way in. The jug hits the same spot 1.35 seconds after pickup. Every fall ends with nine frames of straight downward travel. The first strike accelerates sharply in the final frames and stops with very little bounce. A shared parent moves the jug and tabletop together for 180 ms while the camera and controls stay fixed. Later strikes use constant acceleration and rebound a little farther. Both horizontal axes stay fixed through contact.
+
+[The foam mesh](source/splash.py) uses eight shape keys to carry the crest, droplets and drips from contact at frame 28 to frame 73. The crest peaks five frames after impact. It stays hidden on every subsequent strike. The remaining beer ripples as it settles. A Kling 4.5 video of a physical slam informed the timing of the stop, foam surge and sound. The model, motion curves, splash and synthesized effects are all local assets.
+
+Advance `Hand` from the previous stop to the next when a street starts, then hold. Use the same time when switching orientations. To skip animation, seek straight to the next stop. The [renderer](source/scene.js) accepts `draw(idleSeconds, winSeconds, layout, handSeconds)`. The [preview clock](source/hand.mjs) adds reading time between streets.
+
+- `Idle` loops over eight seconds. Foam and bubbles move independently of the hand.
+- `Win` runs once over 1.65 seconds with `Hand` held at 6.60. Blender frames 406–505 cover the toast. Use 0.99 seconds for the static win pose.
+- Use `TallLayout` at 0 throughout play, including while betting. The old Raise key at 1 has exactly the same transform as 0. Only sitting out uses the alternate pose at 2, which lifts the portrait placement clear of the banner at the same scale. Landscape keeps the jug on the left. The corresponding Blender samples are 1, 507 and 508.
+- The jug, staves, hoops, rivets, grip, inside floor, liquid, foam, droplets and shadows are geometry. A pair of rotated transforms shears the beer surface to keep it level inside the tilted cylinder. Each contact drives the rebound, the shadow and a damped ripple. [The sound effect](source/knock.mjs) uses damped resonances with a short second tap. A burst of fizz and four drops follow the first hit. A soft glug marks each offscreen sip.
+
+## Validation
+
+The GLB is 2,655,324 bytes with 39,732 unique triangles and two packed 2048 × 2048 atlases. Both views draw 34,770 triangles in 17 calls. The Khronos glTF validator reported zero errors and zero warnings. A fresh Blender import read both cameras and packed textures.
+
+| View | Closest UI during play | Raise, excluding the overlay | Sitting out | Lowest Blinds contrast |
+| --- | ---: | ---: | ---: | ---: |
+| Portrait | 22.61 pt | 23.31 pt | 9.90 pt | 6.25 to 1 |
+| Landscape | 27.00 pt | 28.50 pt | 27.00 pt | 6.52 to 1 |
+
+[Geometry checks](review/measurements.json) compare the projected meshes against 23 game captures per view, including two Classic hands, Wild, Raise, a winning hand, the next deal and sitting out. The sweep samples the hand and win at 60 Hz and the idle at 30 Hz. The foreground masks omit the turn glow and alpha below 96/255. The geometry sweep excludes the table, mat and contact shadows. The smallest screen-edge margin with the jug over its footprint was 5.40 pt in portrait and 7.59 pt in landscape. The lift and return deliberately cross the edge of the frame. The UI clearance test runs through those crossings too. Inside the wager panel it checks the underlying gameplay mask, records the pixels intentionally covered by the panel and verifies the overlap occurs only in portrait. Contrast uses the opaque Blinds glyphs. These measurements apply to the tested screens.
+
+[Offline viewer checks](review/viewer-tests.json) exercise desktop Chromium, Firefox and WebKit at six viewport sizes. They cover the right-facing grip, the empty deal, fill levels, vertical landings, complete offscreen travel in both game and inspection views, contact frames, the timing of the opening splash, playback speed, scrubbing, interrupted lifts and returns, controls, rotation, comparison and reduced motion. Chromium also tests WebGL failure and context loss. The Windows WebKit runner lacks Web Audio. [Practice checks](review/practice.json) compare HUD bounds with the skin enabled and hidden on the same frame. [Playable game checks](review/play-tests.json) play through the payout and next deal in both orientations in Chromium. The tests drag the slider over the stationary jug, select the half-pot preset and dismiss the panel. Additional checks cover reduced motion, software rendering and restarts in Firefox and WebKit. No physical phone was used. Video frame rate describes the encode.
+
+## Rebuild
+
+Run from the repository root with Blender 5.4, FFmpeg, Node and Playwright browsers on the machine. The saved `.blend` contains the rig and packed textures. The exporter reuses the GLB writer from `art/skins/hologram-table/source/glb.py`. The downloadable archive includes that helper beside the exporter for independent use. Keep `index.html` and `practice.html` when rebuilding without the original captures and Expo export. The builders reuse the embedded source data.
+
+The repository's installed packages work as-is. For an isolated copy the tested versions were `three@0.188.0`, `playwright@1.64.0`, `pngjs@3.4.0` and `esbuild@0.28.2`. Install the Playwright Chromium, WebKit and Firefox browsers for the full test run.
+
+```powershell
+$skin = "art/skins/regular"
+$src = "$skin/source"
+
+# Optional. Replaces the Blender scene from the procedural sources.
+node "$src/paint.mjs"
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P "$src/build.py"
+
+# Export the current Blender scene and rebuild the offline viewer.
+blender -b --factory-startup --disable-autoexec "$skin/regular.blend" --python-exit-code 1 -P "$src/export.py"
+node "$src/pack.mjs"
+node "$src/play.mjs"
+node "$src/check.mjs"
+node "$src/viewer-test.mjs"
+node "$src/play-test.mjs"
+node "$src/film.mjs" --stills --tankard --hammer --offscreen
+node "$src/sheet.mjs"
+```
+
+Running `film.mjs` with no flags rebuilds the stills and the three jug studies. To regenerate the live recordings, point `WORD_POKER_EXPO` at the local Expo web export with `client/` and `server/offline.html`, run `node "$src/practice.mjs" --record`, then `node "$src/film.mjs" --live`. The local export defaults to `.tmp/sto-1337/expo`. Playwright handles practice requests locally.
+
+To refresh the actual game embedded in the playable file, run `node "$src/play.mjs" --capture`. The [builder](source/play.mjs) adapts asset paths, skips the default 3D tavern and adds a CanvasKit software fallback within the packaged copy. It checks the structure of the export before applying those changes. Regenerating the export with a different bundler or version of Skia may require updating these checks. [The bridge](source/offline.js) resolves files and practice data in memory.
+
+Scratch files go to `.tmp/regular` unless `WORD_POKER_ART_WORK` is set. Only refreshing the reference data requires the original capture folders. Set `WORD_POKER_CAPTURES` and `WORD_POKER_WIN` or use `.tmp/sto-1339` and `.tmp/sto-1342/game`. Run `practice.mjs --fallback` before `pack.mjs --capture` to refresh the original 2D backgrounds and UI. Use `check.mjs --refresh-masks` to update the compressed foreground masks.

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#190f11">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src blob: 'unsafe-inline'; font-src blob: data:; img-src blob: data:; script-src 'unsafe-inline' 'unsafe-eval' blob:; connect-src blob: data:; worker-src blob:; frame-src blob: 'self' about:; media-src blob: data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>Word Poker · Regular practice</title>
+<style>
+@FONTS@
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overscroll-behavior:none}
+body{color:#fff1d7;background:radial-gradient(ellipse at 29% -22%,#523029,#241417 51%,#120c11 90%);font:500 15px Rubik, sans-serif}
+main{width:100%;height:100%;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;width:min(100%,1688px);margin:0 auto}
+#mark,.buttons,button,.brand{display:flex;align-items:center}
+#mark{gap:13px;font:22px Lilita,sans-serif;white-space:nowrap}
+.brand{color:#ffcc71;gap:10px}
+.letters{display:inline-flex;margin-bottom:4px}
+.letters i{display:grid;place-items:center;width:22px;height:25px;border-radius:4px;font:17px Lilita,sans-serif;color:#532711;background:#fff0d3;box-shadow:0 3px #ad5322,0 5px 6px #1b090b99;transform:rotate(-9deg)}
+.letters i+i{background:#ffd066;transform:rotate(8deg)}
+h1{font:inherit;margin:0;padding-left:14px;border-left:1px solid #ffdab240}
+.buttons{gap:9px}
+button{font:600 14px Rubik,sans-serif;line-height:1;color:#ffe5be;gap:8px;justify-content:center;height:42px;min-width:43px;padding:0 13px;cursor:pointer;border-radius:12px;border:1px solid #f7c37945;background:#3e2624;touch-action:manipulation}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#sound{padding:0;color:#ffcb65}
+#sound[aria-pressed=true] .off,#sound[aria-pressed=false] .on{display:none}
+button:focus-visible{outline:3px solid #ffda76;outline-offset:2px}
+button:active{background:#67432e}
+@media(hover:hover)and (pointer:fine){button:hover{border-color:#efb256;color:#ffce74}}
+#area{position:relative;display:grid;place-items:center;min-width:0;min-height:0}
+#window{overflow:hidden;position:absolute;background:#291b18;box-shadow:0 13px 37px #09020770,0 0 0 1px #f3ad6038;border-radius:clamp(9px,1.5vw,23px)}
+iframe{border:none;display:block;transform-origin:0 0;position:absolute;top:0;left:0}
+#message{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#ffd17c;background:#291b18;pointer-events:none}
+#end{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:radial-gradient(ellipse at center,#0d8055,#06523c 65%,#033325);border:9px solid #522b1a;outline:2px dashed #eec47185;outline-offset:-20px}
+#end h2{margin:0;font:clamp(20px,4.6vmin,36px) Lilita,sans-serif;text-shadow:0 3px 0 #13291c}
+#deal{color:#411f10;background:linear-gradient(#ffdd8b,#ffb948);box-shadow:0 4px #a14b1b,0 6px 7px #1525177d;padding:0 25px}
+#deal:hover{filter:brightness(1.07)}
+#message[hidden],#end[hidden],button[hidden]{display:none}
+@media(max-width:640px),(max-height:510px){
+ main{gap:6px;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+ header{padding:0 6px}#mark{font-size:18px;gap:9px}.buttons{gap:6px}
+ button{min-width:39px;height:38px;font-size:13px;padding:0 11px}
+ .letters i{font-size:15px;width:20px;height:22px}
+}
+@media(max-width:560px){#mark .word{display:none}h1{border:none;padding:0}#rotate span{display:none}}
+@media(max-width:357px){#again span{display:none}}
+</style>
+</head>
+<body>
+<main>
+ <header>
+  <div id="mark">
+    <span class="brand"><span class="letters" aria-hidden="true"><i>W</i><i>P</i></span><span class="word">Word Poker</span></span>
+    <h1>Regular</h1>
+  </div>
+  <div class="buttons">
+   <button id="sound" title="Sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path class="on" d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/><path class="off" d="m16 10 5 5m0-5-5 5"/></svg></button>
+   <button id="rotate" title="Switch portrait and landscape" aria-label="Rotate table"><svg viewBox="0 0 24 24"><rect x="7" y="5" width="10" height="14" rx="2" transform="rotate(35 12 12)"/><path d="M3 10a9 9 0 0 1 8-8m-3 0 3 0-1 3M21 14a9 9 0 0 1-8 8m3 0h-3l1-3"/></svg><span>Rotate</span></button>
+   <button id="again" aria-label="Restart" title="Restart the opening hand"><svg viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></svg><span>Restart</span></button>
+  </div>
+ </header>
+ <div id="area">
+  <div id="window">
+   <iframe id="table" title="Word Poker offline practice" allow="autoplay"></iframe>
+   <div id="message" role="status">Dealing a practice hand…</div>
+   <div id="end" hidden>
+    <h2>Practice ended</h2>
+    <button id="deal">Deal again</button>
+   </div>
+  </div>
+ </div>
+</main>
+<script id="game" type="application/json">@BUNDLE@</script>
+<script id="model" type="text/plain">@MODEL@</script>
+<script>
+const engine=@SKIN@;
+const offline=@BRIDGE@;
+@PLAYER@
+</script>
+<!-- @LICENSES@ -->
+</body>
+</html>
