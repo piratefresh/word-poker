@@ -1,3 +1,4 @@
+/* global jest */
 /**
  * Jest setup for the mobile package.
  *
@@ -23,6 +24,10 @@ jest.mock("expo-audio", () => {
 // The tabletop backdrop is drink and coin-bowl art that animates natively, which a test renderer doesn't
 // run; it is decoration only, so tests draw nothing in its place.
 jest.mock("@/components/screens/game/backdrop/table-backdrop", () => ({ TableBackdrop: () => null }));
+// No GPU in Jest. Keep the real hand-end modal in the screen suites.
+jest.mock("@/components/screens/game/backdrop/table-scene", () => ({
+  TableScene: ({ winOverlay }) => winOverlay ?? null,
+}));
 
 // The 3D street behind Home is WebGL decoration, which a test renderer has no context for.
 jest.mock("@/components/screens/home/street-scene", () => ({ StreetScene: () => null }));

@@ -103,6 +103,7 @@ export function OnlineFelt({
   const { applyVipAward } = useQuests();
   const {
     game,
+    reconnects,
     results,
     replay,
     words,
@@ -237,6 +238,12 @@ export function OnlineFelt({
       >
         <View style={styles.table}>
           <GameScreen
+            regularTable={{
+              sittingOut: sittingOut || sitOutNext,
+              reconnecting,
+              reconnects,
+              won: celebratingWin,
+            }}
             winOverlay={
               xp.hero !== null ? (
                 <XpResultOverlay hero={xp.hero} key={results?.hand} onComplete={xp.complete} report={xp.report} />

@@ -748,6 +748,27 @@ describe("useOnlineGame at a Wild table (STO-500)", () => {
       (send) => send.type === GAME_MESSAGES.pickPower || send.type === GAME_MESSAGES.usePowerUp,
     );
 
+  test("the restored connection stays identifiable when React batches a snapshot and a patch", async () => {
+    const room = wildRoom(liveState({ phase: "flop" }));
+    const handle = await mount(room);
+    expect(handle.current.reconnects).toBe(0);
+    await act(async () => room.reconnect());
+    expect(handle.current.reconnects).toBe(0);
+    await act(async () => {
+      room.emitState(liveState({ phase: "turn" }));
+      room.emitState(liveState({ phase: "turn", toActSeat: 1 }));
+    });
+    expect(handle.current.reconnects).toBe(1);
+    expect(handle.current.game?.phase).toBe("turn");
+    await act(async () => room.emitState(liveState({ phase: "river" })));
+    expect(handle.current.reconnects).toBe(1);
+    await act(async () => {
+      room.reconnect();
+      room.emitState(liveState({ phase: "payout" }));
+    });
+    expect(handle.current.reconnects).toBe(2);
+  });
+
   test("has no powers at a Classic table", async () => {
     const room = makeRoom(HERO, liveState());
     const handle = await mount(room);
