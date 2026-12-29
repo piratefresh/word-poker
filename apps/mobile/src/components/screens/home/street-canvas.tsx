@@ -1,21 +1,25 @@
 /* eslint-disable react/no-unknown-property -- three elements, not DOM ones */
 import { useEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, MathUtils } from "three";
+import { AdditiveBlending, MathUtils, type Group } from "three";
 
+import STREET from "@/assets/models/after-hours.glb";
 import { SceneCanvas, useFrame, useModel, useThree } from "@/components/screens/game/backdrop/scene-canvas";
 import { IDLE_FPS } from "@/components/screens/game/backdrop/scene-motion";
 
+import { StoreBackdrop } from "../store/club-renderer";
+import { StoreUnderlay } from "../store/store-backdrop";
+import { storeFrame } from "../store/store-frame";
+import { useHomeHeader } from "./home-frame";
 import { ENTER_MS, type HomeStreet } from "./street-art";
 import { streetCamera, walkIn } from "./street-camera";
 import { streetMotion, type StreetPart } from "./street-motion";
-
-const STREET = require("../../../../assets/models/after-hours.glb");
 
 /** Light rather than paint. glTF has no additive blending, so the model can't say so itself. */
 const GLOWS = ["lights", "glow", "neon_glow", "spill_glow", "bulbs_glow"];
 
 export interface StreetCanvasProps {
   street: HomeStreet;
+  storeOpen: boolean;
   width: number;
   height: number;
   /** On top, uncovered and in the foreground: the only time the street moves. */
@@ -23,13 +27,20 @@ export interface StreetCanvasProps {
   /** Walks through the door while set, and stays inside until it is cleared. */
   entering: boolean;
   /** The street has drawn at this size and view, so it can cover the still. */
+  ready: boolean;
   onReady: () => void;
   onFail: () => void;
 }
 
 /** The live 3D street. Loaded lazily by `StreetScene`, which keeps three out of the first bundle. */
 export default function StreetCanvas(props: StreetCanvasProps) {
-  const { width, height, street } = props;
+  const { width, height, street, onFail } = props;
+  const model = useModel(STREET);
+  const header = useHomeHeader();
+  const club = storeFrame({ ...header, fontScale: header.window.fontScale });
+  useEffect(() => {
+    if (!model) onFail();
+  }, [model, onFail]);
   const { view } = street;
   const { left, top, width: artWidth, height: artHeight } = street.art;
   const camera = useMemo(
@@ -40,26 +51,32 @@ export default function StreetCanvas(props: StreetCanvasProps) {
       ),
     [view, left, top, artWidth, artHeight, width, height],
   );
+  if (!model) return null;
   return (
-    // No tone mapping: the light is painted in, so colours must land as they were made.
-    <SceneCanvas camera={camera} flat frameloop="demand" height={height} width={width}>
-      <Street {...props} camera={camera} />
-    </SceneCanvas>
+    <>
+      {props.storeOpen ? <StoreUnderlay frame={club} /> : null}
+      {/* No tone mapping: the light is painted in, so colours must land as they were made. */}
+      <SceneCanvas camera={camera} flat frameloop="demand" height={height} width={width}>
+        <Street {...props} camera={camera} scenes={model.scenes} wide={club.cabinet.wide} />
+      </SceneCanvas>
+    </>
   );
 }
 
 function Street({
+  wide,
+  scenes,
   street,
   width,
   height,
   awake,
   entering,
   camera,
+  ready,
   onReady,
   onFail,
-}: StreetCanvasProps & { camera: ReturnType<typeof streetCamera> }) {
+}: StreetCanvasProps & { wide: boolean; scenes: Group[]; camera: ReturnType<typeof streetCamera> }) {
   const { view, compact } = street;
-  const { scenes } = useModel(STREET);
   const canvas = useThree((state) => state.gl.domElement);
   const invalidate = useThree((state) => state.invalidate);
 
@@ -135,6 +152,7 @@ function Street({
     if (drawn.current.camera !== camera) drawn.current = { camera, frames: 0, seconds: 0 };
     // The gap after a sleep or a stall doesn't count, so the loop picks up where it stopped.
     else if (awake && drawn.current.frames >= 2) drawn.current.seconds += Math.min(delta, 0.1);
+    if (!awake && !entering && drawn.current.frames >= 2) return;
     pose(drawn.current.seconds);
     const { size } = state;
     if (
@@ -154,5 +172,10 @@ function Street({
     if (drawn.current.frames === 2) onReady();
   });
 
-  return <primitive object={scene} />;
+  return (
+    <>
+      <primitive object={scene} />
+      {ready ? <StoreBackdrop street={scene} wide={wide} width={width} height={height} onFail={onFail} /> : null}
+    </>
+  );
 }

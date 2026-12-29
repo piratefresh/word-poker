@@ -18,7 +18,7 @@ jest.mock("@/components/hud/use-reduce-motion", () => ({ useReduceMotion: () => 
 let mockAwake = true;
 jest.mock("@/motion", () => ({ useLoopsEnabled: () => mockAwake }));
 
-let mockCanvas: { awake: boolean; onReady: () => void; onFail: () => void } | null = null;
+let mockCanvas: { awake: boolean; storeOpen: boolean; onReady: () => void; onFail: () => void } | null = null;
 let mockBroken = false;
 jest.mock("./street-canvas", () => ({
   __esModule: true,
@@ -29,8 +29,14 @@ jest.mock("./street-canvas", () => ({
   },
 }));
 
-const scene = (width = 390, height = 844, covered = false) => (
-  <StreetScene covered={covered} street={homeStreet({ width, height }, height - 80, { bottom: 0, right: width, pills: 0 })} width={width} height={height} />
+const scene = (width = 390, height = 844, covered = false, storeOpen = false) => (
+  <StreetScene
+    covered={covered}
+    storeOpen={storeOpen}
+    street={homeStreet({ width, height }, height - 80, { bottom: 0, right: width, pills: 0 })}
+    width={width}
+    height={height}
+  />
 );
 const hidden = { includeHiddenElements: true };
 
@@ -85,6 +91,21 @@ test("the street can be walked into only while it shows", async () => {
   expect(onLive).toHaveBeenLastCalledWith(true);
   await act(async () => mockCanvas!.onFail());
   expect(onLive).toHaveBeenLastCalledWith(false);
+});
+
+test("the Store keeps the shared canvas through rotation and hands it back on exit", async () => {
+  const view = await render(scene());
+  await act(async () => mockCanvas!.onReady());
+  expect(mockCanvas!.storeOpen).toBe(false);
+  await view.rerender(scene(390, 844, false, true));
+  expect(mockCanvas!.awake).toBe(false);
+  expect(mockCanvas!.storeOpen).toBe(true);
+  await view.rerender(scene(844, 390, false, true));
+  await act(async () => mockCanvas!.onReady());
+  expect(mockCanvas!.storeOpen).toBe(true);
+  await view.rerender(scene(844, 390));
+  expect(mockCanvas!.storeOpen).toBe(false);
+  expect(mockCanvas!.awake).toBe(true);
 });
 
 test("a street that throws leaves the still", async () => {

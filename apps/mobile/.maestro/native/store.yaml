@@ -20,7 +20,23 @@ tags: [native, store]
 - takeScreenshot: store-coins
 - tapOn:
     id: "store-tab-tiles"
-- assertVisible: "The house set"
+- assertVisible:
+    id: "store-tab-tiles"
+    selected: true
+# The first description can already be below the glass. In a split layout
+# a swipe from the middle of the display can miss the shelf entirely.
+- repeat:
+    times: 12
+    while:
+      visible:
+        id: "store-more"
+    commands:
+      - swipe:
+          from:
+            id: "store-shelf"
+          direction: UP
+- assertNotVisible:
+    id: "store-more"
 - tapOn:
     id: "store-tile-buy-neon-alley"
 - extendedWaitUntil:

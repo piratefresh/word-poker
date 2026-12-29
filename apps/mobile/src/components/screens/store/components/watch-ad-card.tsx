@@ -29,7 +29,7 @@ export function WatchAdCard({ left, busy, note, onWatch }: {
     <LinearGradient colors={["#1f3a4a", "#12233a"]} style={styles.card} testID="store-watch-ad">
       <View style={styles.copy}>
         <Text style={styles.title}>{`WATCH AD → +${AD_REWARD_COINS} COINS`}</Text>
-        <Text numberOfLines={1} style={styles.caption} testID="store-watch-ad-caption">{adCaption(left, note)}</Text>
+        <Text style={styles.caption} testID="store-watch-ad-caption">{adCaption(left, note)}</Text>
       </View>
       <GoldButton
         accessibilityLabel={`Watch an ad for ${AD_REWARD_COINS} coins, ${left} left today`}
@@ -51,8 +51,8 @@ const styles = StyleSheet.create({
     boxShadow: "0px 4px 0px #6b3416",
     flexDirection: "row",
     gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   copy: { flex: 1, gap: 3, minWidth: 0 },
   title: { color: STORE.tagEdge, fontFamily: fonts.arcade, fontSize: 17, letterSpacing: 0.7, lineHeight: 18 },

@@ -1,7 +1,8 @@
 import { Canvas, useLoader } from "@react-three/fiber";
 import { Asset } from "expo-asset";
 import { View } from "react-native";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { Loader } from "three";
+import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 import type { SceneCanvasProps } from "./scene-canvas";
 
@@ -20,4 +21,15 @@ export function SceneCanvas({ width, height, ...props }: SceneCanvasProps) {
   );
 }
 
-export const useModel = (model: number) => useLoader(GLTFLoader, Asset.fromModule(model).uri);
+// Fiber reports rejected loads as uncaught browser errors, even inside a React boundary.
+// A missing backdrop is a supported state. Resolve it once so its still can stay on screen.
+class ModelLoader extends Loader<GLTF | null> {
+  load(...[url, onLoad, onProgress]: Parameters<Loader<GLTF | null>["load"]>) {
+    new GLTFLoader().load(url, onLoad, onProgress, (error) => {
+      console.warn("Using the backdrop artwork because its model could not load.", error);
+      onLoad(null);
+    });
+  }
+}
+
+export const useModel = (model: number) => useLoader(ModelLoader, Asset.fromModule(model).uri);

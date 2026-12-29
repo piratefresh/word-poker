@@ -305,6 +305,7 @@ export function HomeScreen() {
       >
         <StreetScene
           covered={soloOpen}
+          storeOpen={storeOpen}
           entering={throughDoor}
           onLive={onStreetLive}
           street={street}
@@ -356,8 +357,12 @@ export function HomeScreen() {
               )}
             </View>
 
-            {/* The store tab dims the street and draws over it, so the menu steps aside (STO-1045). */}
-            <View style={[{ height: stack.height }, storeOpen && styles.underStore]}>
+            {/* Clear the menu before the cut to the bouncer, keeping the street in place. */}
+            <Animated.View style={[
+              { height: stack.height },
+              storeOpen && styles.underStore,
+              storeOpen && !reduceMotion && EXIT_MENU,
+            ]}>
               <MenuRails rails={stack.rails} top={stack.top} width={windowWidth} />
               {stack.boards.map((board) => {
                 const { label, letter, href, via } = SLABS[board.key];
@@ -377,7 +382,7 @@ export function HomeScreen() {
                   />
                 );
               })}
-            </View>
+            </Animated.View>
           </ScrollView>
         </Animated.View>
       </PageInteraction>
@@ -434,6 +439,12 @@ export function HomeScreen() {
 
 /** Keeps the Solo header readable over the saucer art. */
 const HEADER_SHADE = ["rgba(6,9,26,0.75)", "rgba(6,9,26,0)"] as const;
+
+const EXIT_MENU = {
+  animationName: { from: { opacity: 1 }, to: { opacity: 0 } },
+  animationDuration: "120ms",
+  animationTimingFunction: "ease-out",
+} as const;
 
 const styles = StyleSheet.create({
   // Visible so the street (sized to the window) runs on behind the nav rack.

@@ -18,8 +18,8 @@ function Counter({ name }: { name: string }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={name} onPress={() => setCount(count + 1)}><Text>{name}: {count}</Text></Pressable>;
 }
 
-function Stage({ open }: { open: boolean }) {
-  return <LedgerStage open={open} home={<Counter name="Home" />}><Counter name="Page" /></LedgerStage>;
+function Stage({ open, skipClose }: { open: boolean; skipClose?: boolean }) {
+  return <LedgerStage open={open} skipClose={skipClose} home={<Counter name="Home" />}><Counter name="Page" /></LedgerStage>;
 }
 
 beforeEach(() => { mockReduced = false; jest.clearAllMocks(); });
@@ -43,6 +43,15 @@ test("reduced motion swaps instantly, preserves Home state and resets pages afte
   expect(view.queryByText("Page: 1", { includeHiddenElements: true })).toBeNull();
   await view.rerender(<Stage open />);
   expect(view.getByText("Page: 0")).toBeOnTheScreen();
+});
+
+test("a destination that uses the Home canvas can dismiss the book immediately", async () => {
+  const view = await render(<Stage open />);
+  jest.mocked(withDelay).mockClear();
+  await view.rerender(<Stage open={false} skipClose />);
+  expect(withDelay).not.toHaveBeenCalled();
+  expect(view.queryByText("Page: 0", { includeHiddenElements: true })).toBeNull();
+  expect(view.getByTestId("ledger-book", { includeHiddenElements: true })).toHaveStyle({ opacity: 0 });
 });
 
 test("stages the drop, swing and close timings and gates page input before the spine", async () => {

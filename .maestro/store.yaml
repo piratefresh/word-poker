@@ -13,13 +13,25 @@ tags: [web, store]
     visible:
       id: "store-daily-bonus"
     timeout: 30000
-- assertVisible: "Coins buy tile sets"
+- assertVisible: "COINS"
 - assertNotVisible:
     id: "wallet-error"
 - takeScreenshot: store-coins
 - tapOn:
     id: "store-tab-tiles"
-- assertVisible: "The house set"
+# The web driver scrolls the page for a directional swipe. Start inside the
+# shelf in all three layouts and stop when its overflow arrow disappears.
+- repeat:
+    times: 12
+    while:
+      visible:
+        id: "store-more"
+    commands:
+      - swipe:
+          start: "60%, 60%"
+          end: "60%, 12%"
+- assertNotVisible:
+    id: "store-more"
 - tapOn:
     id: "Buy Neon Alley tiles for [0-9,]+ coins"
 - extendedWaitUntil:
@@ -38,7 +50,22 @@ tags: [web, store]
     visible:
       id: "store-daily-bonus"
     timeout: 30000
-- tapOn:
-    id: "tab-home"
+# The wallet opens a dismissible cabinet on desktop. Phones go back via the rack.
+- runFlow:
+    when:
+      visible:
+        id: "store-scrim"
+    commands:
+      - tapOn:
+          id: "store-close"
+      - assertNotVisible:
+          id: "store-daily-bonus"
+- runFlow:
+    when:
+      visible:
+        id: "store-daily-bonus"
+    commands:
+      - tapOn:
+          id: "tab-home"
 - assertVisible:
     id: "home-slab-online"

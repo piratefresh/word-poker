@@ -38,7 +38,6 @@ import {
   gradients,
   ledger,
   opacity,
-  palette,
   tileMaterial,
 } from "@/constants/theme";
 import { ShadowBox } from "@/components/ui/shadow-box";
@@ -709,32 +708,35 @@ export function Tile({
             </Text>
           </LinearGradient>
         </Animated.View>
-        <Animated.View
-          importantForAccessibility="no-hide-descendants"
-          style={[
-            styles.face,
-            { borderRadius: metrics.radius - 1 },
-            backMotion,
-          ]}
-        >
-          {/* Crimson, with a lighter line set just inside the edge and a lighter diamond in the
-              middle: the back is all views, with no monogram to read. */}
-          <LinearGradient
-            colors={tileMaterial.back.gradient}
-            end={{ x: 0.85, y: 1 }}
-            start={{ x: 0.1, y: 0 }}
-            style={styles.backFill}
+        {/* WebKit can paint the rotated back over a fixed letter in Store previews. */}
+        {animation !== "none" || side === "back" ? (
+          <Animated.View
+            importantForAccessibility="no-hide-descendants"
+            style={[
+              styles.face,
+              { borderRadius: metrics.radius - 1 },
+              backMotion,
+            ]}
           >
-            <View
-              style={[
-                styles.backInset,
-                { borderRadius: Math.max(2, metrics.radius - 3) },
-              ]}
+            {/* Crimson, with a lighter line set just inside the edge and a lighter diamond in the
+                middle: the back is all views, with no monogram to read. */}
+            <LinearGradient
+              colors={tileMaterial.back.gradient}
+              end={{ x: 0.85, y: 1 }}
+              start={{ x: 0.1, y: 0 }}
+              style={styles.backFill}
             >
-              <View style={styles.backDiamond} />
-            </View>
-          </LinearGradient>
-        </Animated.View>
+              <View
+                style={[
+                  styles.backInset,
+                  { borderRadius: Math.max(2, metrics.radius - 3) },
+                ]}
+              >
+                <View style={styles.backDiamond} />
+              </View>
+            </LinearGradient>
+          </Animated.View>
+        ) : null}
         {animation === "deal" ? (
           <Animated.View
             pointerEvents="none"

@@ -1,7 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
@@ -21,6 +21,8 @@ export const HOME_NAV_RACK_OVERLAP = 14;
 const RIM = 4;
 /** How much taller the selected tab is than the others. */
 const LIFT = 13;
+const RISE = "170ms cubic-bezier(0.2, 0.85, 0.25, 1.18)";
+const TAB_TRANSITION = { transition: `opacity ${RISE}, transform ${RISE}` };
 /** How far the selected tab stands above the rack; a large window's rack scale grows it. */
 export const HOME_NAV_TAB_RISE = LIFT - RIM;
 export const HOME_NAV_SHORT_HEIGHT = 700;
@@ -139,14 +141,10 @@ interface TabProps {
 function Tab({ destination, selected, disabled, badge, width, height, onPress, onLongPress }: TabProps) {
   const [focused, setFocused] = useState(false);
   const reduced = useReduceMotion();
-  const rise = useSharedValue(selected ? 1 : 0);
-  useEffect(() => {
-    rise.value = withTiming(selected ? 1 : 0, { duration: reduced ? 0 : 170, easing: Easing.bezier(0.2, 0.85, 0.25, 1.18) });
-  }, [selected, reduced, rise]);
-  // The gold tab grows from its foot, starting at an idle tab's height.
+  // The route owns the final pose, even if Android suspends the transition mid-rise.
   const idle = (height - 9) / (height - 9 + LIFT);
-  const gold = useAnimatedStyle(() => ({ opacity: rise.value, transform: [{ scaleY: idle + (1 - idle) * rise.value }] }));
-  const lifted = useAnimatedStyle(() => ({ transform: [{ translateY: -5 * rise.value }] }));
+  const gold = { opacity: selected ? 1 : 0, transform: [{ scaleY: selected ? 1 : idle }] };
+  const lifted = { transform: [{ translateY: selected ? -5 : 0 }] };
   const { label } = TABS[destination];
   const wide = width > 120;
   const short = height < 68;
@@ -169,10 +167,10 @@ function Tab({ destination, selected, disabled, badge, width, height, onPress, o
       <View pointerEvents="none" style={styles.plate}>
         <Plate width={width} height={height} tone={IDLE} focused={focused && !selected} />
       </View>
-      <Animated.View pointerEvents="none" style={[styles.plate, { top: -LIFT, transformOrigin: [width / 2 + BLEED, height - 8 + LIFT, 0] }, gold]}>
+      <Animated.View pointerEvents="none" style={[styles.plate, { top: -LIFT, transformOrigin: [width / 2 + BLEED, height - 8 + LIFT, 0] }, gold, !reduced && TAB_TRANSITION]}>
         <Plate width={width} height={height} lift={LIFT} tone={SELECTED} focused={focused && selected} />
       </Animated.View>
-      <Animated.View pointerEvents="none" style={[styles.content, wide && styles.contentWide, short && styles.contentShort, disabled && styles.disabled, lifted]}>
+      <Animated.View pointerEvents="none" style={[styles.content, wide && styles.contentWide, short && styles.contentShort, disabled && styles.disabled, lifted, !reduced && TAB_TRANSITION]}>
         <View>
           <TabIcon destination={destination} selected={selected} size={wide ? 30 : short ? 21 : 25} />
           {badge == null ? null : <View style={[styles.badge, wide && styles.badgeWide]}><Text style={styles.badgeText}>{badge}</Text></View>}

@@ -19,8 +19,14 @@ const CLOSE_DROP_MS = 650;
 export const LEDGER_CLOSE_MS = CLOSE_DROP_DELAY_MS + CLOSE_DROP_MS;
 
 /** Home never unmounts; only the ledger's pages reset after a completed close. */
-export function LedgerStage({ open, home, children }: { open: boolean; home: ReactNode; children: ReactNode }) {
-  const reduced = useReduceMotion();
+export function LedgerStage({ open, home, children, skipClose }: {
+  open: boolean;
+  home: ReactNode;
+  children: ReactNode;
+  /** The destination needs the uncovered, unscaled Home canvas on the first frame. */
+  skipClose?: boolean;
+}) {
+  const reduced = useReduceMotion() || (!open && !!skipClose);
   const screen = useWindowDimensions();
   const [size, setSize] = useState({ width: screen.width, height: screen.height });
   const [closed, setClosed] = useState(!open);
@@ -74,8 +80,8 @@ export function LedgerStage({ open, home, children }: { open: boolean; home: Rea
 
   return (
     <View style={styles.stage} onLayout={({ nativeEvent: { layout } }) => setSize((prev) => prev.width === layout.width && prev.height === layout.height ? prev : { width: layout.width, height: layout.height })}>
-      <Animated.View testID="ledger-home" pointerEvents={open ? "none" : "auto"} aria-hidden={open} accessibilityElementsHidden={open} importantForAccessibility={open ? "no-hide-descendants" : "auto"} style={[StyleSheet.absoluteFill, homeStyle]}><PageInteraction active={!open}>{home}</PageInteraction></Animated.View>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, dimStyle]} />
+      <Animated.View testID="ledger-home" pointerEvents={open ? "none" : "auto"} aria-hidden={open} accessibilityElementsHidden={open} importantForAccessibility={open ? "no-hide-descendants" : "auto"} style={[StyleSheet.absoluteFill, !reduced && homeStyle]}><PageInteraction active={!open}>{home}</PageInteraction></Animated.View>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim, reduced ? styles.hidden : dimStyle]} />
       <Animated.View testID="ledger-book" pointerEvents={visible ? "auto" : "none"} aria-hidden={!open || !readable} accessibilityElementsHidden={!open || !readable} importantForAccessibility={open && readable ? "auto" : "no-hide-descendants"} style={[StyleSheet.absoluteFill, styles.book, !visible && styles.hidden, bookStyle]}>
         <LinearGradient colors={["#3b1a0b", "#5e2d15", "#4a220f"]} locations={[0, .08, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[StyleSheet.absoluteFill, styles.body]} />
         <View pointerEvents="none" style={styles.edges}>{Array.from({ length: 8 }, (_, i) => <View key={i} style={{ width: 1, backgroundColor: i % 2 ? "#cdb88e" : "#efe2c4" }} />)}</View>
