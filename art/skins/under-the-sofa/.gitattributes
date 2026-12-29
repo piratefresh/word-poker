@@ -1,0 +1,2 @@
+# The standalone HTML embeds the scene, captures and fonts. The editable viewer lives under source/.
+index.html -text -diff linguist-generated=true
