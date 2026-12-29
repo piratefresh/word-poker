@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 
 import { MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT } from "./auth-form";
-import { AuthShell, CardNote, Field, FooterLine, GoldButton } from "./auth-shell";
+import { AuthSign, FooterLine, FooterLines, SignField, SignNote, SignSubmit } from "./auth-sign";
 import { RESET_PASSWORD_DEEP_LINK } from "@/constants/links";
 import { authClient } from "@/auth/client/auth-client";
 
@@ -53,32 +53,34 @@ export function ForgotPasswordScreen() {
 
   if (sent) {
     return (
-      <AuthShell
+      <AuthSign
         footer={
-          <FooterLine
-            cta="TRY AGAIN"
-            onPress={() => {
-              setEmail("");
-              setSent(false);
-            }}
-            text="Wrong email?"
-          />
+          <FooterLines>
+            <FooterLine
+              cta="TRY AGAIN"
+              onPress={() => {
+                setEmail("");
+                setSent(false);
+              }}
+              text="Wrong email?"
+            />
+          </FooterLines>
         }
         greeting="Check your email."
         sub={`If ${email.trim()} has an account, we sent it a reset link. It expires in 30 minutes.`}
       >
-        <GoldButton label="BACK TO SIGN IN" onPress={() => router.replace("/sign-in")} />
-      </AuthShell>
+        <SignSubmit label="BACK TO SIGN IN" onPress={() => router.replace("/sign-in")} />
+      </AuthSign>
     );
   }
 
   return (
-    <AuthShell
-      footer={<FooterLine cta="SIGN IN" onPress={() => router.replace("/sign-in")} text="Remembered it?" />}
+    <AuthSign
+      footer={<FooterLines><FooterLine cta="SIGN IN" onPress={() => router.replace("/sign-in")} text="Remembered it?" /></FooterLines>}
       greeting="Forgot your password?"
       sub="Enter your email and we'll send a reset link."
     >
-      <Field
+      <SignField
         autoCapitalize="none"
         autoComplete="email"
         autoCorrect={false}
@@ -93,10 +95,10 @@ export function ForgotPasswordScreen() {
         value={email}
       />
 
-      {error ? <CardNote error>{error}</CardNote> : null}
+      {error ? <SignNote error>{error}</SignNote> : null}
 
-      <GoldButton label="SEND RESET LINK" onPress={submit} pending={pending} pendingLabel="SENDING…" />
-    </AuthShell>
+      <SignSubmit label="SEND RESET LINK" onPress={submit} pending={pending} pendingLabel="SENDING…" />
+    </AuthSign>
   );
 }
 
@@ -163,34 +165,34 @@ export function ResetPasswordScreen() {
 
   if (!token || params.error) {
     return (
-      <AuthShell
-        footer={<FooterLine cta="SIGN IN" onPress={() => router.replace("/sign-in")} text="Remembered it?" />}
+      <AuthSign
+        footer={<FooterLines><FooterLine cta="SIGN IN" onPress={() => router.replace("/sign-in")} text="Remembered it?" /></FooterLines>}
         greeting="That link is spent."
         sub="Reset links expire in 30 minutes and can only be used once."
       >
-        <GoldButton label="REQUEST ANOTHER" onPress={() => router.replace("/forgot-password")} />
-      </AuthShell>
+        <SignSubmit label="REQUEST ANOTHER" onPress={() => router.replace("/forgot-password")} />
+      </AuthSign>
     );
   }
 
   if (done) {
     return (
-      <AuthShell
+      <AuthSign
         greeting="Password updated."
         sub="Every other session on this account is signed out. Take your seat with the new password."
       >
-        <GoldButton label="SIGN IN" onPress={() => router.replace("/sign-in")} />
-      </AuthShell>
+        <SignSubmit label="SIGN IN" onPress={() => router.replace("/sign-in")} />
+      </AuthSign>
     );
   }
 
   return (
-    <AuthShell
-      footer={<FooterLine cta="REQUEST A NEW ONE" onPress={() => router.replace("/forgot-password")} text="Link expired?" />}
+    <AuthSign
+      footer={<FooterLines><FooterLine cta="REQUEST A NEW ONE" onPress={() => router.replace("/forgot-password")} text="Link expired?" /></FooterLines>}
       greeting="Choose a new password."
       sub="Pick something you have not used at this table before."
     >
-      <Field
+      <SignField
         autoComplete="new-password"
         error={passwordError}
         label="New password"
@@ -202,7 +204,7 @@ export function ResetPasswordScreen() {
         secret
         value={password}
       />
-      <Field
+      <SignField
         autoComplete="new-password"
         error={confirmError}
         label="Confirm password"
@@ -215,9 +217,9 @@ export function ResetPasswordScreen() {
         value={confirm}
       />
 
-      {error ? <CardNote error>{error}</CardNote> : null}
+      {error ? <SignNote error>{error}</SignNote> : null}
 
-      <GoldButton label="UPDATE PASSWORD" onPress={submit} pending={pending} pendingLabel="SAVING…" />
-    </AuthShell>
+      <SignSubmit label="UPDATE PASSWORD" onPress={submit} pending={pending} pendingLabel="SAVING…" />
+    </AuthSign>
   );
 }

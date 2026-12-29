@@ -14,6 +14,14 @@ const CSS = `
     caret-color: #3a2210;
     transition: background-color 9999s ease-in-out 0s;
   }
+  #auth-sign input:-webkit-autofill,
+  #auth-sign input:-webkit-autofill:hover,
+  #auth-sign input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #fff6e2;
+    -webkit-box-shadow: 0 0 0px 1000px #100d2c inset;
+    box-shadow: 0 0 0px 1000px #100d2c inset;
+    caret-color: #fff6e2;
+  }
 `;
 
 if (typeof document !== "undefined") {
