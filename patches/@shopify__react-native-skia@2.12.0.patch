@@ -1,0 +1,34 @@
+diff --git a/lib/module/views/SkiaPictureView.web.js b/lib/module/views/SkiaPictureView.web.js
+--- a/lib/module/views/SkiaPictureView.web.js
++++ b/lib/module/views/SkiaPictureView.web.js
+@@ -117,7 +117,9 @@ class WebGLRenderer {
+     }
+     const handle = CanvasKit.GetWebGLContext(canvas);
+     if (!handle) {
+-      throw new Error("Could not create a WebGL context");
++      this.software = true;
++      this.onResize();
++      return;
+     }
+     const entry = known !== null && known !== void 0 ? known : this.trackContext();
+     let grContext = null;
+@@ -213,7 +215,7 @@ class WebGLRenderer {
+     const {
+       canvas
+     } = this;
+-    if (!this.grContext || this.isContextLost()) {
++    if ((!this.grContext && !this.software) || this.isContextLost()) {
+       // Waiting for the context to be restored (the restore path resizes),
+       // or the loss hasn't been announced yet and onContextLost is about to
+       // release everything: either way there is nothing to build on.
+@@ -231,7 +233,9 @@ class WebGLRenderer {
+     }
+     // Reuse the existing WebGL context and GrDirectContext: only the surface
+     // needs to be recreated when the canvas is resized.
+-    const surface = CanvasKit.MakeOnScreenGLSurface(this.grContext, canvas.width, canvas.height, CanvasKit.ColorSpace.SRGB);
++    const surface = this.software
++      ? CanvasKit.MakeSWCanvasSurface(canvas)
++      : CanvasKit.MakeOnScreenGLSurface(this.grContext, canvas.width, canvas.height, CanvasKit.ColorSpace.SRGB);
+     if (!surface) {
+       throw new Error("Could not create surface");
+     }
