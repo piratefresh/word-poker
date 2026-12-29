@@ -21,6 +21,12 @@ const WHOLE_CARD_ART: Readonly<Record<string, number>> = {
   "river-review": require("../../../assets/images/ui/card/power-river-review.webp"),
 };
 
+/** When a whole-card power works, where the painted line leaves it out. */
+const WHOLE_CARD_NOTE: { readonly [Id in PowerUpId]?: string } = {
+  spotlight: "Flop or turn only\nOn your betting turn",
+  river_review: "Works by itself",
+};
+
 /**
  * One power as a card: the gold frame, the power's art, its title on a banner and its one line
  * underneath. Every word on it is the catalog's (`POWER_UPS`), never the card's own, so the draw,
@@ -33,12 +39,13 @@ export function PowerCard({ id, width }: { id: PowerUpId; width: number }) {
   const power = POWER_UPS[id];
   const whole = WHOLE_CARD_ART[power.icon];
   if (whole !== undefined) {
+    const note = WHOLE_CARD_NOTE[id];
     return (
       <View style={{ height: width * POWER_CARD_ASPECT, width }}>
         <Image contentFit="contain" source={whole} style={StyleSheet.absoluteFill} />
-        {id === "spotlight" ? (
+        {note !== undefined ? (
           <Text style={[styles.windowNote, { fontSize: width * 0.06, lineHeight: width * 0.075 }]}>
-            Flop or turn only{"\n"}On your betting turn
+            {note}
           </Text>
         ) : null}
       </View>
@@ -122,10 +129,11 @@ export function powerCardLabel(id: PowerUpId): string {
 const styles = StyleSheet.create({
   windowNote: {
     backgroundColor: palette.felt800,
-    bottom: "7%",
+    bottom: "4.5%",
     color: colors.goldHi,
     fontFamily: fonts.sansBold,
     left: "12%",
+    position: "absolute",
     right: "12%",
     textAlign: "center",
   },

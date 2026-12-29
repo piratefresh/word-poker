@@ -108,6 +108,7 @@ export function PowerDrawReveal({
     key: string;
     offers: readonly PowerUpId[];
     endsAtMs: number;
+    untimed: boolean;
   } | null>(null);
   // The card the hero tapped, ahead of the table's answer: a second tap lands on nothing.
   const [tapped, setTapped] = useState<PowerUpId | null>(null);
@@ -122,7 +123,7 @@ export function PowerDrawReveal({
 
   // A new draw on the felt — the next hand's — replaces whatever the last one left behind.
   if (draw !== null && shown?.key !== drawKey(draw)) {
-    setShown({ key: drawKey(draw), offers: draw.offers, endsAtMs: draw.endsAtMs });
+    setShown({ key: drawKey(draw), offers: draw.offers, endsAtMs: draw.endsAtMs, untimed: draw.untimed === true });
     setTapped(null);
     setHovered(null);
     setZoomed(null);
@@ -164,13 +165,19 @@ export function PowerDrawReveal({
     return () => clearTimeout(timer);
   }, [noting, key]);
 
-  // The window is announced once, when it opens: what to do, and how long there is to do it.
+  // The window is announced once, when it opens: what to do, and how long there is to do it
+  // when there is a clock.
   const opensEndingAtMs = shown?.endsAtMs ?? null;
+  const untimed = shown?.untimed === true;
   useEffect(() => {
     if (opensEndingAtMs === null) return;
+    if (untimed) {
+      AccessibilityInfo.announceForAccessibility("Pick a power. Take your time.");
+      return;
+    }
     const seconds = Math.max(0, Math.round((opensEndingAtMs - Date.now()) / 1_000));
     AccessibilityInfo.announceForAccessibility(`Pick a power, ${seconds} seconds`);
-  }, [opensEndingAtMs]);
+  }, [opensEndingAtMs, untimed]);
 
   if (shown === null || key === null) return null;
   if (closed && exited) {

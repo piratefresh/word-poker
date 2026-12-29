@@ -198,6 +198,7 @@ export class AuthoritativeGame {
         turnDurationMs: this.options.turnDurationMs,
         autoSubmitDrafts: state.autoSubmitDrafts,
         powerUpDeal: this.options.powerUps.deal,
+        ...(dealt.powers === undefined ? {} : { powerDrawMs: dealt.powers.drawMs }),
       },
       // `startHand` posts the blinds before it returns, so the stack a seat brought is the one
       // it holds plus what it has already committed (the same read a replay reconstructs from).

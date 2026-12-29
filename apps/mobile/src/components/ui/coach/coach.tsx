@@ -147,6 +147,8 @@ export function CoachProvider({
   const [container, setContainer] = useState<Size | null>(null);
   const [anchor, setAnchor] = useState<{ id: string; rect: Rect } | null>(null);
   const [cardHeight, setCardHeight] = useState<number | null>(null);
+  // The step's control when it is not on screen: a hand reaches streets that draw fewer controls.
+  const [absent, setAbsent] = useState<string | null>(null);
 
   const register = useCallback((id: string, view: View | null, previous?: View | null) => {
     const stack = (targets.current.get(id) ?? []).filter(
@@ -171,6 +173,7 @@ export function CoachProvider({
     if (targetId === undefined) return;
     const target = targets.current.get(targetId)?.at(-1);
     const host = root.current;
+    setAbsent(target === undefined ? targetId : null);
     if (target === undefined || host === null) return;
     host.measureInWindow((rootX, rootY) => {
       target.measureInWindow((x, y, width, height) => {
@@ -179,8 +182,11 @@ export function CoachProvider({
     });
   }, [targetId, tick, window.width, window.height]);
 
-  const rect = targetId !== undefined && anchor?.id === targetId ? anchor.rect : null;
-  const waiting = targetId !== undefined && rect === null;
+  // The helper tour runs over any table, so a step whose control is missing is read centered. A
+  // lesson keeps waiting: its controls are on their way.
+  const untargeted = tour?.kind === "helper" && targetId !== undefined && absent === targetId;
+  const rect = targetId !== undefined && !untargeted && anchor?.id === targetId ? anchor.rect : null;
+  const waiting = targetId !== undefined && !untargeted && rect === null;
   const placement =
     step !== undefined && container !== null && cardHeight !== null && !waiting
       ? placeCoachCard({ target: rect, container, cardHeight, side: step.side ?? "top" })

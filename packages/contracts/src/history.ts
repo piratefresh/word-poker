@@ -35,6 +35,8 @@ export interface HandRecordConfig {
   readonly turnDurationMs: number;
   readonly autoSubmitDrafts: boolean;
   readonly powerUpDeal: PowerUpDealMode;
+  /** How long the Power Draw stayed open for picks. Absent on hands saved while it was always 10 seconds. */
+  readonly powerDrawMs?: number;
 }
 
 export interface HandRecordAction {
@@ -175,6 +177,8 @@ export function isHandRecord(value: unknown): value is HandRecord {
       !integer(value.config.bigBlind) || value.config.bigBlind < value.config.smallBlind ||
       !integer(value.config.turnDurationMs, HAND_RECORD_MAX_DURATION_MS) || value.config.turnDurationMs === 0 ||
       typeof value.config.autoSubmitDrafts !== "boolean" || !isPowerUpDealMode(value.config.powerUpDeal)) return false;
+  if (value.config.powerDrawMs !== undefined &&
+      (!integer(value.config.powerDrawMs, HAND_RECORD_MAX_DURATION_MS) || value.config.powerDrawMs === 0)) return false;
   if (value.config.tableName !== undefined && !text(value.config.tableName, 64)) return false;
   if (!Array.isArray(value.seats) || value.seats.length < MIN_SEATS || value.seats.length > MAX_SEATS ||
       !integer(value.dealerSeat, value.seats.length - 1)) return false;

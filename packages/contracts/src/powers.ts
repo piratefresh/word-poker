@@ -129,7 +129,7 @@ export const POWER_UPS: { readonly [Id in PowerUpId]: PowerUpDefinition<Id> } = 
   river_review: {
     id: "river_review",
     title: "River Review",
-    description: "After the hand, see the 3 best words you could have played.",
+    description: "Works by itself: after the hand, see the 3 best words you could have played.",
     receives: "a review",
     tag: "REVIEW",
     icon: "river-review",
@@ -196,8 +196,8 @@ export function isPowerUpId(value: unknown): value is PowerUpId {
 /** How many powers a Wild table's Power Draw offers each seat (§44): every power in its pool. */
 export const POWER_DRAW_OFFER_COUNT = WILD_POWER_UP_IDS.length;
 
-/** The Power Draw's shared clock (§44): a constant to tune after playtests. */
-export const POWER_DRAW_MS = 10_000;
+/** The Power Draw's shared clock online (§44): a constant to tune after playtests. Offline draws have none. */
+export const POWER_DRAW_MS = 20_000;
 
 /**
  * Every way a power action can be refused (§44): the Power Draw's four, then using a held power's.

@@ -14,8 +14,8 @@ gesture that committed it, so CHECK, CALL, BET and RAISE have nowhere else to co
 that own the table's clock advance it `duration.cpuBeat` at a time.
 
 At a Wild table (`/offline?powers=wild`, §44) the Power Draw opens on every deal and holds the
-table: nobody is on the clock, so no bot beat runs until the hero picks or `POWER_DRAW_MS` runs
-out. A power used on a street rides beside that street's action in `seatActions`, and the power
+table: nobody is on the clock, so no bot beat runs until the hero picks. The offline draw has no
+clock to speak of (`NO_CLOCK_MS`) and the felt shows no countdown for it. A power used on a street rides beside that street's action in `seatActions`, and the power
 UI reads the adapter's `powers` (`PowerView`, `lib/power-view.ts`) — the shape the online adapter
 will fill too. Whether a power can be used is the engine's `canUsePower`, never the felt's.
 Using it runs through `components/powers`: `PowerHeldChip` sits just left of the hero seat on the

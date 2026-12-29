@@ -48,6 +48,9 @@ import { reduce, startHand, type OfflineState } from "./offline";
  */
 export const RULES_VERSION = "1";
 
+/** The Power Draw's clock when records did not carry it: every hand saved then was dealt with 10 seconds. */
+const UNRECORDED_DRAW_MS = 10_000;
+
 /** Why a replay stopped: which pin or entry refused, in the record's own terms. */
 export type ReplayRefusalKind =
   /** The record was played under rules this engine cannot re-verify. */
@@ -168,7 +171,7 @@ export function replayHand(record: HandRecord, dictionary: Dictionary): ReplayOu
       stacks: record.seats.map((seat) => ({ playerId: seat.playerId, stack: seat.initialStack })),
       dealerSeat: record.dealerSeat,
       turnDurationMs: record.config.turnDurationMs,
-      powerUps: { deal: record.config.powerUpDeal },
+      powerUps: { deal: record.config.powerUpDeal, drawMs: record.config.powerDrawMs ?? UNRECORDED_DRAW_MS },
       sitOut: record.seats.filter((seat) => seat.sittingOut === true).map((seat) => seat.playerId),
     });
     // `startHand` names every hand it deals hand 1; §21.3/§25's draw streams key to

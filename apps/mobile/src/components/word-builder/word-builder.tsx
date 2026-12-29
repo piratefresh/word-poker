@@ -8,7 +8,7 @@ import type {
 import { WORD_CHECKS_PER_HAND } from "@wordpoker/contracts";
 import { COMMUNITY_TILE_COUNT, PRIVATE_TILES_PER_PLAYER } from "@wordpoker/game-rules";
 import type { JSX, ReactNode } from "react";
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
   AccessibilityInfo,
   Modal,
@@ -337,6 +337,14 @@ export function WordHand({
 }): JSX.Element {
   const { strip, held, live, sortable, toggle, reorder, pickTile, swapFlip, draft } =
     useWordBuilderScope();
+  // A blank still waiting for its letter, once its swap has turned over (§44): nothing else says
+  // that the "?" is tapped to name it.
+  const blankWaits =
+    live && swapFlip?.revealed !== false &&
+    strip.some(({ tile }) => "blank" in tile && !held.has(tile.id));
+  useEffect(() => {
+    if (blankWaits) AccessibilityInfo.announceForAccessibility(BLANK_HINT);
+  }, [blankWaits]);
   const bonus = draft.word.length === 0 ? 0 : (draft.score?.fullRackBonus ?? 0);
   // On its side the tray is one row with the controls beside the tiles, so the strip is handed
   // the room for seven tiles 5 apart rather than the row's width; its end insets hang outside.
@@ -404,6 +412,12 @@ export function WordHand({
             </Text>
           </View>
         )}
+        {/* The bonus takes all seven tiles, so the two never share the corner. */}
+        {blankWaits ? (
+          <View pointerEvents="none" style={styles.rackBonusPill} testID="word-builder-blank-hint">
+            <Text style={styles.blankHint}>{BLANK_HINT}</Text>
+          </View>
+        ) : null}
         {landscape ? (
           <>
             {actions == null ? null : (
@@ -566,6 +580,8 @@ function BlankKeyboard({ entry }: { entry: StripEntry }): JSX.Element {
   );
 }
 
+/** What a rack holding an unnamed blank says. */
+const BLANK_HINT = "Tap ? to choose its letter";
 /** The tiles a seat can play: its private tiles and the whole board (§7). */
 const WORD_PLACES = PRIVATE_TILES_PER_PLAYER + COMMUNITY_TILE_COUNT;
 /** The gap between tiles on a phone on its side. */

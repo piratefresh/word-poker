@@ -16,7 +16,9 @@ import {
 import { authClient } from "@/auth/client/auth-client";
 import { PowerDrawReveal, PowerHeldChip, PowerUsePrompt, PowerUsedCard, swapFlipOf, usePowerTargeting } from "@/components/powers";
 import { FREE_PLAY, PHASE_LABEL } from "@/components/hud";
+import { HELPER_TOUR } from "@/components/onboarding/tours";
 import { GameScreen } from "@/components/screens/game/game-screen";
+import { CoachProvider, useCoachTour } from "@/components/ui/coach";
 import { WordBuilder, WordCheckButton, WordHand, WordShuffleButton } from "@/components/word-builder";
 import { randomSeed } from "@/features/offline/offline-seed";
 import { useOfflineGame } from "@/features/offline/use-offline-game";
@@ -68,6 +70,8 @@ export function StoryTable({ map, node, dictionary, onLeave }: StoryTableProps):
   const power = usePowerTargeting({ held: powers?.held, onUse: offline.usePower, opponents });
   const flip = swapFlipOf(powers?.swap, power.discarded);
   const ownCardShowing = powers?.used.some((notice) => notice.mine) ?? false;
+  // The HUD's "How to play", as at every other table.
+  const help = useCoachTour("helper", HELPER_TOUR);
 
   // The run hears about each settled hand once: a boss replay deals a fresh one.
   const [verdict, setVerdict] = useState<RecordedHand | null>(null);
@@ -188,7 +192,7 @@ export function StoryTable({ map, node, dictionary, onLeave }: StoryTableProps):
       onPickTile={power.ownPick}
       swapFlip={flip === null ? null : { ...flip, revealed: !ownCardShowing }}
     >
-      <View style={styles.table}>
+      <CoachProvider style={styles.table} tour={help.tour}>
         <GameScreen
           backdrop={<StoryRoom map={map} room={node.room} />}
           balance={FREE_PLAY}
@@ -206,6 +210,7 @@ export function StoryTable({ map, node, dictionary, onLeave }: StoryTableProps):
           onCheckOrCall={offline.primary}
           onChipFlightEnd={offline.endChipFlight}
           onFold={offline.fold}
+          onHelp={help.open}
           onRaise={offline.wager}
           hidePot={powers?.draw != null}
           modal={powers === null ? null : <PowerDrawReveal draw={powers.draw} held={powers.held?.id ?? null} onPick={offline.pickPower} />}
@@ -237,7 +242,7 @@ export function StoryTable({ map, node, dictionary, onLeave }: StoryTableProps):
             />
           }
         />
-      </View>
+      </CoachProvider>
       {game.phase === "payout" && results !== null && verdict !== null ? (
         <StoryVerdict
           map={map}

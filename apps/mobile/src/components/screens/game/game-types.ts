@@ -120,6 +120,8 @@ export interface GameScreenState {
   secondsRemaining: number;
   /** Server submission deadline mapped onto this device's clock, including after reconnect. */
   turnEndsAtMs?: number;
+  /** Nothing is running out right now, so no countdown is drawn. */
+  untimed?: boolean;
   seatCount: SeatCount;
   players: readonly (GamePlayer | null)[];
   /** Every chip in the middle: the seats' committed-this-hand, pots layered or not. */

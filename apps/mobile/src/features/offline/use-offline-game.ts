@@ -83,6 +83,9 @@ import type { PowerView } from "@/features/table/power-view";
 /** The hero always sits in this seat; the bots fill the rest. */
 const HERO_ID: PlayerId = "hero";
 
+/** A clock nobody waits out: a day is longer than anyone takes over a story hand or a Power Draw. */
+export const NO_CLOCK_MS = 24 * 60 * 60 * 1000;
+
 /**
  * The slice's roster. Names are fixed: there is no lobby and nobody to invite yet.
  *
@@ -699,8 +702,8 @@ export function useOfflineGame({
 
   // §44's Power Draw holds the table: nobody is on the clock while it is open, so neither the
   // betting beat nor the hero's turn clock runs; after the hero picks, CPUs pick on their beats.
-  // Pre-flop's first turn arms when the draw closes. Its
-  // own clock is the table's too — a hero who never picks keeps the first offer when it runs out.
+  // Pre-flop's first turn arms when the draw closes. Its clock (`NO_CLOCK_MS`) is one no player
+  // waits out; a table left for longer than that keeps the first offer.
   const drawOpen = state.powers?.draw.status === "open";
   useEffect(() => {
     if (held || !drawOpen) return;
@@ -884,7 +887,7 @@ function powerViewOf(
   return {
     draw:
       powers.draw.status === "open" && slot !== undefined
-        ? { offers: slot.offers, endsAtMs: powers.draw.endsAtMs, picked: slot.picked }
+        ? { offers: slot.offers, endsAtMs: powers.draw.endsAtMs, untimed: true, picked: slot.picked }
         : null,
     held:
       held === undefined
@@ -937,7 +940,7 @@ function openTable({
     // Unless the table carries stacks, every hand deals every seat the tray's STARTING CHIPS again.
     restack: !carryStacks,
     turnDurationMs,
-    ...(powerUps === "choose3" ? { powerUps: { deal: "choose3" } } : {}),
+    ...(powerUps === "choose3" ? { powerUps: { deal: "choose3", drawMs: NO_CLOCK_MS } } : {}),
   });
 }
 
@@ -1195,6 +1198,8 @@ function perspectiveOf(
     dealerIndex: state.dealerSeat,
     heroToAct: heroIndex >= 0 && state.toActIndex === heroIndex,
     powerDraw: state.powers?.draw.status === "open",
+    // Nobody is waiting on the hero here, so its draw shows no countdown (§44, Offline Play).
+    powerDrawUntimed: true,
     turnDurationMs: state.turnDurationMs,
     round: state.betting,
     blinds: { smallBlind: state.stakes.smallBlind, bigBlind: state.stakes.bigBlind },

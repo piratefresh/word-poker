@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 
 import type { BalanceView } from "@/components/hud";
@@ -12,7 +12,10 @@ let mockBalance: BalanceView;
 // The felt, the rack and the results are their own suites'; this one is when the felt says a seat
 // is out of chips, so the screen stands in as its rack or waiting row.
 jest.mock("@/components/screens/game/game-screen", () => ({
-  GameScreen: ({ rack, waiting }: { rack?: ReactNode; waiting?: { controls: ReactNode } }) => waiting?.controls ?? rack,
+  GameScreen: ({ rack, waiting, onHelp }: { rack?: ReactNode; waiting?: { controls: ReactNode }; onHelp?: () => void }) => {
+    const { Pressable } = jest.requireActual<typeof import("react-native")>("react-native");
+    return <>{waiting?.controls ?? rack}<Pressable onPress={onHelp} testID="hud-help-button" /></>;
+  },
 }));
 jest.mock("@/components/word-builder", () => ({
   WordBuilder: ({ children }: { children: ReactNode }) => children,
@@ -62,6 +65,22 @@ function online(over: Partial<OnlineGame>): Partial<OnlineGame> {
 }
 
 const felt = () => render(<OnlineFelt dictionary={{} as never} onLeave={jest.fn()} room={{} as never} />);
+
+test.each([
+  ["in a hand", {}],
+  ["in the waiting room", { waiting: SEATED }],
+])("How to play opens the controls tour %s, and closes again (STO-1419)", async (_where, over) => {
+  mockBalance = { state: "ready", amount: 100 };
+  mockGame = online(over);
+  const view = await felt();
+  const hidden = { includeHiddenElements: true };
+  expect(view.queryByText("Community letters", hidden)).toBeNull();
+
+  await fireEvent.press(view.getByTestId("hud-help-button"));
+  expect(view.getByText("Community letters", hidden)).toBeTruthy();
+  await fireEvent.press(view.getByTestId("coach-close", hidden));
+  expect(view.queryByText("Community letters", hidden)).toBeNull();
+});
 
 describe("OnlineFelt — out of chips (STO-1329)", () => {
   const store = process.env.EXPO_PUBLIC_COIN_STORE;

@@ -48,6 +48,8 @@ export interface PowerView {
   readonly draw: {
     readonly offers: readonly PowerUpId[];
     readonly endsAtMs: number;
+    /** Nobody is waiting on the hero, so the draw stays open until it picks and says no time. */
+    readonly untimed?: boolean;
     readonly picked: PowerUpId | null;
   } | null;
   /**

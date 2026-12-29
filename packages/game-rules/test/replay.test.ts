@@ -152,6 +152,7 @@ function toRecord(hand: RecordedHand): HandRecord {
       turnDurationMs: initial.turnDurationMs,
       autoSubmitDrafts: initial.autoSubmitDrafts,
       powerUpDeal: initial.powers === undefined ? "off" : "choose3",
+      ...(initial.powers === undefined ? {} : { powerDrawMs: initial.powers.drawMs }),
     },
     seats: initial.seats.map((seat) => ({
       playerId: seat.id,

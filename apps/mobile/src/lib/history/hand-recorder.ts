@@ -41,6 +41,7 @@ export class OfflineHandRecorder {
         tableName: next.powers ? "Offline · Wild Power" : "Offline · Normal",
         ...next.stakes, turnDurationMs: next.turnDurationMs,
         autoSubmitDrafts: next.autoSubmitDrafts, powerUpDeal: next.powers ? "choose3" : "off",
+        ...(next.powers === undefined ? {} : { powerDrawMs: next.powers.drawMs }),
       },
       seats: this.dealt.seats.map((seat) => ({
         playerId: seat.id, userId: seat.id === "hero" ? this.ownerId : null,

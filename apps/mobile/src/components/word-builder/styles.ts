@@ -162,6 +162,7 @@ export const styles = StyleSheet.create({
   coinDim: { backgroundColor: colors.surface },
   coinText: { ...type.numeric, color: colors.onGold, fontSize: fontSize.title },
   rackBonus: { ...type.label, color: colors.onGold },
+  blankHint: { color: colors.onGold, fontFamily: fonts.sansBold, fontSize: type.label.fontSize },
   // A pill hung off the tray's top-right corner, half over its edge.
   rackBonusPill: {
     backgroundColor: colors.gold,

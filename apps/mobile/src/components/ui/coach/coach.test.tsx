@@ -110,6 +110,36 @@ describe("CoachProvider", () => {
   });
 });
 
+describe("a step whose control is not on screen", () => {
+  const card = (kind: "coach" | "helper") =>
+    render(
+      <CoachProvider tour={{ kind, steps: STEPS, index: 1, onClose: jest.fn() }}>
+        <Text>felt</Text>
+      </CoachProvider>,
+    );
+  // The hidden card is the one still waiting to be placed.
+  const settle = async () => {
+    const root = screen.root!;
+    await fireEvent(root, "layout", { nativeEvent: { layout: { width: 390, height: 800, x: 0, y: 0 } } });
+    await fireEvent(screen.getByText("Actions", { includeHiddenElements: true }), "layout", {
+      nativeEvent: { layout: { width: 340, height: 200, x: 0, y: 0 } },
+    });
+  };
+
+  it("is read centered in the helper tour, so it can always be closed", async () => {
+    await card("helper");
+    await settle();
+    expect(screen.getByText("Actions")).toBeVisible();
+    expect(screen.queryByTestId("coach-shade")).toBeNull();
+  });
+
+  it("waits for its control in a lesson", async () => {
+    await card("coach");
+    await settle();
+    expect(screen.getByText("Actions", { includeHiddenElements: true })).not.toBeVisible();
+  });
+});
+
 describe("useCoachTour", () => {
   it("opens at the first step, steps forward and back, and closes past the last", async () => {
     const { result } = await renderHook(() => useCoachTour("helper", STEPS));

@@ -32,8 +32,9 @@ Blinds → Deal → **Power Draw** → Pre-Flop → Flop → Turn → River → 
   betting turn (§15) — and its turn clock — starts when the draw closes.
 - Every seat in the hand draws at the same time. Each is offered **every power** in the
   room's pool and **keeps 1**.
-- The draw has its own clock: **10 seconds**, shared by every seat. It closes as soon as every
-  seat has picked, without waiting the clock out.
+- Online, the draw has its own clock: **20 seconds**, shared by every seat. It closes as soon as
+  every seat has picked, without waiting the clock out. An offline draw has no clock (see Offline
+  Play).
 - A seat that has not picked when the clock runs out keeps the **first** power it was offered,
   and is told: "Time's up. You got Vowel Magnet."
 - Every power in the pool is offered, so the weights only set the order of the offers; the first
@@ -108,6 +109,7 @@ and Spotlight's double counts. Its own tiles are drawn gold and the table's crea
 highlighted.
 
 - Private: only the holder sees it, with the hand's results. Nothing carries into the next hand.
+- It works by itself: the card says so, and so does a tap on the held power.
 - The power reads **Used** once the hand has paid out. It has no activation window, and a use is
   refused.
 - CPU seats may keep it, and never see anything. Blank tiles are not searched (a blank scores 0).
@@ -154,9 +156,9 @@ These rules hold for every power in the Swap a Private Tile family:
 ## Offline Play
 
 At an offline Wild table, every seat dealt in draws and holds a power, including CPU and all-in
-seats (§13). After the player picks, CPUs choose in seat order, one pick per CPU beat. Until
-every seat picks or the shared draw clock runs out, nobody is on the betting clock. The timeout
-preserves existing picks and keeps the first offer for each seat still choosing.
+seats (§13). After the player picks, CPUs choose in seat order, one pick per CPU beat. Nobody is
+waiting on the player, so the draw stays open until they pick and shows no countdown; nobody is on
+the betting clock until every seat has picked.
 
 CPU choices are seeded and use only their own tiles, the revealed board and public betting
 state. They weigh their offers by rack fit and personality, then may use their held power on
@@ -168,6 +170,6 @@ same visibility rules as the player's; CPU offers, held powers and swap results 
 
 ## Open Questions
 
-- Whether the draw keeps its own 10-second clock or reuses the betting turn clock.
+- Whether the online draw keeps its own 20-second clock or reuses the betting turn clock.
 - Whether a held power should show face-down on the nameplate once deal modes exist in which
   holding one is information (Sparse, §40).

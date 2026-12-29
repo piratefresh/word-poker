@@ -182,6 +182,10 @@ describe("heroView — the action row", () => {
     expect(drawing.betting).toMatchObject({ canFold: false, canCheck: false, canBet: false, canAllIn: false });
     expect(drawing.players[0]?.status).toBe("waiting");
     expect(drawing.secondsRemaining).toBe(POWER_DRAW_MS / 1_000);
+    expect(drawing.untimed).toBeUndefined();
+    // Offline nobody is waiting on the hero: no countdown, until the betting clock starts.
+    expect(heroView(perspective({ powerDraw: true, powerDrawUntimed: true }), LOCAL).game.untimed).toBe(true);
+    expect(heroView(perspective({ powerDraw: false, powerDrawUntimed: true }), LOCAL).game.untimed).toBeUndefined();
     // A turn of its own, so the HUD restarts its countdown on the betting clock when it closes.
     expect(drawing.id).not.toBe(betting.id);
   });
