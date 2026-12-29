@@ -66,6 +66,12 @@ const WALL_Z = 0.01;
 const RACK_CLEAR = 31;
 /** Row pitch at the stack's middle. Perspective takes a few percent off its far end, and 48 dp is the floor. */
 const MIN_PITCH = 52;
+/** Two rows of pairs are wider, so perspective takes more off their pitch, and they hang lower to clear the avatar. */
+const PAIRS = { width: 284, pitch: 53, rackClear: 26 };
+/** Clear space between the sign and the top board. */
+const SIGN_CLEAR = 8;
+/** Row heights on a compact street. */
+const COMPACT_ROWS = [48, 44, 44];
 const LIP = 5;
 /** Steps across half of the stack. */
 const STEPS = 4;
@@ -111,7 +117,7 @@ export function wallPlane({ view, art }: Pick<HomeStreet, "view" | "art">): Matr
 }
 
 export function homeBoards(street: HomeStreet, rackTop: number, tutorialDone: boolean) {
-  const { compact, view } = street;
+  const { compact, sign, view } = street;
   const wall = wallPlane(street);
   const screen = invert(wall);
   const edge = apply(wall, TOWER, MID_WALL)[0];
@@ -120,20 +126,24 @@ export function homeBoards(street: HomeStreet, rackTop: number, tutorialDone: bo
   const inBay = view === "landscape" && !compact && bay > BAY_SPILL + 8;
   const from = inBay ? bay : 0;
   const to = inBay ? apply(wall, BAY[1], MID_WALL)[0] : edge;
-  const room = compact ? Math.min(232, edge - 70) : inBay ? to - from + 2 * BAY_SPILL : Math.min(300, to - from - 20);
+  const stackHeight = (heights: number[], gap: number) => heights.reduce((sum, height) => sum + height + gap, -gap);
+  const compactGap = MIN_PITCH - COMPACT_ROWS[1];
+  // A phone's browser bars can leave a sideways page no room for three rows under the sign.
+  const pairs = compact && rackTop - RACK_CLEAR - stackHeight(COMPACT_ROWS, compactGap) < sign.top + sign.height + SIGN_CLEAR;
+  const room = pairs ? Math.min(PAIRS.width, edge - 30) : compact ? Math.min(232, edge - 70) : inBay ? to - from + 2 * BAY_SPILL : Math.min(300, to - from - 20);
   const centreX = compact ? edge - 13 - room / 2 : (from + to) / 2;
   const roof = apply(wall, apply(screen, centreX, 0)[0], ROOF)[1];
 
   // Sized for all four boards even once Tutorial has gone, so the others don't change under it.
   const fit = (rackTop - RACK_CLEAR - roof) / (58 + 48 * 3 + 11 * 3 + 18);
   const k = compact ? 0.88 : Math.min(1.42, room / 188, fit);
-  const width = Math.min(room, 240 * k);
+  const width = pairs ? room : Math.min(room, 240 * k);
   const last: BoardKey[] = tutorialDone ? ["solo"] : ["solo", "tutorial"];
-  const rows: BoardKey[][] = compact ? [["online"], ["friend"], last] : [["online"], ["friend"], ...last.map((key) => [key])];
-  const heights = rows.map((_, i) => (compact ? (i ? 44 : 48) : (i ? 48 : 58) * k));
-  const gap = Math.max(compact ? 0 : 11 * k, MIN_PITCH - heights[1]);
-  const total = heights.reduce((sum, height) => sum + height + gap, -gap);
-  const top = compact ? Math.min(roof + 7, rackTop - RACK_CLEAR - total) : roof + 18 * k;
+  const rows: BoardKey[][] = pairs ? [["online", "friend"], last] : compact ? [["online"], ["friend"], last] : [["online"], ["friend"], ...last.map((key) => [key])];
+  const heights = rows.map((_, i) => (compact ? COMPACT_ROWS[i] : (i ? 48 : 58) * k));
+  const gap = pairs ? PAIRS.pitch - COMPACT_ROWS[1] : compact ? compactGap : Math.max(11 * k, MIN_PITCH - heights[1]);
+  const total = stackHeight(heights, gap);
+  const top = compact ? Math.min(roof + 7, rackTop - (pairs ? PAIRS.rackClear : RACK_CLEAR) - total) : roof + 18 * k;
 
   // One local pixel is one screen pixel up the wall at the middle of the stack.
   const [wallX, wallY] = apply(screen, centreX, top + total / 2);

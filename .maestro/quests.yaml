@@ -25,4 +25,5 @@ tags: [web, quests]
     direction: UP
 - tapOn:
     id: "quests-back"
-- assertVisible: "Offline"
+- assertVisible:
+    id: "home-slab-online"

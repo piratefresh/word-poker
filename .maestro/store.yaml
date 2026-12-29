@@ -30,7 +30,8 @@ tags: [web, store]
 - takeScreenshot: store-tiles
 - tapOn:
     id: "tab-home"
-- assertVisible: "Offline"
+- assertVisible:
+    id: "home-slab-online"
 - tapOn:
     id: "Wallet, [0-9,]+ coins"
 - extendedWaitUntil:
@@ -39,4 +40,5 @@ tags: [web, store]
     timeout: 30000
 - tapOn:
     id: "tab-home"
-- assertVisible: "Offline"
+- assertVisible:
+    id: "home-slab-online"

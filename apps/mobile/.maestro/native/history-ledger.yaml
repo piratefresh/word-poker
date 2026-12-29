@@ -28,4 +28,5 @@ tags:
     id: "history-back-sessions"
 - tapOn:
     id: "tab-home"
-- assertVisible: "Offline"
+- assertVisible:
+    id: "home-slab-online"

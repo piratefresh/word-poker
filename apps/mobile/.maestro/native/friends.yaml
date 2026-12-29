@@ -21,5 +21,6 @@ tags: [native, friends]
       id: "friends-board"
     timeout: 10000
 - extendedWaitUntil:
-    visible: "Offline"
+    visible:
+      id: "home-slab-online"
     timeout: 10000

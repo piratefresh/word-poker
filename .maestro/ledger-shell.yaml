@@ -29,5 +29,6 @@ tags:
 - tapOn:
     id: "tab-home"
 - extendedWaitUntil:
-    visible: "Offline"
+    visible:
+      id: "home-slab-online"
     timeout: 5000

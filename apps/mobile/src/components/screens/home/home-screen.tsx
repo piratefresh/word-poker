@@ -62,6 +62,9 @@ const INTERIOR = "#c98a4b";
 const SKY_RISE_MS = 1_100;
 /** A notice's widest, at a scale of one. */
 const NOTICE_WIDTH = 420;
+/** A one-line notice's height, and the header's avatar, at a scale of one. */
+const NOTICE_HEIGHT = 44;
+const AVATAR = 44;
 
 type Variant = ModeVariant & { params?: { powers: "wild" } };
 
@@ -221,7 +224,14 @@ export function HomeScreen() {
   };
 
   const stack = homeBoards(street, rackTop, tutorialDone);
-  const slot = noticeSlot(street, { avatarBottom, boardsTop: stack.top, left, right, width: NOTICE_WIDTH * uiScale });
+  const slot = noticeSlot(street, {
+    avatar: { right: left + AVATAR * uiScale, bottom: avatarBottom },
+    boardsTop: stack.top,
+    minHeight: NOTICE_HEIGHT * uiScale,
+    left,
+    right,
+    width: NOTICE_WIDTH * uiScale,
+  });
   // One at a time: the gap has no room for more. Verifying waits for the ones a tap clears.
   const notice = streakBanner ? (
     <RewardNotice

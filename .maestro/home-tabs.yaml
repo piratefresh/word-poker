@@ -24,7 +24,8 @@ tags:
     timeout: 30000
 - tapOn:
     id: "tab-home"
-- assertVisible: "Offline"
+- assertVisible:
+    id: "home-slab-online"
 # Direct links must land inside the same tab bar.
 - openLink: "${typeof WEB_URL === 'undefined' ? 'http://localhost:8081' : WEB_URL}/friends"
 - extendedWaitUntil:
@@ -33,7 +34,8 @@ tags:
     timeout: 30000
 - tapOn:
     id: "tab-home"
-- assertVisible: "Offline"
+- assertVisible:
+    id: "home-slab-online"
 - openLink: "${typeof WEB_URL === 'undefined' ? 'http://localhost:8081' : WEB_URL}/history"
 - extendedWaitUntil:
     visible:
@@ -41,4 +43,5 @@ tags:
     timeout: 30000
 - tapOn:
     id: "tab-home"
-- assertVisible: "Offline"
+- assertVisible:
+    id: "home-slab-online"
