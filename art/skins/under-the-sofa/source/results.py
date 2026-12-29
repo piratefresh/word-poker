@@ -10,6 +10,10 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build import HERE, TABLE, WORK, bake_settings, find, key, label, material, one, parts, remove_tree
 
+# The hand rig holds its parked pose from 219 onward, whoever won.
+LOSS_FRAME, WIN_FRAME = 219, 220
+OUTCOMES = ((LOSS_FRAME, "loss"), (WIN_FRAME, "win"))
+
 
 def rounded(x, y, w, h, r, steps=8):
     r = min(r, w/2, h/2)
@@ -155,7 +159,7 @@ class Spread(Workshop):
             ("Skirting", 0.48, 1.24, 370, 530, 3.7, (1, 0.45, 0.19)),
         ]:
             self.light(name, self.p(x*self.w, y*self.edge, z), power, size, tint)
-        self.s.frame_set(117)
+        self.s.frame_set(LOSS_FRAME)
 
     def stage(self):
         w, c, h = self.w, self.w / 2, self.edge
@@ -181,7 +185,7 @@ class Spread(Workshop):
                 x = c + (109+7*k)*j
                 self.cord("Rail stitch", [(x, 23), (x+3*j, 23)], 0.54, 19, self.rose)
         # The folds of the card change neither the app's pots nor the card rectangles.
-        for f, outcome in [(117, "loss"), (219, "win")]:
+        for f, outcome in OUTCOMES:
             meta = geometry(self.name, outcome)
             plate = next(o["plate"] for o in meta["cards"] if "plate" in o)
             x, y, dx, dy = (plate[k] for k in ("x", "y", "width", "height"))
@@ -190,12 +194,13 @@ class Spread(Workshop):
                                    1.05, 4, self.gold, True))
             for j in (0, 1):
                 q = x + (dx + 13 if j else -13)
-                if self.wide and not j:
+                # In portrait the folded ears flank Jay's plate.
+                if (self.wide and not j) or (not self.wide and outcome == "loss"):
                     continue
                 for offset, r in ((-14, 2.3), (0, 5.8), (14, 2.3)):
                     marks.append(self.jewel(q, y+dy/2+offset, r, 4.2, self.gold))
             for ob in marks:
-                for at in (117, 219):
+                for at, _ in OUTCOMES:
                     ob.hide_render = ob.hide_viewport = at != f
                     key(ob, at, "hide_render", "hide_viewport")
         self.props()
@@ -235,16 +240,8 @@ class Spread(Workshop):
             place(actors["Marble"], 339, 552, 0.68, -0.22)
             place(actors["Crayon"], 336, 626, 0.53, 0.48, 12, -pi/2)
             place(bot, 328, 99, 0.58, 0.19, 6, -0.19)
-        parked = bot.location.copy()
-        for f in (117, 219):
-            bot.location = parked if f == 219 else self.p(self.w + 140, 60, 5)
-            key(bot, f, "location")
-        # A warm reflection under the parked cleaner distinguishes the two rooms.
-        lamp = self.light("Sweeper", parked + Vector((0, -0.53, 0.4)), 8,
-                          0.47, (1, 0.58, 0.16), kind="POINT")
-        for f, energy in [(117, 0), (219, 8)]:
-            lamp.data.energy = energy
-            key(lamp.data, f, "energy")
+        self.light("Sweeper", bot.location + Vector((0, -0.53, 0.4)), 8,
+                   0.47, (1, 0.58, 0.16), kind="POINT")
 
     def silhouettes(self, filename):
         dg = bpy.context.evaluated_depsgraph_get()
@@ -272,12 +269,13 @@ def main():
         view.stage()
         s.name = view.name.title() + "  |  Under the sofa · Results"
         s.timeline_markers.clear()
-        s.timeline_markers.new("IN", frame=117)
-        s.timeline_markers.new("WIND", frame=219)
+        s.frame_start, s.frame_end = LOSS_FRAME, WIN_FRAME
+        s.timeline_markers.new("IN", frame=LOSS_FRAME)
+        s.timeline_markers.new("WIND", frame=WIN_FRAME)
         bake_settings(s, samples)
         s.render.resolution_percentage = pct
         s.render.use_persistent_data = True
-        for frame, outcome in [(219, "win"), (117, "loss")]:
+        for frame, outcome in reversed(OUTCOMES):
             s.frame_set(frame)
             folder = WORK / ("results-" + outcome)
             folder.mkdir(exist_ok=True, parents=True)
@@ -285,7 +283,7 @@ def main():
                 view.silhouettes(folder / (view.name + "-props.json"))
             s.render.filepath = str(folder / (view.name + ("-deck.png" if pct == 100 else "-draft.png")))
             bpy.ops.render.render(write_still=True)
-        s.frame_set(219)
+        s.frame_set(WIN_FRAME)
         s.render.filepath = "//results/" + view.name + "-"
     if pct == 100:
         bpy.context.window.scene = min(bpy.data.scenes, key=lambda s: s.render.resolution_x)

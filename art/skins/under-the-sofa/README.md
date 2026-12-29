@@ -1,6 +1,6 @@
 # Under the sofa · STO-1340
 
-Open [the table](index.html), [the result](results.html) or [the hand review](review.html) in a browser. The standalone `index.html` (16.97 MB) embeds Three.js, the model, fonts, stills and captured game screens. The two shortcut pages work alongside it. No server, account or network is needed.
+Open [the table](index.html), [the result](results.html) or [the hand review](review.html) in a browser. The standalone `index.html` (16.98 MB) embeds Three.js, the model, fonts, stills and captured game screens. The two shortcut pages work alongside it. No server, account or network is needed.
 
 | Watch on a phone | Portrait · 780 × 1688 | Landscape · 1688 × 780 |
 | --- | --- | --- |
@@ -30,7 +30,9 @@ Both the [table rig](under-the-sofa.blend) and the [GLB](under-the-sofa.glb) con
 | 135, 146 | Lilac ducks first. Peach follows eleven frames later. Their ears fold, rebound and settle. |
 | 166–219 | The bumper steers into place. The brushes coast to a stop. |
 
-Reduced motion follows the OS or the viewer switch. Play uses still poses, and a win opens with the vacuum parked and both bunnies down. The same stills work without WebGL.
+Whoever wins, the vacuum rolls in and both bunnies duck. The payout and XP panels hold frame 219. [Both Results screens](review/results.png) keep that pose and the headlight on. In the [Results scene](sofa-results.blend), frame 219 highlights Jay and frame 220 highlights you. The next deal starts at frame 1 with the vacuum gone, even if you sit out.
+
+Reduced motion follows the OS or the viewer switch. It skips the roll-in and shows the parked vacuum and folded ears immediately for either outcome. The same stills work without WebGL.
 
 [Results](sofa-results.blend) uses a separate overhead camera. The captured words, positions, pots and scores sit on plum plates. The [control artwork](sofa-controls.blend) is rendered at each layout's exact proportions, including the open and closed stitched panels. The labels, tags, note and choices are live HTML. The 1.14 s entrance follows the game. The panel opens in 250 ms and closes in 200 ms with Confirm held under the thumb.
 
@@ -44,6 +46,7 @@ Reduced motion follows the OS or the viewer switch. Play uses still poses, and a
 | Maximum calls | 20 | 20 |
 | Nearest prop to game UI, play / Raise | 5.5 / 5.5 pt | 7 / 6 pt |
 | Vacuum path to UI, play / Raise | 5.5 / 6.96 pt | 7 / 9.39 pt |
+| Nearest prop to Results UI when Jay wins, settled / rise / 6% pulse | 9.5 / 9.5 / 3.5 pt | 22.5 / 12 / 22.5 pt |
 | Minimum Blinds contrast | 7.73:1 | 8.23:1 |
 | Brightest pixel behind a nameplate, linear luminance | 0.02990 | 0.03739 |
 | Lowest sampled Results or review text contrast | 6.28:1 | 6.34:1 |
@@ -52,11 +55,11 @@ The **1,432,028-byte GLB** shares animated meshes across views for a total of **
 
 The checks covered 219 frames each for play and Raise in both orientations. They compared the mesh silhouettes, including both brushes, lamp pool and prop shadows, with 18 gameplay masks per orientation. They also checked both subsequent deals and spectator views, the Results entrance, winner highlight and 44 pt minimum actions at full view. Distances measure pixel centres against foreground alpha of at least 96/255, excluding soft UI shadows. No overlaps were detected. No colour channel moved under a nameplate. The original-screen comparison matched the captured pixels exactly.
 
-The win ran at 60.0 fps in desktop Chromium on a GTX 1070 at both sizes, measured at WebGL frame submission. The 95th-percentile frame interval was 17.6 ms in each orientation. There were no idle draws over 800 ms. Both Results entrances ran at 60 Hz with no table redraws. Chromium and WebKit covered rotation, both outcomes, rating and confirmation. A separate WebGL-disabled pass exercised the same flow, and simulated context loss in Chromium restored the parked still.
+The win ran at 60.0 fps in desktop Chromium on a GTX 1070 at both sizes, measured at WebGL frame submission during Play hand. The 95th-percentile frame interval was 17.7 ms in portrait and 17.8 ms in landscape. There were no idle draws over 800 ms. Both Results entrances ran at 60 Hz with no table redraws. Chromium and WebKit covered rotation, both outcomes, rating and confirmation. The reduced-motion checks verified the parked XP poster and the reset after both next-hand choices in each orientation. A separate WebGL-disabled pass exercised the same flow, and simulated context loss in Chromium restored the parked still.
 
-All four silent H.264 clips are fast-start MP4s in 4:2:0 at 60 fps. FFmpeg decoded all 4,440 frames and the frame timestamps were evenly spaced. Desktop Chromium reported four dropped frames across the first play-through and three in each of two isolated passes. The timed pass recorded one at 0.05 s in each table clip and the landscape Results clip, during their opening holds. It reported no stalls.
+All four silent H.264 clips are fast-start MP4s in 4:2:0 at 60 fps. FFmpeg decoded all 4,440 frames and the frame timestamps were evenly spaced. During timed playback, desktop Chromium dropped one frame at 0.033 s in each Results clip and the portrait table clip, during the opening holds. It reported no stalls.
 
-**Device check** · A physical phone has yet to be tested. Replay a win in each orientation and compare the meter after several hands. Sustained frame rate, thermal behaviour, the native keyboard and safe areas are unverified. Live integration needs the “Pull up a chair” table, a skin picker and a win signal. This preview uses captured hands and manual cues. It does not change Play Solo or the app.
+**Device check** · A physical phone has yet to be tested. Replay a win in each orientation and compare the meter after several hands. Sustained frame rate, thermal behaviour, the native keyboard and safe areas are unverified. Live integration needs the “Pull up a chair” table, a skin picker and a signal when any player wins. This preview uses captured hands and manual cues. It does not change Play Solo or the app.
 
 ## Rebuild locally
 

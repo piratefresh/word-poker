@@ -180,7 +180,7 @@ async function record(browser, screen, results = false) {
             const open = win ? 3.1 : 16.75;
             const p = ramp(open, 1.14);
             if (p !== lastScore) {
-              render(index, win ? 219 : 117, p);
+              render(index, 219, p);
               lastScore = p;
             }
             const smooth = (at, duration) => {
@@ -190,7 +190,7 @@ async function record(browser, screen, results = false) {
             const { controls, end, startHeader, endHeader } = window.actions;
             const y = Math.round(start + (end - start) * smooth(win ? 5.48 : 18.7, 0.84));
             const opacity = smooth(open, 0.16);
-            if (opacity < 1) show(front, win ? 219 : 117, win ? "payout" : "xp");
+            if (opacity < 1) show(front, 219, win ? "payout" : "xp");
             front.globalAlpha = opacity;
             front.drawImage(y >= end - 4 ? endHeader : startHeader, 0, 0);
             const h = scene.height - bar.height;
@@ -204,7 +204,7 @@ async function record(browser, screen, results = false) {
           } else if (t < 16.75) {
             // A short dip to burgundy separates the alternate outcome of this hand.
             if (t < 15.6) show(front, 1, "next");
-            else show(front, 117, "xp");
+            else show(front, 219, "xp");
             front.fillStyle = "#180d19";
             front.globalAlpha = t < 15.6 ? ramp(15.4, 0.2) : 1 - ramp(15.6, 0.2);
             front.fillRect(0, 0, scene.width, scene.height);

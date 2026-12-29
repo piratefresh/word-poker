@@ -79,11 +79,11 @@
     "active": {
       "flop": {
         "frames": 39,
-        "spanMs": 633,
-        "rate": 60,
-        "p50ms": 16.5,
-        "p95ms": 17.8,
-        "longestMs": 17.9,
+        "spanMs": 632,
+        "rate": 60.1,
+        "p50ms": 16.6,
+        "p95ms": 17.6,
+        "longestMs": 18.2,
         "over25Ms": 0
       },
       "turn": {
@@ -91,46 +91,46 @@
         "spanMs": 649,
         "rate": 60.1,
         "p50ms": 16.6,
-        "p95ms": 17.7,
-        "longestMs": 18.3,
+        "p95ms": 17.9,
+        "longestMs": 18.5,
         "over25Ms": 0
       },
       "river": {
         "frames": 40,
         "spanMs": 649,
         "rate": 60.1,
-        "p50ms": 16.7,
-        "p95ms": 17.5,
-        "longestMs": 17.7,
+        "p50ms": 16.6,
+        "p95ms": 18.1,
+        "longestMs": 18.3,
         "over25Ms": 0
       },
       "final": {
         "frames": 103,
-        "spanMs": 1701,
+        "spanMs": 1699,
         "rate": 60,
         "p50ms": 16.6,
-        "p95ms": 17.6,
-        "longestMs": 18.4,
+        "p95ms": 17.7,
+        "longestMs": 18.6,
         "over25Ms": 0
       }
     },
     "wins": [
       {
         "frames": 104,
-        "spanMs": 1709,
-        "rate": 60.3,
+        "spanMs": 1701,
+        "rate": 60.6,
         "p50ms": 16.6,
-        "p95ms": 17.8,
-        "longestMs": 18.6,
+        "p95ms": 17.5,
+        "longestMs": 18.4,
         "over25Ms": 0
       },
       {
         "frames": 104,
-        "spanMs": 1709,
-        "rate": 60.3,
+        "spanMs": 1703,
+        "rate": 60.5,
         "p50ms": 16.6,
-        "p95ms": 17.9,
-        "longestMs": 18.4,
+        "p95ms": 18.3,
+        "longestMs": 18.6,
         "over25Ms": 0
       }
     ],
@@ -152,12 +152,12 @@
     ],
     "active": {
       "flop": {
-        "frames": 39,
-        "spanMs": 632,
-        "rate": 60.1,
-        "p50ms": 16.5,
-        "p95ms": 17.6,
-        "longestMs": 17.9,
+        "frames": 40,
+        "spanMs": 650,
+        "rate": 60,
+        "p50ms": 16.6,
+        "p95ms": 17.9,
+        "longestMs": 18.4,
         "over25Ms": 0
       },
       "turn": {
@@ -165,8 +165,8 @@
         "spanMs": 649,
         "rate": 60.1,
         "p50ms": 16.7,
-        "p95ms": 17.6,
-        "longestMs": 18.4,
+        "p95ms": 17.4,
+        "longestMs": 18.1,
         "over25Ms": 0
       },
       "river": {
@@ -174,37 +174,37 @@
         "spanMs": 650,
         "rate": 60,
         "p50ms": 16.7,
-        "p95ms": 17.6,
-        "longestMs": 17.7,
+        "p95ms": 17.5,
+        "longestMs": 18.6,
         "over25Ms": 0
       },
       "final": {
         "frames": 103,
         "spanMs": 1700,
         "rate": 60,
-        "p50ms": 16.7,
-        "p95ms": 17.6,
-        "longestMs": 18.2,
+        "p50ms": 16.6,
+        "p95ms": 17.8,
+        "longestMs": 18.6,
         "over25Ms": 0
       }
     },
     "wins": [
       {
         "frames": 104,
-        "spanMs": 1714,
-        "rate": 60.1,
+        "spanMs": 1707,
+        "rate": 60.3,
         "p50ms": 16.6,
         "p95ms": 17.7,
-        "longestMs": 19.1,
+        "longestMs": 18.2,
         "over25Ms": 0
       },
       {
         "frames": 104,
-        "spanMs": 1710,
-        "rate": 60.2,
-        "p50ms": 16.6,
+        "spanMs": 1705,
+        "rate": 60.4,
+        "p50ms": 16.7,
         "p95ms": 17.7,
-        "longestMs": 18.2,
+        "longestMs": 18.4,
         "over25Ms": 0
       }
     ],

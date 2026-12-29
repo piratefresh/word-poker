@@ -102,46 +102,46 @@
         "viewport": 798,
         "initialOffset": 0,
         "reviewOffset": 196,
-        "bakedWebpBytes": 122832,
+        "bakedWebpBytes": 124754,
         "gap": {
           "overlappingPixels": 0,
           "maxAlpha": 0,
-          "centreDistancePt": 19.5,
+          "centreDistancePt": 9.5,
           "closest": [
-            306,
-            184.5,
+            296,
+            165.5,
             286.5,
-            184.5
+            165.5
           ],
           "affected": []
         },
         "rise": {
           "overlappingPixels": 0,
           "maxAlpha": 0,
-          "centreDistancePt": 19.5,
+          "centreDistancePt": 9.5,
           "closest": [
-            306,
-            184.5,
+            296,
+            165.5,
             286.5,
-            184.5
+            165.5
           ],
           "affected": []
         },
         "pulse": {
           "overlappingPixels": 0,
           "maxAlpha": 0,
-          "centreDistancePt": 13.5,
+          "centreDistancePt": 3.5,
           "closest": [
-            306,
-            184.5,
+            296,
+            165.5,
             292.5,
-            184.5
+            165.5
           ],
           "affected": []
         },
         "ratios": {
           "header": 11.59,
-          "headline": 9.07
+          "headline": 9.22
         },
         "originalMaxDelta": 0
       }
@@ -387,14 +387,14 @@
         "viewport": 344,
         "initialOffset": 14,
         "reviewOffset": 237,
-        "bakedWebpBytes": 201472,
+        "bakedWebpBytes": 207596,
         "gap": {
           "overlappingPixels": 0,
           "maxAlpha": 0,
-          "centreDistancePt": 20,
+          "centreDistancePt": 22.5,
           "closest": [
             150,
-            159,
+            156.5,
             150,
             179
           ],
@@ -415,10 +415,10 @@
         "pulse": {
           "overlappingPixels": 0,
           "maxAlpha": 0,
-          "centreDistancePt": 20,
+          "centreDistancePt": 22.5,
           "closest": [
             150,
-            159,
+            156.5,
             150,
             179
           ],
@@ -426,7 +426,7 @@
         },
         "ratios": {
           "header": 11.48,
-          "headline": 8.44
+          "headline": 8.26
         },
         "originalMaxDelta": 0
       }

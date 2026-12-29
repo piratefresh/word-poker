@@ -19,7 +19,7 @@ export function pose(time) {
 }
 
 export function atRest(screen) {
-  if (screen === "payout" || screen === "final") return duration;
+  if (screen === "payout" || screen === "xp" || screen === "final") return duration;
   if (screen.startsWith("next") || screen.startsWith("sit")) return 0;
   return finish(cues.find((cue) => cue.screen === screen) || cues[3]);
 }

@@ -276,6 +276,25 @@ async function mobile(browser, name, mode = "live") {
     if (mode === "still") await page.locator("#poster").evaluate((img) => img.decode());
     await page.tap("#wager");
     assert.equal((await panel()).key, view + "-river");
+    await page.selectOption("#street", "xp");
+    assert.equal((await panel()).key, view + "-xp");
+    assert.ok((await panel()).poster);
+    assert.equal(await page.getAttribute("#poster", "data-pose"), view + "-219");
+    await page.locator("#poster").evaluate((img) => img.decode());
+    for (const choice of ["next", "sit"]) {
+      if (choice === "next") await page.tap("#advance");
+      else await page.selectOption("#street", "loss");
+      await page.waitForSelector(`#score[data-ready="${view}-loss"]`);
+      if (choice === "sit") await page.tap("#sitOut");
+      await page.tap("#resultDeal");
+      const hand = await panel();
+      assert.equal(hand.key, view + "-" + choice + "-loss");
+      assert.equal(hand.pct, 0);
+      assert.ok(hand.poster);
+      assert.equal(await page.getAttribute("#poster", "data-pose"), view + (choice === "sit" ? "-sit" : "-1"));
+      await page.locator("#poster").evaluate((img) => img.decode());
+    }
+    await page.selectOption("#street", "river");
   }
   await page.tap("#rotate");
   await page.tap("#lilac");
@@ -639,6 +658,9 @@ async function feedback(browser, name, mode) {
   await page.tap("#sitOut");
   await page.tap("#resultDeal");
   assert.equal((await panel()).key, "portrait-sit-loss");
+  await page.locator("#ui").evaluate((img) => img.decode());
+  await page.tap("#zoom");
+  await checkDeck(page, join(scratch, name + "-sit-loss.png"), false, false);
   await verify();
   console.log(
     "PASS",
