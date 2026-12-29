@@ -72,9 +72,35 @@ test.each(HEADERS)("keeps the header and notices off the sign and boards at %i Ã
 
   const boardsTop = homeBoards(street, rackTop, false).top;
   const avatarBottom = header.bottom - (row - 48) * (header.pills / 128);
-  const slot = noticeSlot(street, { avatarBottom, boardsTop, left: 20, right: width - 20, width: 420 });
+  const slot = noticeSlot(street, { avatar: { right: 64, bottom: avatarBottom }, boardsTop, minHeight: 44, left: 20, right: width - 20, width: 420 });
   expect(slot.height).toBeGreaterThanOrEqual(44 * (header.pills / 128));
   expect(slot.width).toBeGreaterThanOrEqual(Math.min(320, width - 40));
   expect(slot.left).toBeGreaterThanOrEqual(20);
   expect(slot.left + slot.width).toBeLessThanOrEqual(beside === undefined ? width - 20 : sign.left + sign.width + 0.01);
+});
+
+/** Sideways phones with a browser's bars taken off, then a desktop zoomed to 200%. */
+const SHORT = [[672, 261, 197], [784, 263, 199], [844, 300, 236], [568, 320, 256], [667, 331, 267], [932, 340, 276], [740, 360, 296], [512, 384, 320]] as const;
+
+test.each(SHORT)("keeps the sign, boards, header and notices apart at %i Ã— %i", (width, height, rackTop) => {
+  const header = headerBox({ width, height }, NO_INSETS);
+  const street = homeStreet({ width, height }, rackTop, header);
+  const { sign, beside } = street;
+  if (beside === undefined) expect(sign.top).toBeGreaterThanOrEqual(header.bottom);
+  for (const done of [false, true]) {
+    const { boards, top } = homeBoards(street, rackTop, done);
+    for (const step of boards.flatMap(({ steps }) => steps)) {
+      expect(step.height).toBeGreaterThan(47.9);
+      if (step.left < 64) expect(step.top).toBeGreaterThanOrEqual(NO_INSETS.top + 64);
+    }
+    const faces = boards.flatMap(({ face }) => [...face.matchAll(/ (-?[\d.]+)/g)].map((match) => Number(match[1])));
+    expect(Math.min(...faces)).toBeGreaterThanOrEqual(sign.top + sign.height);
+    const avatar = { right: 64, bottom: header.bottom };
+    const slot = noticeSlot(street, { avatar, boardsTop: top, minHeight: 44, left: 20, right: width - 20, width: 420 });
+    expect(slot.height).toBeGreaterThanOrEqual(44);
+    expect(slot.top).toBeGreaterThanOrEqual(4);
+    expect(slot.top + slot.height).toBeLessThanOrEqual(top);
+    expect(slot.width).toBeGreaterThan(240);
+    if (slot.top < avatar.bottom) expect(slot.left).toBeGreaterThan(avatar.right);
+  }
 });

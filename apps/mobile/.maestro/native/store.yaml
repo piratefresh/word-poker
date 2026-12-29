@@ -34,7 +34,8 @@ tags: [native, store]
 - takeScreenshot: store-tiles
 - tapOn:
     id: "tab-home"
-- assertVisible: "Offline"
+- assertVisible:
+    id: "home-slab-online"
 - tapOn:
     id: "home-credits"
 - extendedWaitUntil:
@@ -43,4 +44,5 @@ tags: [native, store]
     timeout: 30000
 - tapOn:
     id: "tab-home"
-- assertVisible: "Offline"
+- assertVisible:
+    id: "home-slab-online"

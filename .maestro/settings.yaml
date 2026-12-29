@@ -48,4 +48,5 @@ tags: [web, settings]
     notVisible:
       id: "account-settings"
     timeout: 10000
-- assertVisible: "Offline"
+- assertVisible:
+    id: "home-slab-online"

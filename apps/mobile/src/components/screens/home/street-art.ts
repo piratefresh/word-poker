@@ -88,7 +88,7 @@ export interface HeaderBox {
  * Home's one crop of the street. `art` is where the whole picture sits in the window, and every
  * point (sign, wall, door) comes from the same scale and offset. The picture covers the window
  * from its centre; a compact window slides it up so the rack, whose top is `rackTop`, doesn't
- * hide the doorstep, but never so far that the sign leaves the top.
+ * hide the doorstep, but never so far that the sign leaves the top or meets a header above it.
  *
  * The header never covers the sign. Where the sky beside the sign is wide enough, the pills wrap
  * into it (`beside` is that room). Elsewhere the picture shrinks towards its foot until the sign
@@ -114,7 +114,8 @@ export function homeStreet(window: { width: number; height: number }, rackTop: n
     : 0;
   const origin = at([0, 0]);
   // Negative moves the picture up. It stops where the sign meets its margin or the sky runs out.
-  const shift = Math.min(Math.max(0, -origin.y), Math.max(-wanted, SIGN_MARGIN - signTop));
+  const highest = beside === undefined ? wantedTop : SIGN_MARGIN;
+  const shift = Math.min(Math.max(0, -origin.y), Math.max(-wanted, highest - signTop));
 
   const point = (from: number[]) => {
     const { x, y } = at(from);
@@ -154,12 +155,23 @@ function underHeader(
   return ([x, y]: number[]) => ({ x: left + x * scale, y: top + y * scale });
 }
 
-/** The gap between the sign and the boards, where Home's notices take turns. */
+/**
+ * The gap between the sign and the boards, where Home's notices take turns. A window too short for
+ * the gap to hold a notice `minHeight` tall lets it cover the sign, never the boards.
+ */
 export function noticeSlot(
   { sign, beside }: Pick<HomeStreet, "sign" | "beside">,
-  { avatarBottom, boardsTop, left, right, width }: { avatarBottom: number; boardsTop: number; left: number; right: number; width: number },
+  { avatar, boardsTop, minHeight, right, width, ...edge }: {
+    avatar: { right: number; bottom: number };
+    boardsTop: number;
+    minHeight: number;
+    left: number;
+    right: number;
+    width: number;
+  },
 ) {
-  const top = Math.max(sign.top + sign.height, avatarBottom) + 4;
+  const top = Math.min(Math.max(sign.top + sign.height, avatar.bottom) + 4, boardsTop - 4 - minHeight);
+  const left = top < avatar.bottom ? avatar.right + 8 : edge.left;
   // Pills standing beside the sign may reach down past it.
   const end = beside === undefined ? right : sign.left + sign.width;
   const wide = Math.min(width, end - left);

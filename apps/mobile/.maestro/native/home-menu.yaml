@@ -1,6 +1,6 @@
-# The street menu on a device (STO-597): the five mode slabs — Play Online, Play a Friend,
-# Story, Tutorial, Offline — sit on the wall left of the door, and the Offline slab opens its two
-# choices, Normal and Wild Power.
+# The street menu on a device (STO-597): the mode boards — Play Online, Play a Friend, Play Solo —
+# hang on the wall left of the door. Play Solo opens Story, Offline and Tutorial, and Offline opens
+# its two choices, Normal and Wild Power.
 #
 #   maestro test --platform ios .maestro/native/home-menu.yaml        # from apps/mobile
 #
@@ -16,16 +16,25 @@ tags:
 - runFlow: _ensure-session.yaml
 
 - extendedWaitUntil:
-    visible: "Offline"
+    visible:
+      id: "home-slab-online"
     timeout: 60000
 
-# Every mode slab is on the screen.
+# Every mode board is on the screen. Tutorial's goes once it has been played, so it isn't checked.
 - assertVisible: "Play Online"
 - assertVisible: "Play a Friend"
-- assertVisible: "Story"
-- assertVisible: "Tutorial"
-- assertVisible: "Offline"
+- assertVisible: "Play Solo"
 - takeScreenshot: home-menu
+
+- tapOn:
+    id: "home-slab-solo"
+- extendedWaitUntil:
+    visible:
+      id: "home-slab-story"
+    timeout: 10000
+- assertVisible: "Offline"
+- assertVisible: "Tutorial"
+- takeScreenshot: home-menu-solo
 
 # The Offline slab opens its choices, each one whole: the tile by testID, then by the label it
 # reads out ("<label>: <description>", mode-variants.tsx).

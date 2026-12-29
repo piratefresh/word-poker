@@ -24,6 +24,8 @@ const SIZES = [
   [960, 412, 348],
   [2560, 1080, 960],
   [360, 640, 528],
+  [672, 261, 197],
+  [844, 300, 236],
 ] as const;
 const NO_INSETS = { top: 0, left: 0, right: 0 };
 /** Upright windows again under a deep notch, where the street shrinks to clear the header. */
