@@ -9,7 +9,18 @@ A green stitched mat on worn walnut, with a single oak beer jug. The handle face
 | Portrait · 390 × 844 | [MP4](review/portrait.mp4) | [Clear](review/portrait-preflop.png) · [Splash](review/portrait-slam.png) · [Served](review/portrait-game.png) | [Lift](review/portrait-sip.png) · [Away](review/portrait-away.png) · [River](review/portrait-river.png) | [Raise](review/portrait-raise.png) · [Winner](review/portrait-winner.png) | [Full](review/portrait-clean.png) · [Toast](review/portrait-win.png) |
 | Landscape · 844 × 390 | [MP4](review/landscape.mp4) | [Clear](review/landscape-preflop.png) · [Splash](review/landscape-slam.png) · [Served](review/landscape-game.png) | [Lift](review/landscape-sip.png) · [Away](review/landscape-away.png) · [River](review/landscape-river.png) | [Raise](review/landscape-raise.png) · [Winner](review/landscape-winner.png) | [Full](review/landscape-clean.png) · [Toast](review/landscape-win.png) |
 
-## Play a hand
+## Play in Word Poker
+
+Practice and online hands use this table by default. In Account, **Table on this device** has separate switches for **3D table** and **Jug sounds**. Turning off 3D restores the original 2D table. Reduced motion changes the fill in place and silences the jug. The same hand keeps its place through rotation and a reconnect.
+
+The app loads [regular.glb](regular.glb) and eight short effects from [the mobile sound folder](../../../apps/mobile/assets/sounds/regular). The preview pages, source art and review files stay outside the app bundles.
+
+The mobile effects use the 48 kHz mono samples from [knock.mjs](source/knock.mjs), encoded as 112 kbps MP3s. `knock(0)` through `knock(4)` supply the four landings and toast. For each sip, keep the 280 ms from `drink(0)` through `drink(2)` and append 270 ms of silence before encoding. Without that tail, Android can finish buffering and stop the audio track before the sip plays.
+
+- [Android portrait win](review/android-portrait.mp4) and [landscape loss](review/android-landscape.mp4) show the release build on an Android emulator. Both screen recordings are silent.
+- [Two players reconnecting](review/online-reconnect.mp4) shows the exported web app against a local Colyseus room. Listen to the left player's jug. The right player misses the turn and returns with the correct fill. Only the left player toasts.
+
+## Play the offline preview
 
 Open [practice.html](practice.html) in a current desktop browser. This file contains the Expo practice game, its dictionary and CPU opponents, the 3D scene and an in-memory practice account. It runs from disk with networking disabled.
 
@@ -29,7 +40,7 @@ Open `index.html` directly in a browser. The model, renderer, typefaces, practic
 - **S** serves or takes a sip, **W** replays the win, **I** inspects, **R** rotates, **G** switches the game overlay, **B** compares 2D, **F** expands and **Esc** returns. **M** toggles the wooden impacts, first splash and offscreen sips. Sound starts off and requires Web Audio.
 - The viewer respects reduced motion and uses a stationary sparkle on a win. Choose **2D** at any time. A missing or lost WebGL context brings back the original tabletop and mat automatically.
 
-The two full hands and three short gameplay excerpts were recorded from a local Expo practice build using [the integration harness](source/practice.mjs). [The overview](review/overview.png) uses frames from these recordings. The other boards and individual stills use the inspection viewer or a close-up render. The CPU hand uses seed 262. WIND scores 22 and takes the 1,040 pot. The harness puts this GLB behind the game and holds the payout overlay while the toast plays. The only audio in the movies comes from the jug and foam. To account for display latency, the encoder matches the lower hoop in each recording against a render of the exact contact pose. The [playable version](source/game.js) follows the phase, betting controls and outcome in the running game. The separate inspection viewer uses captured controls and a fixed sequence. Shipping the skin in the mobile app still requires connecting it to the app's skin selection and gameplay events.
+The two full hands in the table above and the three short preview excerpts were recorded from a local Expo practice build using [the integration harness](source/practice.mjs). [The overview](review/overview.png) uses frames from these recordings. The other boards and individual stills use the inspection viewer or a close-up render. The CPU hand uses seed 262. WIND scores 22 and takes the 1,040 pot. The harness puts this GLB behind the game and holds the payout overlay while the toast plays. The only audio in the movies comes from the jug and foam. To account for display latency, the encoder matches the lower hoop in each recording against a render of the exact contact pose. The [playable version](source/game.js) follows the phase, betting controls and outcome in the running game. The separate inspection viewer uses captured controls and a fixed sequence.
 
 ## Animation and placement
 
