@@ -10,17 +10,18 @@ import {
   type FieldErrors,
 } from "./auth-form";
 import {
-  AuthShell,
-  CardLink,
-  CardNote,
-  Field,
+  AuthSign,
   FooterLine,
-  GoldButton,
+  FooterLines,
   Pill,
   PillRow,
+  SignField,
+  SignLink,
+  SignNote,
+  SignSubmit,
   SocialPill,
   SuggestionChips,
-} from "./auth-shell";
+} from "./auth-sign";
 import { EMAIL_VERIFIED_CALLBACK } from "@/constants/links";
 import { authClient } from "@/auth/client/auth-client";
 import { GAME_CENTER_AVAILABLE, signInWithGameCenter } from "@/auth/client/game-center";
@@ -235,44 +236,40 @@ function AuthScreen({ mode }: { mode: AuthMode }) {
   };
 
   return (
-    <AuthShell
+    <AuthSign
       footer={
         <>
           {/* A friend opening an invite link has no account: an anonymous session seats them
               (STO-581), and the guard then lands the table the link named. */}
           {mode === "sign-in" && (
-            <>
-              {SOCIAL_PROVIDERS.length > 0 && (
-                <PillRow>
-                  {SOCIAL_PROVIDERS.map((provider) => (
-                    <SocialPill key={provider} lastLogin={lastLogin === provider} onPress={() => continueWithSocial(provider)} provider={provider} />
-                  ))}
-                </PillRow>
-              )}
-              <PillRow>
-                <Pill label="PLAY AS GUEST" onPress={playAsGuest} />
-              </PillRow>
-            </>
+            <PillRow>
+              {SOCIAL_PROVIDERS.map((provider) => (
+                <SocialPill key={provider} lastLogin={lastLogin === provider} onPress={() => continueWithSocial(provider)} provider={provider} />
+              ))}
+              <Pill label="PLAY AS GUEST" onPress={playAsGuest} />
+            </PillRow>
           )}
-          <FooterLine cta={copy.footerCta} onPress={() => router.push(copy.footerHref)} text={copy.footer} />
-          {/* The way back for accounts with no button here: launch restore stays off after a sign-out or guest play. */}
-          {mode === "sign-in" && GAME_CENTER_AVAILABLE && (
-            <FooterLine
-              cta="USE GAME CENTER"
-              onPress={() => continueWith("game_center", () => signInWithGameCenter({ adoptGuestProgress: !!guestId }))}
-              text="Game Center player?"
-            />
-          )}
-          {mode === "sign-in" && APPLE_FOOTER_LINK && (
-            <FooterLine cta="USE APPLE" onPress={() => continueWithSocial("apple")} text="Signed up with Apple?" />
-          )}
+          <FooterLines>
+            <FooterLine cta={copy.footerCta} onPress={() => router.push(copy.footerHref)} text={copy.footer} />
+            {/* The way back for accounts with no button here: launch restore stays off after a sign-out or guest play. */}
+            {mode === "sign-in" && GAME_CENTER_AVAILABLE && (
+              <FooterLine
+                cta="USE GAME CENTER"
+                onPress={() => continueWith("game_center", () => signInWithGameCenter({ adoptGuestProgress: !!guestId }))}
+                text="Game Center player?"
+              />
+            )}
+            {mode === "sign-in" && APPLE_FOOTER_LINK && (
+              <FooterLine cta="USE APPLE" onPress={() => continueWithSocial("apple")} text="Signed up with Apple?" />
+            )}
+          </FooterLines>
         </>
       }
       greeting={copy.greeting}
       sub={copy.sub}
     >
       {mode === "sign-up" && (
-        <Field
+        <SignField
           autoCapitalize="none"
           autoComplete="username-new"
           autoCorrect={false}
@@ -287,9 +284,9 @@ function AuthScreen({ mode }: { mode: AuthMode }) {
           {suggestions.length > 0 && (
             <SuggestionChips onPick={(value) => edit("handle", value)} values={suggestions} />
           )}
-        </Field>
+        </SignField>
       )}
-      <Field
+      <SignField
         autoCapitalize="none"
         autoComplete={mode === "sign-up" ? "email" : "username"}
         autoCorrect={false}
@@ -300,7 +297,7 @@ function AuthScreen({ mode }: { mode: AuthMode }) {
         placeholder={mode === "sign-up" ? "you@mail.com" : "you@mail.com or HANDLE"}
         value={values.email}
       />
-      <Field
+      <SignField
         autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
         error={errors.password}
         label="Password"
@@ -311,28 +308,28 @@ function AuthScreen({ mode }: { mode: AuthMode }) {
       />
 
       {mode === "sign-in" && (
-        <CardLink label="Forgot password?" onPress={() => router.push("/forgot-password")} />
+        <SignLink label="Forgot password?" onPress={() => router.push("/forgot-password")} />
       )}
 
       {/* Moving a guest's hands into an account is the player's call, made before the flow starts. */}
       {guestId ? (
-        <CardNote>
+        <SignNote>
           {mode === "sign-in"
             ? "Signing in moves this guest's hands into that account."
             : "Your guest hands move into the new account."}
-        </CardNote>
+        </SignNote>
       ) : null}
 
-      {error ? <CardNote error>{error}</CardNote> : null}
+      {error ? <SignNote error>{error}</SignNote> : null}
 
-      <GoldButton
+      <SignSubmit
         label={copy.submit}
         lastLogin={mode === "sign-in" && (lastLogin === "email" || lastLogin === "username")}
         onPress={submit}
         pending={pending}
         pendingLabel="SEATING…"
       />
-    </AuthShell>
+    </AuthSign>
   );
 }
 

@@ -59,11 +59,24 @@ export const INPUT_GROUP_COLORS = {
   placeholder: "#a8967e",
 } as const;
 
+const NIGHT_COLORS = {
+  fill: "#100d2c",
+  border: "#e6a040",
+  focus: "#8fd0ff",
+  invalid: "#ff5a4e",
+  text: "#fff6e2",
+  placeholder: "#a898bf",
+} as const;
+
+/** `paper` sits on the app's cream cards, `night` on the dark sign the player signs in at. */
+export type InputGroupTone = "paper" | "night";
+
 type Align = "inline-start" | "inline-end" | "block-start" | "block-end";
 
 type GroupState = {
   inputRef: RefObject<TextInput | null>;
   disabled: boolean;
+  tone: InputGroupTone;
   setFocused: (focused: boolean) => void;
   /** Which sides carry an addon, so the control trims its padding there (shadcn's `has-[>[data-align=…]]`). */
   sides: Set<Align>;
@@ -95,10 +108,11 @@ export type InputGroupProps = {
   disabled?: boolean;
   /** Red frame and ring (shadcn's `has-[[aria-invalid=true]]`). */
   invalid?: boolean;
+  tone?: InputGroupTone;
   style?: StyleProp<ViewStyle>;
 };
 
-export function InputGroup({ children, disabled = false, invalid = false, style }: InputGroupProps) {
+export function InputGroup({ children, disabled = false, invalid = false, tone = "paper", style }: InputGroupProps) {
   const inputRef = useRef<TextInput | null>(null);
   const [focused, setFocused] = useState(false);
 
@@ -119,8 +133,8 @@ export function InputGroup({ children, disabled = false, invalid = false, style 
     items.some((child) => isValidElement(child) && child.type === InputGroupTextarea);
 
   const state = useMemo(
-    () => ({ inputRef, disabled, setFocused, sides: new Set(sidesKey.split(" ").filter(Boolean) as Align[]) }),
-    [disabled, sidesKey],
+    () => ({ inputRef, disabled, tone, setFocused, sides: new Set(sidesKey.split(" ").filter(Boolean) as Align[]) }),
+    [disabled, sidesKey, tone],
   );
 
   return (
@@ -130,8 +144,9 @@ export function InputGroup({ children, disabled = false, invalid = false, style 
         style={[
           styles.group,
           stacked && styles.groupStacked,
-          focused && styles.groupFocused,
-          invalid && styles.groupInvalid,
+          tone === "night" && styles.groupNight,
+          focused && (tone === "night" ? styles.groupNightFocused : styles.groupFocused),
+          invalid && (tone === "night" ? styles.groupNightInvalid : styles.groupInvalid),
           disabled && styles.groupDisabled,
           style,
         ]}
@@ -208,7 +223,7 @@ export type InputGroupInputProps = TextInputProps & { ref?: Ref<TextInput> };
 
 /** The borderless control; the group draws the frame around it. */
 export function InputGroupInput({ ref, style, onFocus, onBlur, editable, ...input }: InputGroupInputProps) {
-  const { inputRef, disabled, setFocused, sides } = useGroup("InputGroupInput");
+  const { inputRef, disabled, tone, setFocused, sides } = useGroup("InputGroupInput");
 
   return (
     <TextInput
@@ -221,7 +236,7 @@ export function InputGroupInput({ ref, style, onFocus, onBlur, editable, ...inpu
         setFocused(true);
         onFocus?.(event);
       }}
-      placeholderTextColor={INPUT_GROUP_COLORS.placeholder}
+      placeholderTextColor={tone === "night" ? NIGHT_COLORS.placeholder : INPUT_GROUP_COLORS.placeholder}
       ref={(node) => {
         inputRef.current = node;
         if (typeof ref === "function") ref(node);
@@ -229,6 +244,7 @@ export function InputGroupInput({ ref, style, onFocus, onBlur, editable, ...inpu
       }}
       style={[
         styles.control,
+        tone === "night" && styles.controlNight,
         sides.has("inline-start") && styles.controlAfterStart,
         sides.has("inline-end") && styles.controlBeforeEnd,
         sides.has("block-start") && styles.controlBelowBlock,
@@ -291,6 +307,18 @@ const styles = StyleSheet.create({
     borderColor: INPUT_GROUP_COLORS.invalid,
     boxShadow: "0px 0px 0px 3px rgba(194, 53, 43, 0.2)",
   },
+  groupNight: {
+    backgroundColor: NIGHT_COLORS.fill,
+    borderColor: NIGHT_COLORS.border,
+  },
+  groupNightFocused: {
+    borderColor: NIGHT_COLORS.focus,
+    boxShadow: "0px 0px 0px 2px rgba(143, 208, 255, 0.55)",
+  },
+  groupNightInvalid: {
+    borderColor: NIGHT_COLORS.invalid,
+    boxShadow: "0px 0px 0px 2px rgba(255, 90, 78, 0.4)",
+  },
   groupDisabled: {
     opacity: 0.5,
   },
@@ -335,6 +363,7 @@ const styles = StyleSheet.create({
       web: { outlineStyle: "none" } as unknown as TextStyle,
     }),
   },
+  controlNight: { color: NIGHT_COLORS.text },
   controlAfterStart: { paddingLeft: 6 },
   controlBeforeEnd: { paddingRight: 6 },
   controlBelowBlock: { flex: 0, minHeight: 44, paddingBottom: 12 },

@@ -164,9 +164,10 @@ export function RootLayout() {
             <HistoryProvider>
               <Stack screenOptions={{ headerShown: false }}>
                 <Stack.Protected guard={showAuth}>
-                  <Stack.Screen name="sign-in" />
-                  <Stack.Screen name="sign-up" />
-                  <Stack.Screen name="forgot-password" />
+                  {/* One street behind them all, so it holds still while the sign changes. */}
+                  <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="sign-up" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="forgot-password" options={{ animation: 'fade' }} />
                 </Stack.Protected>
                 <Stack.Protected guard={authed}>
                   <Stack.Screen name="(tabs)" options={{ orientation: 'portrait' }} />
