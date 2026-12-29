@@ -1,0 +1,2 @@
+# Rebuild the offline review from source/pack.mjs.
+index.html -text -diff linguist-generated=true

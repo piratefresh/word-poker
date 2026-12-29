@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src data: blob:; form-action 'none'; base-uri 'none'">
+<meta name="theme-color" content="#201225">
+<title>Soup of the day · Word Poker</title>
+<style>
+@font-face{font-family:Lilita;src:url(data:font/ttf;base64,@LILITA@)}
+@font-face{font-family:Rubik;src:url(data:font/ttf;base64,@RUBIK@);font-weight:500}
+@font-face{font-family:Rubik;src:url(data:font/ttf;base64,@BOLD@);font-weight:600}
+:root{color-scheme:dark;--apricot:#ffb351;--ink:#351526;--cream:#fff2d8;--border:#ffe7bd35;--dim:#dac3d1}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%;width:100%}
+body{font:500 15px/1.4 Rubik,sans-serif;color:var(--cream);background:radial-gradient(ellipse at 63% 56%,#55304a,#2a1630 48%,#170e20 101%);-webkit-font-smoothing:antialiased}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.19;background:repeating-linear-gradient(14deg,#ffccb114 0 7vw,transparent 7vw 14vw),repeating-linear-gradient(104deg,#ffcfb917 0 7vw,transparent 7vw 14vw)}
+h1,h2,p{margin:0}
+main{width:100%;height:100vh;height:100dvh;min-height:560px;max-width:1510px;margin:auto;display:grid;grid-template-columns:clamp(276px,25vw,316px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:clamp(32px,6vw,104px);padding:clamp(24px,4vh,54px) clamp(34px,6vw,108px);align-items:center;position:relative}
+aside{display:grid;gap:24px}
+header p{display:flex;align-items:center;gap:9px;text-transform:uppercase;font:600 12px Rubik;letter-spacing:.135em;color:var(--apricot)}
+header p span{color:#cf9caa}
+h1{font:400 clamp(41px,3.8vw,47px)/1.15 Lilita,sans-serif;letter-spacing:-.023em;margin-top:8px}
+button,select,input{font:inherit;color:inherit}
+button,select{min-height:46px;border-radius:13px;cursor:pointer;border:1px solid var(--border);background:#381c32;touch-action:manipulation}
+button{display:flex;justify-content:center;align-items:center;gap:8px;font-weight:600;white-space:nowrap}
+button:hover,select:hover{background-color:#532d45}
+button:active{transform:translateY(1px)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #a4e58d;outline-offset:3px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+header svg{height:25px;width:25px}
+#orientation,.playback{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#orientation{padding:4px;gap:2px;border-radius:16px;background:#120a17a6;border:1px solid var(--border)}
+#orientation button{background:transparent;border:0;border-radius:11px;min-height:44px;font-size:14px;color:var(--dim)}
+#orientation [aria-pressed=true]{background:#63384f;color:var(--cream);box-shadow:inset 0 1px #ffffff23}
+.fields{display:grid;gap:10px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+select{width:61%;padding:0 10px;min-width:0}
+input[type=checkbox]{appearance:none;margin:0;width:46px;height:28px;background:#70576b;padding:4px;border-radius:99px;cursor:pointer}
+input[type=checkbox]:checked{background:#8fc74f}
+input[type=checkbox]:before{content:"";display:block;width:20px;height:20px;background:var(--cream);border-radius:50%;box-shadow:0 1px 3px #36183296}
+input[type=checkbox]:checked:before{transform:translateX(18px)}
+label:has(input[type=checkbox]){cursor:pointer}
+.transport{border-top:1px solid var(--border);padding-top:22px}
+.playback button{min-height:51px}
+#win{background:linear-gradient(#ffd58b,#ff9e36);color:var(--ink);box-shadow:inset 0 1px #fff4c3,0 3px #ba5821}
+#win:hover{filter:brightness(1.08)}
+input[type=range]{accent-color:#ffb351;display:block;width:100%;height:36px;cursor:pointer;margin:0}
+.scrub{margin-top:20px;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+.scrub label{display:flex;justify-content:space-between}
+footer{font-size:13px;color:var(--dim);display:flex;align-items:center;justify-content:space-between;gap:12px}
+#expand{min-height:44px;width:44px}
+#frame{align-self:stretch;min-width:0;min-height:0;display:grid;place-items:center;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+main:not([data-ready]) #stage{visibility:hidden}
+#stage{position:relative;isolation:isolate;overflow:hidden;border-radius:20px;box-shadow:0 0 0 1px #ffdeb72c,0 20px 60px #09030997;background:#210f25}
+#stage>img,#stage>canvas{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none;transform-origin:0 0}
+#hud{z-index:1}
+#stage>button{position:absolute;z-index:2;min-height:0;background:none;border:0;outline-offset:-2px;transform:none}
+#stage>button:active{background:#fff3cc1a}
+#stage>#exit{z-index:5;top:8px;left:12px;width:44px;height:44px;border-radius:50%;background:#381c32f0;border:1px solid var(--border)}
+#stage>#exit.back{top:1%;left:5%;width:13%;height:6%;border:none;background:transparent}
+main[data-wide] #stage>#exit.back{left:2.5%;width:5.5%;top:2%;height:12%}
+#exit.back svg{display:none}
+main:not(.full) #exit,.full aside,.proof #exit{display:none}
+main.full{display:block;height:100dvh;min-height:0;padding:0;max-width:none}
+main.full #frame{width:100%;height:100%}
+.full #stage{border-radius:0;box-shadow:none}
+@media(max-height:690px){aside{gap:12px}.fields{gap:3px}.transport{padding-top:13px}.scrub{margin-top:12px}}
+@media(max-width:785px) and (orientation:portrait){
+  main{display:flex;flex-direction:column-reverse;gap:10px;height:auto;padding:12px 18px;justify-content:flex-end}
+  main:not(.full) #frame{height:max(270px,calc(100dvh - 368px - env(safe-area-inset-bottom)));flex:none}
+  main[data-wide]:not(.full) #frame{height:min(62dvh,46vw)}
+  aside{width:min(100%,400px);gap:8px;display:flex;flex-direction:column;position:relative;margin-bottom:env(safe-area-inset-bottom)}
+  .transport{order:-1;border:0;padding:0}.fields{gap:4px 18px;grid-template-columns:1fr 1.45fr}
+  .fields label:nth-child(2){grid-column:1/-1;grid-row:2}
+  .fields .line{gap:4px;font-size:14px}
+  header{display:flex;align-items:center;min-height:44px;order:-2}
+  header p{display:none}
+  h1{font-size:30px;margin:0}
+  .scrub{margin-top:7px}footer{position:absolute;top:0;right:0;font-size:11px}
+  @media(max-width:365px){h1{font-size:23px}footer{gap:5px;font-size:10px}.fields .line{font-size:12px}.fields{column-gap:8px}.playback button{font-size:13px}}
+}
+@media(orientation:landscape) and (max-height:560px){
+  main{grid-template-columns:225px minmax(0,1fr);gap:16px;padding:12px 18px;min-height:340px}
+  header p,.scrub svg{display:none}
+  h1{font-size:30px;margin:0}
+  aside{font-size:13px;gap:7px}
+  #orientation button{font-size:12px;gap:3px}
+  #orientation{padding:1px}
+  #frame{max-height:100%}
+  footer{position:absolute;top:8px;right:8px}
+  footer span{font-size:11px}
+  @media(max-height:365px){footer span{display:none}}
+  .transport{border:0;padding:0}.scrub{margin-top:8px}
+  .playback button{gap:4px;min-height:44px}
+  .fields{gap:0}.fields .line{min-height:44px}
+  select{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){button:active{transform:none}}
+</style>
+<main>
+  <aside aria-label="Table preview controls">
+    <header>
+      <p><svg viewBox="0 0 24 24"><path d="M2 12h20a10 9 0 0 1-20 0Zm6 10h8M5 9c-3-3 3-4 0-7m6 7c-3-3 3-4 0-7m6 10 5-8"/></svg>Word Poker <span>/</span> <b class="ticket">STO-1342</b></p>
+      <h1>Soup of the day</h1>
+    </header>
+    <div id="orientation" role="group" aria-label="Orientation">
+      <button id="portrait"><svg viewBox="0 0 24 24"><rect x="5.5" y="2" width="13" height="20" rx="3"/><path d="M10 18h4"/></svg>Portrait</button>
+      <button id="landscape"><svg viewBox="0 0 24 24"><rect y="5.5" x="2" height="13" width="20" rx="3"/><path d="M18 10v4"/></svg>Landscape</button>
+    </div>
+    <div class="fields">
+      <label class="line">Game UI<input type="checkbox" checked id="game"></label>
+      <label class="line">View<select id="view">
+        <option value="preflop">Preflop</option><option value="flop">Flop</option><option value="turn">Turn</option>
+        <option value="river" selected>River</option><option value="raise">Raise</option>
+        <option value="wild">Wild hand</option><option value="final">Final word</option>
+        <option value="win">Rescue</option><option value="payout">Payout</option><option value="sit">Sitting out</option>
+      </select></label>
+      <label class="line">Reduced motion<input type="checkbox" id="reduce"></label>
+    </div>
+    <div class="transport">
+      <div class="playback">
+        <button id="hand"><svg viewBox="0 0 24 24"><path id="symbol" d="M6 4v16l13-8Z" fill="currentColor"/></svg><span>Play hand</span></button>
+        <button id="win"><svg viewBox="0 0 24 24"><path d="m9 5 2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 2v6m-3-3h6m-2 12v4m-2-2h4"/></svg><span>Replay win</span></button>
+      </div>
+      <div class="scrub">
+        <label for="moment">Spoon rescue<output id="time">0.00 / 1.70 s</output></label>
+        <input aria-label="Rescue frame" type="range" min="0" max="102" value="0" id="moment">
+      </div>
+    </div>
+    <footer><span id="note" title="WebGL redraws per second during an uninterrupted rescue on this device">Offline replay</span>
+      <button id="expand" title="Full view" aria-label="Full view"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+    </footer>
+  </aside>
+  <div id="frame">
+    <div id="stage" role="group" aria-label="A crouton captain and an egg in pea soup">
+      <canvas></canvas>
+      <img id="poster" alt="" hidden>
+      <img id="hud" alt="Captured Word Poker hand">
+      <button id="captain" aria-label="Replay the captain’s rescue"></button>
+      <button id="egg" aria-label="Replay the egg’s rescue"></button>
+      <button id="wager" aria-label="Raise"></button>
+      <button id="submit" aria-label="Submit Word"></button>
+      <button id="exit" aria-label="Exit full view"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+    </div>
+  </div>
+</main>
+<script id="data" type="application/json">@ASSETS@</script>
+<script>@ENGINE@</script>
+<!-- @LICENSES@ -->
+</html>
