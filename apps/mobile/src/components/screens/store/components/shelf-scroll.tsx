@@ -4,7 +4,7 @@
  */
 
 import { LinearGradient } from "expo-linear-gradient";
-import { useRef, useState, type ReactNode, type Ref } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
@@ -13,15 +13,29 @@ import { STORE } from "./store-art";
 /** Less than this left below is only the shelf's own padding. */
 const SLACK = 12;
 
-export function ShelfScroll({ children, ref }: { children: ReactNode; ref?: Ref<ScrollView> }) {
-  const at = useRef({ content: 0, box: 0, y: 0 });
+interface ShelfScrollProps {
+  children: ReactNode;
+  ref: RefObject<ScrollView | null>;
+  /** The screen keeps the scroll position, so a remounted shelf opens where it was. */
+  offset: { get: () => number; set: (y: number) => void };
+}
+
+export function ShelfScroll({ children, ref, offset }: ShelfScrollProps) {
+  const at = useRef({ content: 0, box: 0, restored: false });
   const [more, setMore] = useState(false);
-  const read = (next: Partial<typeof at.current>) => {
+  const read = ({ y = offset.get(), ...next }: { content?: number; box?: number; y?: number }) => {
     Object.assign(at.current, next);
-    const { content, box, y } = at.current;
+    const { content, box, restored } = at.current;
+    // Neither height means anything until both are measured.
+    if (!content || !box) return;
     // Resizing or replacing the list can clamp the scroll position without a drag.
-    at.current.y = Math.max(0, Math.min(y, content - box));
-    setMore(box > 0 && content - box - at.current.y > SLACK);
+    const top = Math.max(0, Math.min(y, content - box));
+    offset.set(top);
+    if (!restored) {
+      at.current.restored = true;
+      if (top > 0) ref.current?.scrollTo({ y: top, animated: false });
+    }
+    setMore(content - box - top > SLACK);
   };
 
   return (

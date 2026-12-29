@@ -6,7 +6,7 @@
 import { AD_REWARD_COINS, type QuestStateResponse, type TileSetId } from "@wordpoker/contracts";
 import { act, fireEvent, render, waitFor, within, type RenderResult } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { Dimensions, Platform, StyleSheet } from "react-native";
+import { Dimensions, Platform, ScrollView, StyleSheet } from "react-native";
 
 import { authClient } from "@/auth/client/auth-client";
 import { rewardedAdsAvailable, showRewardedAd } from "@/lib/ads/rewarded-ad";
@@ -515,6 +515,27 @@ describe("desktop dialogs", () => {
     expect(view.getByTestId("store-dialog")).toBeOnTheScreen();
     expect(view.getByTestId("store-tab-tiles").props.accessibilityState.selected).toBe(true);
     expect(StyleSheet.flatten(view.getByTestId("store-screen").props.style)).not.toHaveProperty("animationName");
+  });
+
+  test("the shelf keeps its place when a resize moves it out of the dialog, but not across tabs", async () => {
+    const measure = async (view: RenderResult) => {
+      const shelf = view.getByTestId("store-shelf");
+      await fireEvent(shelf, "layout", { nativeEvent: { layout: { height: 300, width: 400 } } });
+      await fireEvent(shelf, "contentSizeChange", 400, 900);
+    };
+    const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => {});
+    const view = await render(<StoreScreen />);
+    await measure(view);
+    await fireEvent.scroll(view.getByTestId("store-shelf"), {
+      nativeEvent: { contentOffset: { x: 0, y: 260 }, contentSize: { width: 400, height: 900 }, layoutMeasurement: { width: 400, height: 300 } },
+    });
+    const window = { ...original, width: 844, height: 390, fontScale: 1 };
+    await act(() => Dimensions.set({ window, screen: window }));
+    expect(view.queryByTestId("store-dialog")).toBeNull();
+    await measure(view);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 260, animated: false });
+    await fireEvent.press(view.getByTestId("store-tab-tiles"));
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: false });
   });
 
   test("a coin confirmation stays open when the desktop becomes a phone", async () => {

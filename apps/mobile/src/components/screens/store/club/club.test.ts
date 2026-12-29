@@ -4,17 +4,18 @@ import { Platform } from "react-native";
 import { Box3, Mesh, PerspectiveCamera, Vector3, type Group, type Object3D } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
-import { streetMotion, type StreetPart } from "../home/street-motion";
+import { streetMotion, type StreetPart } from "@/components/screens/home/street-motion";
+import { indexedMesh } from "./arrival-art";
 import { clubCamera, makeClub } from "./club";
 import { createArrival } from "./store-arrival";
-import { CABINET_HEIGHT, storeFrame } from "./store-frame";
+import { CABINET_HEIGHT, storeFrame } from "../store-frame";
 
 afterEach(() => {
   jest.restoreAllMocks();
 });
 
 async function loadModel(name: string) {
-  const bytes = readFileSync(join(__dirname, "../../../../assets/models", name));
+  const bytes = readFileSync(join(__dirname, "../../../../../assets/models", name));
   return new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer, "");
 }
 
@@ -242,6 +243,13 @@ test.each([[1024, 768], [1120, 1100], [390, 844], [320, 960], [844, 390]])(
     club.dispose();
   },
 );
+
+test("a re-exported model that lost a part names what is missing", async () => {
+  const { scene } = await loadModel("desktop-cabinet.glb");
+  scene.getObjectByName("head_3")!.name = "renamed";
+  expect(() => makeClub(scene, true)).toThrow('"head_3"');
+  expect(() => indexedMesh(new Mesh(), "table")).toThrow('"table"');
+});
 
 test("the phone's walls and side screens stay in the room, even when the cabinet joins the street", async () => {
   const { scene } = await loadModel("store-machine.glb");

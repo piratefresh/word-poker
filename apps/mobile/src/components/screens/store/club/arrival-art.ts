@@ -90,6 +90,15 @@ export function blocks(parent: Group, parts: Block[]) {
   parent.add(mesh);
 }
 
+/** The one mesh a named layer of the authored GLB holds, with its triangle indices. */
+export function indexedMesh(layer: Object3D | undefined, name: string) {
+  const mesh = layer?.children[0];
+  const index = mesh instanceof Mesh ? (mesh as Mesh<BufferGeometry>).geometry.getIndex() : null;
+  if (!layer || !(mesh instanceof Mesh) || !index) throw new Error(`The Store model has no indexed "${name}" mesh.`);
+  // `instanceof` leaves the geometry untyped, and every three mesh has a BufferGeometry.
+  return { layer, mesh: mesh as Mesh<BufferGeometry>, index };
+}
+
 /** A movable part of a baked mesh. Ranges are [first triangle, end triangle) in the authored GLB.
  * Use a parent pivot so even quantized vertices stay in their original coordinate system. */
 export function pivotPart(source: Mesh, pivot: Vector3, ...ranges: [number, number][]) {
@@ -108,7 +117,7 @@ export function pivotPart(source: Mesh, pivot: Vector3, ...ranges: [number, numb
   const joint = new Group();
   joint.position.copy(pivot);
   joint.add(part);
-  return { joint, geometry, material: part.material };
+  return { joint, geometry, triangles, material: part.material };
 }
 
 /** Only traverse temporary effects. The club, its machine and the original street live on. */

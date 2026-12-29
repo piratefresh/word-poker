@@ -5,8 +5,8 @@ import { bouncer } from "./bouncer";
 import type { Club } from "./club";
 import { clubCeiling } from "./club-ceiling";
 import { shootingStar } from "./shooting-star";
-import { CABINET_HEIGHT, type Cabinet } from "./store-frame";
-import { ALIGNED } from "./store-stage";
+import { CABINET_HEIGHT, type Cabinet } from "../store-frame";
+import { ALIGNED } from "../store-stage";
 
 const { lerp, smoothstep } = MathUtils;
 const SKY = 0.775;
@@ -23,6 +23,11 @@ interface Arrival {
   dispose: () => void;
 }
 
+function viewOffset({ view }: PerspectiveCamera) {
+  if (!view) throw new Error("The Store camera needs its view offset.");
+  return view;
+}
+
 /** Pose the street, then the room, on one clock. Either shot can be left between any two frames. */
 export function createArrival(
   street: Group, club: Club, home: PerspectiveCamera, target: PerspectiveCamera, { clearTop, clearBottom }: Cabinet,
@@ -30,7 +35,7 @@ export function createArrival(
   const { room, cabinet, wide } = club;
   const portrait = street.name === "portrait";
   const roofX = portrait ? -2.54 : -3.49;
-  const cut = target.view!;
+  const cut = viewOffset(target);
   const aspect = cut.width / cut.height;
   const camera = new PerspectiveCamera(30, aspect, 0.025, 230);
   // Use the whole scene for the flight. Move to the cabinet's final position on the dolly.

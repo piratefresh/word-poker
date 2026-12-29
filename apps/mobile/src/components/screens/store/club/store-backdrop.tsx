@@ -2,7 +2,7 @@ import { useContext, useLayoutEffect } from "react";
 
 import { SceneRenderer } from "@/components/screens/game/backdrop/scene-canvas";
 
-import type { StoreFrame } from "./store-frame";
+import type { StoreFrame } from "../store-frame";
 
 /** Adding a sibling to Android's WebGPU surface can blank the first frames. */
 export function StoreUnderlay(_props: { frame: StoreFrame }) {

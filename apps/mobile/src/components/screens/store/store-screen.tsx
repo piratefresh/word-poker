@@ -11,7 +11,7 @@ import { Host } from "@expo/ui";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { AD_REWARD_COINS, isAccountEligible, TILE_SET_PRICES, type TileSetId } from "@wordpoker/contracts";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View, type ScrollView } from "react-native";
 import Animated, { FadeInUp, FadeOut } from "react-native-reanimated";
 
@@ -28,7 +28,6 @@ import { adOutcomeNote, useRewardedAd } from "@/lib/ads/use-rewarded-ad";
 import { posthog } from "@/lib/analytics/posthog";
 import { useTileSets } from "@/lib/tile-sets/tile-sets-provider";
 import { formatCoins } from "@/lib/ui/format";
-import { useLoopsEnabled } from "@/motion";
 
 import type { CoinPackRow } from "./coin-packs";
 import { CoinPackGrid } from "./components/coin-pack-grid";
@@ -40,17 +39,16 @@ import { StoreDialog } from "./components/store-dialog";
 import { STORE_PANEL_ID, StoreTabs, storeTabId, type StoreTab } from "./components/store-tabs";
 import { TILE_SET_COPY, TileSetList, TilePreview } from "./components/tile-set-list";
 import { WatchAdCard } from "./components/watch-ad-card";
-import { storeFrame, type Cabinet, type StoreFrame } from "./store-frame";
-import { ALIGNED, storeStage, type StorePhase } from "./store-stage";
+import { storeFrame, type StoreFrame } from "./store-frame";
+import { ALIGNED, storeStage } from "./store-stage";
 import { useCoinStore } from "./use-coin-store";
 import { useDailyBonus } from "./use-daily-bonus";
+import { FADE_MS, useStoreBackdrop } from "./use-store-backdrop";
 
 type Sheet = { readonly kind: "tile"; readonly set: TileSetId } | { readonly kind: "pack"; readonly row: CoinPackRow };
 
 const TOAST_MS = 1700;
 
-// The short reveal also covers repeat visits without replaying the flight.
-const FADE_MS = 180;
 const ENTER_CLUB = {
   animationName: { from: { opacity: 0.38 }, to: { opacity: 1 } },
   animationDuration: FADE_MS,
@@ -82,105 +80,6 @@ function useToast() {
   return { toast, show };
 }
 
-function useStoreBackdrop({ x, y, across, up, wide, clearTop, clearBottom }: Cabinet, reduced: boolean) {
-  const awake = useLoopsEnabled();
-  const [fadeUntil] = useState(() => reduced ? 0 : performance.now() + FADE_MS);
-  const opened = useRef(false);
-  const bounds = useMemo(
-    () => awake && !reduced ? { x, y, across, up, wide, clearTop, clearBottom } : undefined,
-    [awake, reduced, x, y, across, up, wide, clearTop, clearBottom],
-  );
-  const [{ phase: shown, cabinet, fadeIn, held }, setDisplay] = useState<{
-    phase: StorePhase | null;
-    cabinet?: Cabinet;
-    fadeIn: boolean;
-    held: boolean;
-  }>({
-    phase: null,
-    fadeIn: !!fadeUntil,
-    held: false,
-  });
-  // Home hides the canvas during a resize. Cover it immediately, before the new camera connects.
-  const phase = shown && cabinet !== bounds ? "still" : shown;
-  // Keep a press on the scene from hitting a control that appears under the finger.
-  const arriving = phase === "arriving" || held;
-  const hold = useCallback(() => setDisplay((value) => ({ ...value, held: true })), []);
-  const release = useCallback(() => setDisplay((value) => ({ ...value, held: false })), []);
-  // TabScenes mounts Store only for the active route. Geometry changes settle an existing visit.
-  useLayoutEffect(() => {
-    const first = !opened.current;
-    opened.current = true;
-    const show = (next: StorePhase) => {
-      setDisplay((current) => ({
-        phase: next,
-        cabinet: bounds,
-        fadeIn: first && current.fadeIn && next !== "arriving" && !reduced,
-        held: current.held && awake,
-      }));
-    };
-    return storeStage.open(bounds, show, performance.now(), first ? fadeUntil : 0);
-  }, [awake, reduced, bounds, fadeUntil]);
-  useEffect(() => {
-    if (phase !== "arriving") return;
-    // A suspended renderer must never leave the shop waiting on another frame.
-    const timer = setTimeout(storeStage.skip, 2400);
-    return () => clearTimeout(timer);
-  }, [phase]);
-  useEffect(() => {
-    if (!arriving || typeof document === "undefined") return;
-    // Touch browsers hit-test the click again after pointerup. Keep the skip target until then.
-    let pending: ReturnType<typeof setTimeout> | undefined;
-    let clickFrame = 0;
-    const down = () => {
-      clearTimeout(pending);
-      cancelAnimationFrame(clickFrame);
-      hold();
-    };
-    const up = () => {
-      clearTimeout(pending);
-      pending = setTimeout(release, 350); // A drag can finish without a click.
-    };
-    const afterClick = () => {
-      clearTimeout(pending);
-      clickFrame = requestAnimationFrame(() => {
-        release();
-        storeStage.skip();
-      });
-    };
-    const key = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeStore();
-      } else {
-        storeStage.skip();
-      }
-    };
-    document.addEventListener("pointerdown", down, true);
-    document.addEventListener("pointerup", up, true);
-    document.addEventListener("pointercancel", release, true);
-    document.addEventListener("click", afterClick, true);
-    document.addEventListener("keydown", key, true);
-    document.addEventListener("wheel", storeStage.skip, true);
-    window.addEventListener("blur", release);
-    return () => {
-      clearTimeout(pending);
-      cancelAnimationFrame(clickFrame);
-      document.removeEventListener("pointerdown", down, true);
-      document.removeEventListener("pointerup", up, true);
-      document.removeEventListener("pointercancel", release, true);
-      document.removeEventListener("click", afterClick, true);
-      document.removeEventListener("keydown", key, true);
-      document.removeEventListener("wheel", storeStage.skip, true);
-      window.removeEventListener("blur", release);
-    };
-  }, [arriving, hold, release]);
-  const touch = arriving && typeof document === "undefined"
-    ? { onTouchStart: hold, onTouchEnd: release, onTouchCancel: release }
-    : undefined;
-  return { phase, fadeIn, arriving, touch };
-}
-
 /** The first paint needs no decoded images. The still covers this outline as soon as it is ready. */
 function CabinetOutline({ frame }: { frame: StoreFrame }) {
   const { glass, dialog, cabinet: { up } } = frame;
@@ -207,7 +106,7 @@ export function StoreScreen() {
   const frame = storeFrame({ window, insets, left, right, headerBottom, rackTop, scale, fontScale: window.fontScale });
   const zoom = zoomStyle(scale);
   const reduced = useReduceMotion();
-  const { phase: backdrop, fadeIn, arriving, touch } = useStoreBackdrop(frame.cabinet, reduced);
+  const { phase: backdrop, fadeIn, arriving, touch } = useStoreBackdrop(frame.cabinet, reduced, closeStore);
   const { data: session } = authClient.useSession();
   const user = session?.user;
   const store = useCoinStore(user?.id);
@@ -221,6 +120,14 @@ export function StoreScreen() {
 
   const [tab, setTab] = useState<StoreTab>("coins");
   const shelf = useRef<ScrollView>(null);
+  // The shelf remounts when a resize moves it into or out of the desktop dialog.
+  const shelfTop = useRef(0);
+  const shelfOffset = useMemo(() => ({
+    get: () => shelfTop.current,
+    set: (y: number) => {
+      shelfTop.current = y;
+    },
+  }), []);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [busy, setBusy] = useState(false);
   const [sheetError, setSheetError] = useState<string | null>(null);
@@ -229,6 +136,7 @@ export function StoreScreen() {
 
   const showTab = (next: StoreTab) => {
     setTab(next);
+    shelfOffset.set(0);
     shelf.current?.scrollTo({ y: 0, animated: false });
   };
 
@@ -335,7 +243,7 @@ export function StoreScreen() {
         testID="store-shop"
       >
         {!frame.scrollTabs && tabs}
-        <ShelfScroll ref={shelf}>
+        <ShelfScroll offset={shelfOffset} ref={shelf}>
           {frame.scrollTabs && tabs}
           <View aria-labelledby={storeTabId(tab)} id={STORE_PANEL_ID} role="tabpanel" style={[styles.content, zoom]}>
             <DailyBonusCard bonus={daily.bonus} onClaim={daily.claim} />
@@ -442,7 +350,7 @@ export function StoreScreen() {
       </View>
 
       {showShop && frame.dialog ? (
-        <StoreDialog bounds={frame.dialog} onClose={closeStore} scale={scale} title="Store">
+        <StoreDialog bounds={frame.dialog} onClose={closeStore}>
           {cabinet}
         </StoreDialog>
       ) : cabinet}

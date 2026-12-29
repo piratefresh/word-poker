@@ -1,6 +1,6 @@
-import { MathUtils, type Mesh, type Object3D, type Scene, Vector3 } from "three";
+import { MathUtils, type BufferAttribute, type Mesh, type Object3D, type Scene, Vector3 } from "three";
 
-import { pivotPart } from "./arrival-art";
+import { indexedMesh, pivotPart } from "./arrival-art";
 
 interface Seat {
   shirt: [number, number][];
@@ -59,8 +59,7 @@ const beat = (t: number, rise: number, hold: number, end: number) =>
   smoothstep(t, 0, rise) * (1 - smoothstep(t, hold, end));
 
 /** The red hat has its own momentum when its owner ducks. The hair stays on the head. */
-function looseHat(head: Object3D) {
-  const mesh = head.children[0] as Mesh;
+function looseHat(head: Object3D, mesh: Mesh) {
   const brim = new Vector3(0, 0.32, 0);
   const { joint } = pivotPart(mesh, brim.clone().sub(mesh.position), [174, 256]);
   mesh.geometry.setDrawRange(0, 174 * 3);
@@ -78,9 +77,9 @@ function looseHat(head: Object3D) {
 
 /** The six heads have the same eye and brow quads. Lift just these vertices on
  * the cloned face, without a separate draw call for every pair of eyes. */
-function widenEyes(face: Mesh) {
+function widenEyes(face: Mesh, index: BufferAttribute) {
   const position = face.geometry.getAttribute("position");
-  const indices = face.geometry.index!.array.subarray(78 * 3, 86 * 3);
+  const indices = index.array.subarray(78 * 3, 86 * 3);
   const centre = (0.189 - face.position.y) / face.scale.y;
   const eyes = Array.from(new Set(indices), (i) => {
     const y = position.getY(i);
@@ -96,21 +95,20 @@ function widenEyes(face: Mesh) {
 }
 
 export function clubPlayers(room: Scene): (seconds: number, sinceLanding?: number) => void {
-  const table = room.getObjectByName("table")!;
-  const mesh = table.children[0] as Mesh;
-  const fixed = Array.from(mesh.geometry.index!.array);
+  const { layer: table, mesh, index } = indexedMesh(room.getObjectByName("table"), "table");
+  const fixed = Array.from(index.array);
   const players = SEATS.map(({ shirt, study, look, turn, nod }, i) => {
-    const head = room.getObjectByName(`head_${i}`)!;
-    const face = head.children[0] as Mesh;
+    const name = `head_${i}`;
+    const { layer: head, mesh: face, index: faceIndex } = indexedMesh(room.getObjectByName(name), name);
     face.geometry = face.geometry.clone();
-    const eyes = widenEyes(face);
-    const hat = i === 2 ? looseHat(head) : undefined;
+    const eyes = widenEyes(face, faceIndex);
+    const hat = i === 2 ? looseHat(head, face) : undefined;
     const { x, z, reach } = FACING[i % 3];
     const waist = new Vector3(head.position.x - 0.12 * x, 0.9, head.position.z - 0.12 * z);
     // The quantized table mesh has its own origin. Keep the player's pivot in room coordinates.
-    const { joint, geometry } = pivotPart(mesh, waist.clone().sub(mesh.position), ...shirt);
+    const { joint, geometry, triangles } = pivotPart(mesh, waist.clone().sub(mesh.position), ...shirt);
     const sleeve = SLEEVES[i];
-    if (sleeve) geometry.setIndex([...geometry.index!.array, ...sleeve]);
+    if (sleeve) geometry.setIndex([...triangles, ...sleeve]);
     for (const [start, end] of shirt) fixed.fill(-1, start * 3, end * 3);
     joint.position.copy(waist);
     table.add(joint);

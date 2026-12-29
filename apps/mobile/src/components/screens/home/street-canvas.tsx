@@ -5,10 +5,10 @@ import { AdditiveBlending, MathUtils, type Group } from "three";
 import STREET from "@/assets/models/after-hours.glb";
 import { SceneCanvas, useFrame, useModel, useThree } from "@/components/screens/game/backdrop/scene-canvas";
 import { IDLE_FPS } from "@/components/screens/game/backdrop/scene-motion";
+import { StoreBackdrop } from "@/components/screens/store/club/club-renderer";
+import { StoreUnderlay } from "@/components/screens/store/club/store-backdrop";
+import { storeFrame } from "@/components/screens/store/store-frame";
 
-import { StoreBackdrop } from "../store/club-renderer";
-import { StoreUnderlay } from "../store/store-backdrop";
-import { storeFrame } from "../store/store-frame";
 import { useHomeHeader } from "./home-frame";
 import { ENTER_MS, type HomeStreet } from "./street-art";
 import { streetCamera, walkIn } from "./street-camera";

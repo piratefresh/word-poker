@@ -10,7 +10,7 @@ import { coinStoreEnabled } from "@/lib/wallet/coin-store";
 import { clubCamera, makeClub } from "./club";
 import { createArrival, LAND } from "./store-arrival";
 import { useStoreDraw } from "./store-backdrop";
-import { ALIGNED, storeStage, type ClubView } from "./store-stage";
+import { ALIGNED, storeStage, type ClubView } from "../store-stage";
 
 interface StoreBackdropProps {
   street: Group;
@@ -32,7 +32,15 @@ export function StoreBackdrop(props: StoreBackdropProps) {
 
 function ClubRenderer({ street, width, height, wide, onFail }: StoreBackdropProps) {
   const model = useModel(wide ? WIDE : PHONE);
-  const club = useMemo(() => model?.scene?.getObjectByName("screen") ? makeClub(model.scene, wide) : null, [model, wide]);
+  const club = useMemo(() => {
+    if (!model?.scene?.getObjectByName("screen")) return null;
+    try {
+      return makeClub(model.scene, wide);
+    } catch (error) {
+      console.warn("The Store model doesn't match its scene, so the Store keeps its artwork.", error);
+      return null;
+    }
+  }, [model, wide]);
   const invalidate = useThree((state) => state.invalidate);
   // Undefined until the first visit. The stage sends null when it hands the canvas back.
   const [view, setView] = useState<ClubView | null>();

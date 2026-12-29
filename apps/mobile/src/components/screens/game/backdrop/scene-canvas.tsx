@@ -15,6 +15,8 @@ import { type Camera, Loader, type Object3D } from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DirectRenderPipeline, WebGPURenderer } from "three/webgpu";
 
+import { missingModel } from "./missing-model";
+
 export { useFrame, useThree };
 
 export type SceneCanvasProps = Pick<CanvasProps, "camera" | "children" | "flat" | "frameloop"> & {
@@ -141,10 +143,7 @@ class ModelLoader extends Loader<GLTF | null> {
     Asset.loadAsync(Number(model))
       .then(([asset]) => new File(asset.localUri!).arrayBuffer())
       .then((bytes) => new GLTFLoader().parseAsync(bytes, ""))
-      .then(onLoad, (error) => {
-        console.warn("Using the backdrop artwork because its model could not load.", error);
-        onLoad(null);
-      });
+      .then(onLoad, missingModel(onLoad));
   }
 }
 

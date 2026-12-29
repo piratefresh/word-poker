@@ -1,7 +1,8 @@
 import { AdditiveBlending, Color, Group, MathUtils, Mesh, MeshBasicMaterial, type Object3D, PerspectiveCamera, Scene } from "three";
 
+import { indexedMesh } from "./arrival-art";
 import { clubPlayers } from "./club-players";
-import { DEPTH, EYE, type Cabinet } from "./store-frame";
+import { DEPTH, EYE, type Cabinet } from "../store-frame";
 
 /** Match the painted glass, including the sideways crop and the wider glass on short phones. */
 export function clubCamera({ x, y, across, up }: Cabinet, { width, height }: { width: number; height: number }): PerspectiveCamera {
@@ -29,10 +30,10 @@ const { smoothstep } = MathUtils;
 /** store-machine.glb batches the case with the walls, and the glass with the side screens.
  * Split their indexed triangles on our copies, preserving the loader's shared model. */
 function splitLayer(layer: Object3D, room: Scene, first: number, end: number) {
-  const moving = layer.children[0] as Mesh;
+  const { mesh: moving, index } = indexedMesh(layer, layer.name);
   const fixed = layer.clone();
-  const wall = fixed.children[0] as Mesh;
-  const faces = Array.from(moving.geometry.index!.array);
+  const { mesh: wall } = indexedMesh(fixed, layer.name);
+  const faces = Array.from(index.array);
   moving.geometry = moving.geometry.clone().setIndex(faces.splice(first * 3, (end - first) * 3));
   wall.geometry = wall.geometry.clone().setIndex(faces);
   room.add(fixed);
