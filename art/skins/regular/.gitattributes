@@ -1,0 +1,5 @@
+# The review HTML contains the complete offline bundle.
+index.html -text -diff linguist-generated=true
+practice.html -text -diff linguist-generated=true
+*.blend -text -diff
+*.glb -text -diff

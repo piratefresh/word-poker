@@ -108,6 +108,8 @@ export interface GameRoomLike {
 export interface OnlineGame {
   /** The mapped state the felt renders, or null while the table is still waiting to deal. */
   game: GameScreenState | null;
+  /** Changes with the first snapshot from a restored socket, even if more patches arrive at once. */
+  reconnects: number;
   /**
    * The settled hand as the results screen renders it, or null off the payout (STO-430). The
    * room holds its payout until every remaining player chooses Play another.
@@ -252,6 +254,7 @@ interface ResultView {
 
 /** The broadcast schema, decoded into a plain snapshot so a React render sees a fresh value. */
 interface RoomView {
+  reconnects: number;
   phase: RoomPhase;
   hosted?: { closesAt: number | null };
   handCount: number;
@@ -408,7 +411,11 @@ export function useOnlineGame({
   }
 
   useEffect(() => {
-    const handleState = (state: unknown) => setView((previous) => decodeRoom(state, previous));
+    let reconnects = 0;
+    const handleState = (state: unknown) => {
+      const count = reconnects;
+      setView((previous) => decodeRoom(state, previous, count));
+    };
     const handlePrivate = (payload: unknown) =>
       setPriv(decodePrivate(payload, Date.now(), drawClock.current));
     const handleRejected = (payload: unknown) => {
@@ -449,6 +456,9 @@ export function useOnlineGame({
     // The line came back with a gesture still unanswered: send it again under the same id. The
     // room answers a repeat with its first result, so a gesture that did land is not acted twice.
     const resend = () => {
+      // Colyseus acknowledges before the full state. Count on the incoming snapshots,
+      // so React batching a patch with the first one cannot hide the reconnect.
+      reconnects++;
       // A word confirmation the drop left unacknowledged goes again while the pending lock still
       // stands: it clears the moment the server shows the word confirmed or the window closed.
       const confirming = pendingRef.current;
@@ -736,6 +746,7 @@ export function useOnlineGame({
 
   return {
     game,
+    reconnects: view?.reconnects ?? 0,
     results,
     replay: view?.phase === "payout" ? {
       requested: view.seats.filter((seat) => seat.present && seat.seenResults).length,
@@ -906,7 +917,7 @@ function feltSeatCount(maxSeats: number): 4 | 5 | 6 {
  * place, so each is copied into a plain snapshot a React render can compare by reference.
  * ------------------------------------------------------------------------------------------- */
 
-function decodeRoom(state: unknown, previous?: RoomView | null): RoomView | null {
+function decodeRoom(state: unknown, previous?: RoomView | null, reconnects = 0): RoomView | null {
   if (!isRecord(state) || !isRecord(state.table)) return null;
   const table = state.table;
   const betting = isRecord(state.betting) ? state.betting : null;
@@ -933,6 +944,7 @@ function decodeRoom(state: unknown, previous?: RoomView | null): RoomView | null
   const deadline = numberOf(state.closesAt);
   const closesAt = deadline > 0 ? previous?.hosted?.closesAt ?? Date.now() + Math.max(0, deadline - numberOf(state.now)) : null;
   return {
+    reconnects,
     nextHandAt,
     ...(state.hosted === true && { hosted: { closesAt } }),
     phase: (state.phase as RoomPhase) ?? WAITING_PHASE,

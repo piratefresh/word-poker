@@ -1,0 +1,136 @@
+import { act, render } from "@testing-library/react-native";
+import type { ComponentProps } from "react";
+import { View } from "react-native";
+
+import type RegularCanvas from "./regular-canvas";
+import { TableScene } from "./table-scene";
+
+jest.unmock("./table-scene");
+// The native canvas runs in a second React root. Drive its readiness and loss callbacks here.
+jest.mock("react", () => ({
+  ...jest.requireActual("react"),
+  lazy: () => (props: object) => jest.requireMock("./regular-canvas").default(props),
+}));
+let mockCanvas: ComponentProps<typeof RegularCanvas> | null;
+jest.mock("./regular-canvas", () => ({
+  default: (props: NonNullable<typeof mockCanvas>) => {
+    mockCanvas = props;
+    return null;
+  },
+}));
+let mockEnabled = true;
+let mockSound = true;
+let mockReduced = false;
+jest.mock("@/features/table/table-preferences", () => ({
+  useTablePreference: (key: string) => [key === "table-3d" ? mockEnabled : mockSound],
+}));
+jest.mock("@/components/hud/use-reduce-motion", () => ({ useReduceMotion: () => mockReduced }));
+jest.mock("@/motion", () => ({ useLoopsEnabled: () => true }));
+
+function scene(over: Partial<ComponentProps<typeof TableScene>> = {}) {
+  return (
+    <TableScene
+      fallback={<View testID="original-table" />}
+      game={{ handId: "one", phase: "river" }}
+      height={844}
+      sittingOut={false}
+      width={390}
+      won={false}
+      {...over}
+    />
+  );
+}
+const payout = {
+  game: { handId: "one", phase: "payout" },
+  won: true,
+  winOverlay: <View testID="results" />,
+} as const;
+const hidden = { includeHiddenElements: true };
+
+beforeEach(() => {
+  mockCanvas = null;
+  mockEnabled = mockSound = true;
+  mockReduced = false;
+});
+
+test("covers loading, pauses for a restored snapshot and holds the local win only once", async () => {
+  const view = await render(scene());
+  expect(view.getByTestId("original-table", hidden)).toBeOnTheScreen();
+  await act(async () => mockCanvas!.onReady());
+  expect(view.queryByTestId("original-table", hidden)).toBeNull();
+  await view.rerender(scene({ reconnecting: true }));
+  expect(mockCanvas?.animate).toBe(false);
+  await view.rerender(scene({
+    game: { handId: "one", phase: "river", wordSubmission: { status: "confirmed" } },
+    width: 844, height: 390,
+  }));
+  expect(mockCanvas).toMatchObject({ stage: "final", animate: true, width: 844 });
+  await view.rerender(scene(payout));
+  expect(view.queryByTestId("results")).toBeNull();
+  expect(mockCanvas?.toast).toBe(true);
+  await act(async () => mockCanvas!.onToastEnd());
+  await view.rerender(scene({ ...payout, width: 390, height: 844 }));
+  expect(mockCanvas?.toast).toBe(false);
+  expect(view.getByTestId("results")).toBeOnTheScreen();
+});
+
+test("GPU loss during a win restores the 2D table and lets the player continue", async () => {
+  const view = await render(scene());
+  await act(async () => mockCanvas!.onReady());
+  await view.rerender(scene(payout));
+  await act(async () => mockCanvas!.onFail());
+  expect(view.getByTestId("original-table", hidden)).toBeOnTheScreen();
+  expect(view.getByTestId("results")).toBeOnTheScreen();
+});
+
+test("a stalled renderer can never block the results controls", async () => {
+  jest.useFakeTimers();
+  try {
+    const view = await render(scene());
+    await act(async () => mockCanvas!.onReady());
+    await view.rerender(scene(payout));
+    expect(view.queryByTestId("results")).toBeNull();
+    await act(async () => { jest.advanceTimersByTime(4000); });
+    expect(view.getByTestId("results")).toBeOnTheScreen();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("a restored payout and a loss both show results immediately", async () => {
+  const view = await render(scene(payout));
+  await act(async () => mockCanvas!.onReady());
+  expect(view.getByTestId("results")).toBeOnTheScreen();
+  await view.rerender(scene({ game: { handId: "two", phase: "turn" } }));
+  await view.rerender(scene({ ...payout, game: { handId: "two", phase: "payout" }, won: false }));
+  expect(mockCanvas?.toast).toBe(false);
+  expect(view.getByTestId("results")).toBeOnTheScreen();
+});
+
+test("a new connection seeks even when the reconnect banner never rendered", async () => {
+  const view = await render(scene({ reconnects: 0 }));
+  await act(async () => mockCanvas!.onReady());
+  const before = mockCanvas?.handId;
+  await view.rerender(scene({ reconnects: 1, game: { handId: "one", phase: "river" } }));
+  expect(mockCanvas?.handId).not.toBe(before);
+  expect(mockCanvas?.animate).toBe(true);
+  await view.rerender(scene({ ...payout, reconnects: 2 }));
+  expect(mockCanvas?.toast).toBe(false);
+  expect(view.getByTestId("results")).toBeOnTheScreen();
+});
+
+test("2D mode skips the canvas, while mute and motion preferences are independent", async () => {
+  mockEnabled = false;
+  const view = await render(scene());
+  expect(mockCanvas).toBeNull();
+  expect(view.getByTestId("original-table", hidden)).toBeOnTheScreen();
+  mockEnabled = true;
+  mockSound = false;
+  await view.rerender(scene());
+  await act(async () => mockCanvas!.onReady());
+  expect(mockCanvas).toMatchObject({ animate: true, sound: false });
+  mockReduced = true;
+  await view.rerender(scene(payout));
+  expect(mockCanvas).toMatchObject({ animate: false });
+  expect(view.getByTestId("results")).toBeOnTheScreen();
+});

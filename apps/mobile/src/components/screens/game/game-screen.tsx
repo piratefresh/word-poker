@@ -41,7 +41,7 @@ import {
 import type { LessonControl } from "@/components/onboarding/tours";
 import { CoachTarget } from "@/components/ui/coach";
 
-import { TableBackdrop } from "./backdrop";
+import { type RegularTable, TableBackdrop, TableScene } from "./backdrop";
 import { CoinBowlGameContext } from "./backdrop/coin-bowl-motion";
 import { FeltMat } from "./backdrop/felt-mat";
 import { matBox } from "./backdrop/felt-mat-box";
@@ -164,6 +164,8 @@ export interface GameScreenProps {
    * room of its map node.
    */
   backdrop?: ReactNode;
+  /** Practice and online hands use the Regular table. Lessons keep their own scenery. */
+  regularTable?: RegularTable;
   /**
    * A lesson table (story hands): no clock anywhere, no PRACTICE tag, and FOLD and the wager drawn
    * quiet beside the big CHECK/CALL. `stamp` is what the header's capsule says in place of the phase.
@@ -211,6 +213,7 @@ function GameScreenBody({
   liveControl,
   onRaiseOpenChange,
   backdrop,
+  regularTable,
   lesson,
 }: GameScreenProps) {
   const insets = useSafeAreaInsets();
@@ -380,6 +383,23 @@ function GameScreenBody({
   const landscapeMatBottom =
     height - frame.bottom - 6 - (hand.height - hand.itemHeight) + 6 + HOLDER.ledge;
 
+  const flatTable = (
+    <>
+      {backdrop ?? <TableBackdrop />}
+      <FeltMat
+        box={landscape
+          ? { x: side, y: tableTop, width: window.width - 2 * side, height: landscapeMatBottom - tableTop }
+          : matBox(
+              window,
+              insets.top + hudHeight + (modeTag ? MODE_TAG_BLOCK : 0) + 4,
+              rackHeight == null ? undefined : height - bottomInset - controlsHeight + rackHeight,
+            )}
+        height={height}
+        width={window.width}
+      />
+    </>
+  );
+
   const rackBlock = (
     <>
       <BestWord
@@ -475,36 +495,17 @@ function GameScreenBody({
       style={styles.screen}
       testID="game-screen"
     >
-      {/* The backdrop's coin bowl and the pot bowl both play the table's turns. */}
       <CoinBowlGameContext.Provider value={game}>
-        {backdrop ?? <TableBackdrop />}
-        {/* The mat starts under the HUD and its hanging mode tag, so the opponents sit on it. On
-          its side it runs down to the foot of the word builder's rail, so the tiles and the table
-          share the one mat; the hero's seat still straddles the table's own bottom edge. */}
-        {landscape ? (
-          <FeltMat
-            box={{
-              x: side,
-              y: tableTop,
-              width: window.width - 2 * side,
-              height: landscapeMatBottom - tableTop,
-            }}
+        {regularTable ? (
+          <TableScene
+            {...regularTable}
+            fallback={flatTable}
+            game={game}
             height={height}
             width={window.width}
+            winOverlay={winOverlay}
           />
-        ) : (
-          <FeltMat
-            box={matBox(
-              window,
-              insets.top + hudHeight + (modeTag ? MODE_TAG_BLOCK : 0) + 4,
-              rackHeight == null
-                ? undefined
-                : height - bottomInset - controlsHeight + rackHeight,
-            )}
-            height={height}
-            width={window.width}
-          />
-        )}
+        ) : flatTable}
         {/* Under the content layer, so it lights the betting row's band and stops where the word
           builder ends rather than washing over the tiles. */}
         {!landscape && rackHeight != null && heroActing ? (
@@ -626,7 +627,7 @@ function GameScreenBody({
               style={[styles.table, landscape && { overflow: "visible" }]}
               testID="poker-table"
             />
-            {winOverlay}
+            {regularTable ? null : winOverlay}
           </CoachTarget>
           {/* A tap anywhere off the slider closes it; it sits under the controls, so those still act. */}
           {raiseOpen && !waiting ? (

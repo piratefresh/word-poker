@@ -1103,6 +1103,12 @@ describe("GameRoom", () => {
       assert.strictEqual(restoredState.seat, seatBeforeReconnect, "reconnect keeps the same seat");
       assert.deepStrictEqual(restoredState.rack.map((tile) => tile.id), rackIds);
       assert.deepStrictEqual(restoredState.word.draft, draftedState.word.draft);
+      // The full reconnect snapshot and the following patch must agree on a single board.
+      await room.waitForNextPatch();
+      await clientsCaughtUp(room, [first, second]);
+      assertBoardDecodesOnce(room, [first, second]);
+      assert.strictEqual(first.state.pots.length, room.state.pots.length);
+      assert.strictEqual(first.state.wordWindow.slots.length, room.state.wordWindow.slots.length);
       assert.strictEqual(room.state.seats.get(first.sessionId)?.connected, true);
       assert.strictEqual(room.state.seats.get(first.sessionId)?.seat, seatBeforeReconnect);
       assert.strictEqual(

@@ -28,7 +28,13 @@ export function communityRevealDelayMs(index: number): number {
   return (index < FLOP_TILES ? index : 0) * FLOP_STAGGER;
 }
 
-const at = (ms: number) => ms / TOTAL;
+/** The last tile has landed and its sparks have cleared. */
+export const FLOP_SETTLED_MS = communityRevealDelayMs(FLOP_TILES - 1) + TOTAL;
+
+function at(ms: number): number {
+  "worklet";
+  return ms / TOTAL;
+}
 
 function easeInOutCubic(t: number) {
   "worklet";

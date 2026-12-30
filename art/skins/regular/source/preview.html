@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1a1113">
+<link rel="icon" href="data:,">
+<title>Word Poker · Regular</title>
+<style>
+@font-face{font-family:Lilita;src:url(data:font/ttf;base64,@LILITA@)}
+@font-face{font-family:Rubik;src:url(data:font/ttf;base64,@RUBIK@);font-weight:500}
+@font-face{font-family:Rubik;src:url(data:font/ttf;base64,@BOLD@);font-weight:600}
+@CSS@
+</style>
+</head>
+<body>
+<main>
+  <aside aria-label="Table controls">
+    <header>
+      <div class="brand"><span class="logo" aria-hidden="true"><i>W</i><i>P</i></span>Word Poker</div>
+      <h1>Regular</h1>
+      <div id="version" role="group" aria-label="Table skin">
+        <button id="live" aria-pressed="true" title="Live model">3D</button>
+        <button id="original" aria-pressed="false" title="Original 2D table">2D</button>
+      </div>
+    </header>
+    <div id="orientation" role="group" aria-label="Orientation">
+      <button id="portrait"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18.5h4"/></svg>Portrait</button>
+      <button id="landscape"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M18.5 10v4"/></svg>Landscape</button>
+    </div>
+    <section class="controls" aria-label="Gameplay capture">
+      <label class="line phase">Hand
+        <span class="pick"><select id="view">
+          <option value="preflop">Preflop</option><option value="flop" selected>Flop</option>
+          <option value="turn">Turn</option><option value="river">River</option>
+          <option value="raise">Raise</option><option value="final">Final word</option>
+          <option value="win">Win</option><option value="payout">Payout</option>
+          <option value="wild">Wild hand</option><option value="sit">Sitting out</option>
+        </select><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>
+      </label>
+      <label class="line">Game UI<input type="checkbox" id="game" checked></label>
+      <label class="line">Reduced motion<input type="checkbox" id="reduce"></label>
+    </section>
+    <section class="playback" aria-label="Playback">
+      <div class="actions">
+        <button id="hand"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="symbol" d="M6 4v16l13-8Z" fill="currentColor"/></svg><span>Play hand</span></button>
+        <button id="slam" aria-label="Replay slam" aria-keyshortcuts="H" title="Replay the first slam (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v12M7 9l5 5 5-5M3 21h18M2 14l3 2.5M22 14l-3 2.5"/></svg><span>Slam</span></button>
+        <button id="win" title="Replay win (W)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 2.3 6.7L18 13l-6.7 2.3L9 22l-2.3-6.7L0 13l6.7-2.3L9 4ZM19 2v6m-3-3h6m-2 12v4m-2-2h4"/></svg><span>Win</span></button>
+      </div>
+      <div class="timeline">
+        <label for="moment" id="status" aria-live="off">Flop</label>
+        <button id="speed" aria-pressed="false" aria-label="Quarter speed" aria-keyshortcuts="Q" title="Switch to quarter speed (Q)"><span>1×</span></button>
+        <output id="time" for="moment">0.0 s</output>
+      </div>
+      <div class="scrubber"><input id="moment" type="range" min="0" max="960" step="1" value="165" aria-label="Hand timeline"></div>
+      <div class="stops" role="group" aria-label="Jump to phase">
+        <button data-phase="preflop">Deal</button><button data-phase="flop">Flop</button>
+        <button data-phase="turn">Turn</button><button data-phase="river">River</button>
+        <button data-phase="final">Final</button><button data-phase="win">Win</button>
+      </div>
+    </section>
+    <footer>
+      <span id="note" hidden>Original table</span>
+      <button id="sip" title="Serve the jug or take the next sip (S)" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5h13v12A1.5 1.5 0 0 1 14.5 21h-10A1.5 1.5 0 0 1 3 19.5ZM16 10h3q2 0 2 2v3q0 2-2 2h-3M7.4 11v6.5M11.6 11v6.5M3 7.5a2.6 2.6 0 0 1 3.1-4 3.2 3.2 0 0 1 5.7-.2A3 3 0 0 1 16 7.5"/></svg>
+        <span>Take a sip</span>
+      </button>
+      <div>
+        <button id="sound" aria-label="Jug sounds" aria-pressed="false" title="Jug and sip sounds (M)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="off" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M16 8q3 4 0 8m3-11q5 7 0 14"/></svg>
+        </button>
+        <button id="inspect" aria-label="Inspect jug" aria-pressed="false" title="Inspect jug (I)">
+          <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6M7 10h6"/></svg>
+          <span>Inspect jug</span>
+        </button>
+        <button id="expand" aria-label="Full view" title="Full view (F)"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+      </div>
+    </footer>
+  </aside>
+  <div id="frame">
+    <div id="stage" role="group" aria-label="Word Poker practice table">
+      <img id="fallback" alt="Original green baize on the wooden tabletop">
+      <canvas aria-label="Animated oak beer jug on green felt"></canvas>
+      <img id="hud" alt="Captured Word Poker hand">
+      <button id="jug" class="target" aria-label="Inspect jug" title="Inspect jug"></button>
+      <button id="wager" class="target" aria-label="Open Raise"></button>
+      <button id="next" class="target" aria-label="Next street"></button>
+      <button id="back" class="target" aria-label="Restart hand"></button>
+      <div id="orbit" role="group" tabindex="0" aria-label="Drag or use the arrow keys to orbit the jug. Double tap to reset." hidden></div>
+      <div class="tip" hidden>Drag to rotate</div>
+      <button id="exit" aria-label="Close full view"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
+    </div>
+  </div>
+</main>
+<script id="data" type="application/json">@ASSETS@</script>
+<script>@ENGINE@</script>
+<!-- @LICENSES@ -->
+</body>
+</html>

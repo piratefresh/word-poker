@@ -11,8 +11,8 @@ import { File } from "expo-file-system";
 import { Component, createContext, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { PixelRatio } from "react-native";
 import { Canvas, type CanvasRef, type RNCanvasContext } from "react-native-webgpu";
-import { type Camera, Loader, type Object3D } from "three";
-import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { type Camera, Loader, type Object3D, RepeatWrapping, Texture } from "three";
+import { GLTFLoader, type GLTF, type GLTFParser } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DirectRenderPipeline, WebGPURenderer } from "three/webgpu";
 
 import { missingModel } from "./missing-model";
@@ -137,12 +137,33 @@ class SceneBoundary extends Component<{ children: ReactNode; onError: OnError },
   }
 }
 
+// GLTFLoader normally turns embedded images into Blob URLs. Hermes can't build a Blob from
+// an ArrayBuffer, but react-native-webgpu can decode the GLB's image bytes directly.
+function embeddedTextures(parser: GLTFParser) {
+  return {
+    name: "NativeEmbeddedTextures",
+    loadTexture(index: number) {
+      const texture = parser.json.textures[index];
+      const image = parser.json.images[texture.source];
+      if (image.bufferView === undefined || texture.sampler !== undefined) return null;
+      return parser.loadBufferView(image.bufferView).then(async (bytes) => {
+        const map = new Texture(await createImageBitmap(bytes));
+        map.name = image.name;
+        map.flipY = false;
+        map.wrapS = map.wrapT = RepeatWrapping;
+        map.needsUpdate = true;
+        return map;
+      });
+    },
+  };
+}
+
 /** three fetches with browser streams, which native lacks, so the file is read here. */
 class ModelLoader extends Loader<GLTF | null> {
   load(...[model, onLoad]: Parameters<Loader<GLTF | null>["load"]>) {
     Asset.loadAsync(Number(model))
       .then(([asset]) => new File(asset.localUri!).arrayBuffer())
-      .then((bytes) => new GLTFLoader().parseAsync(bytes, ""))
+      .then((bytes) => new GLTFLoader().register(embeddedTextures).parseAsync(bytes, ""))
       .then(onLoad, missingModel(onLoad));
   }
 }

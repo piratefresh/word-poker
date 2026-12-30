@@ -149,7 +149,9 @@ export class GameRoomProjection {
   }
 
   private projectCommunity(input: GameRoomProjectionInput): void {
-    this.state.community.splice(0, this.state.community.length);
+    // Reconnect sends a full snapshot before the next patch. CLEAR keeps each rebuilt
+    // collection a replacement even when that patch arrives on top of the same snapshot.
+    this.state.community.clear();
     const community = input.game?.community.slice(0, input.game.revealed) ?? [];
     for (const tile of community) this.state.community.push(projectTile(tile));
   }
@@ -169,7 +171,7 @@ export class GameRoomProjection {
   }
 
   private projectPots(input: GameRoomProjectionInput): void {
-    this.state.pots.splice(0, this.state.pots.length);
+    this.state.pots.clear();
     if (input.game === null) return;
 
     for (const pot of buildLivePots(input.game.seats)) {
@@ -194,7 +196,7 @@ export class GameRoomProjection {
       window?.status === "open" || window?.status === "settled"
         ? input.game?.endsAtMs ?? 0
         : 0;
-    projection.slots.splice(0, projection.slots.length);
+    projection.slots.clear();
 
     for (const slot of window?.slots ?? []) {
       const projected = new WordSlotState();
@@ -209,10 +211,10 @@ export class GameRoomProjection {
     const result = input.game?.result;
     projection.available = result !== null && result !== undefined;
     projection.winner = result?.winner ?? "";
-    projection.standings.splice(0, projection.standings.length);
-    projection.comparisons.splice(0, projection.comparisons.length);
-    projection.pots.splice(0, projection.pots.length);
-    projection.stackDeltas.splice(0, projection.stackDeltas.length);
+    projection.standings.clear();
+    projection.comparisons.clear();
+    projection.pots.clear();
+    projection.stackDeltas.clear();
     if (result === null || result === undefined) return;
 
     for (const standing of result.standings) {

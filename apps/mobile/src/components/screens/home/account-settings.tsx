@@ -23,6 +23,7 @@ import { Field, paper } from "@/components/screens/auth/auth-shell";
 import { BadgeMedal } from "@/components/screens/story/components/chapter-map/badge-medal";
 import { storyBadges } from "@/features/story/story-badges";
 import { useStoryProgress } from "@/features/story/story-progress";
+import { useTablePreference } from "@/features/table/table-preferences";
 import { privacyOptionsRequired, showPrivacyOptions } from "@/lib/ads/rewarded-ad";
 import { pickAvatarPhoto, removeAvatar, uploadAvatar } from "@/lib/avatar/avatar-client";
 import { webOrigin } from "@/lib/navigation/invite-link";
@@ -30,7 +31,7 @@ import { fonts, layout } from "@/constants/theme";
 import { MODAL_ORIENTATIONS } from "@/lib/ui/modal-orientations";
 import { webTestID } from "@/lib/ui/web-id";
 
-import { FELT, FeltPill, Panel, Row, SectionLabel, SmallGoldButton } from "./account-card";
+import { CardSwitch, FELT, FeltPill, Panel, Row, SectionLabel, SmallGoldButton } from "./account-card";
 import { DeleteAccount } from "./delete-account";
 import { NotificationSettings } from "./notification-settings";
 
@@ -56,6 +57,8 @@ export function AccountSettings({ onDismiss }: { onDismiss: () => void }) {
   const badges = storyBadges(useStoryProgress());
   const isGuest = !!session?.user.isAnonymous;
   const userId = isGuest ? null : session?.user.id;
+  const [table3D, setTable3D] = useTablePreference("table-3d");
+  const [jugSounds, setJugSounds] = useTablePreference("jug-sounds");
 
   // Kept with the account it was read for, so a different (or no) account never shows these.
   const [loaded, setLoaded] = useState<{ userId: string; providers: string[] } | null>(null);
@@ -322,6 +325,37 @@ export function AccountSettings({ onDismiss }: { onDismiss: () => void }) {
               {linkError ? <Text accessibilityLiveRegion="polite" style={styles.error}>{linkError}</Text> : null}
             </View>
           ) : null}
+
+          <View style={styles.section}>
+            <SectionLabel>Table on this device</SectionLabel>
+            <Panel>
+              <Row
+                title="3D table"
+                caption="Practice and online games"
+                end={
+                  <CardSwitch
+                    label="3D table"
+                    onChange={(on) => { setTable3D(on); flash("SAVED"); }}
+                    testID="table-3d"
+                    value={table3D}
+                  />
+                }
+              />
+              <Row
+                title="Jug sounds"
+                caption={table3D ? "Sips and knocks on the wood" : "Available with the 3D table"}
+                end={
+                  <CardSwitch
+                    disabled={!table3D}
+                    label="Jug sounds"
+                    onChange={(on) => { setJugSounds(on); flash("SAVED"); }}
+                    testID="jug-sounds"
+                    value={table3D && jugSounds}
+                  />
+                }
+              />
+            </Panel>
+          </View>
 
           {isGuest ? null : <NotificationSettings onSaved={() => flash("SAVED")} />}
 
