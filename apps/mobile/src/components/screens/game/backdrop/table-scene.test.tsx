@@ -2,17 +2,17 @@ import { act, render } from "@testing-library/react-native";
 import type { ComponentProps } from "react";
 import { View } from "react-native";
 
-import type RegularCanvas from "./regular-canvas";
+import type TableCanvas from "./table-canvas";
 import { TableScene } from "./table-scene";
 
 jest.unmock("./table-scene");
 // The native canvas runs in a second React root. Drive its readiness and loss callbacks here.
 jest.mock("react", () => ({
   ...jest.requireActual("react"),
-  lazy: () => (props: object) => jest.requireMock("./regular-canvas").default(props),
+  lazy: () => (props: object) => jest.requireMock("./table-canvas").default(props),
 }));
-let mockCanvas: ComponentProps<typeof RegularCanvas> | null;
-jest.mock("./regular-canvas", () => ({
+let mockCanvas: ComponentProps<typeof TableCanvas> | null;
+jest.mock("./table-canvas", () => ({
   default: (props: NonNullable<typeof mockCanvas>) => {
     mockCanvas = props;
     return null;
@@ -72,6 +72,16 @@ test("covers loading, pauses for a restored snapshot and holds the local win onl
   await view.rerender(scene({ ...payout, width: 390, height: 844 }));
   expect(mockCanvas?.toast).toBe(false);
   expect(view.getByTestId("results")).toBeOnTheScreen();
+});
+
+test("a practice skin follows Raise and sitting out without loading jug audio", async () => {
+  const view = await render(scene({ skin: "hologram-table" }));
+  await act(async () => mockCanvas!.onReady());
+  expect(mockCanvas).toMatchObject({ skin: "hologram-table", sound: false, raiseOpen: false });
+  await view.rerender(scene({ skin: "hologram-table", raiseOpen: true }));
+  expect(mockCanvas?.raiseOpen).toBe(true);
+  await view.rerender(scene({ skin: "hologram-table", sittingOut: true }));
+  expect(mockCanvas).toMatchObject({ sittingOut: true, raiseOpen: false });
 });
 
 test("GPU loss during a win restores the 2D table and lets the player continue", async () => {

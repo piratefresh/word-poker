@@ -504,18 +504,21 @@ export function Tile({
           )
         : 0,
   }));
-  const frontMotion = useAnimatedStyle(() => ({
-    transform: [
-      { perspective: FLIP_PERSPECTIVE },
-      { rotateY: `${interpolate(rotation.get(), [0, 1], [180, 360])}deg` },
-    ],
-  }));
-  const backMotion = useAnimatedStyle(() => ({
-    transform: [
-      { perspective: FLIP_PERSPECTIVE },
-      { rotateY: `${interpolate(rotation.get(), [0, 1], [0, 180])}deg` },
-    ],
-  }));
+  // Leave the visible face and its bonus in the native pixel grid between flips.
+  const frontMotion = useAnimatedStyle(() => {
+    const turn = rotation.get();
+    if (turn === 1) return { transform: [] };
+    return {
+      transform: [{ perspective: FLIP_PERSPECTIVE }, { rotateY: `${180 + 180 * turn}deg` }],
+    };
+  });
+  const backMotion = useAnimatedStyle(() => {
+    const turn = rotation.get();
+    if (turn === 0) return { transform: [] };
+    return {
+      transform: [{ perspective: FLIP_PERSPECTIVE }, { rotateY: `${180 * turn}deg` }],
+    };
+  });
   const spokenLabel =
     side === "front" && publishedSide === side && !revealing
       ? (accessibilityLabel ?? getTileAccessibilityLabel(tile))

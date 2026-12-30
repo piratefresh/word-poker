@@ -1,9 +1,10 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
   interpolate,
+  useAnimatedReaction,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -11,6 +12,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 
 /**
  * A community tile's reveal, in three beats on one clock (ms):
@@ -20,6 +22,7 @@ const POP = 180;
 const HOLD = 440;
 const FLY = 640;
 const TOTAL = 1050;
+const FLASH_PEAK = HOLD / TOTAL + 0.07;
 /** The flop's three take turns: the next pops as the last one flies down, never on top of it. */
 const FLOP_STAGGER = HOLD;
 const FLOP_TILES = 3;
@@ -83,10 +86,20 @@ export function CommunityReveal({
   delayMs: number;
   width: number;
   height: number;
-  children: ReactNode;
+  children: (detail: number) => ReactNode;
 }) {
   const reduceMotion = useReducedMotion();
   const progress = useSharedValue(reduceMotion ? 1 : 0);
+  const [enlarged, setEnlarged] = useState(!reduceMotion);
+
+  // iOS scales the already drawn glyphs. Start with twice the pixels for the pop,
+  // then return to native size under the flash, before the letter becomes visible again.
+  useAnimatedReaction(
+    () => progress.get() >= FLASH_PEAK,
+    (covered, previous) => {
+      if (covered && previous === false) scheduleOnRN(setEnlarged, false);
+    },
+  );
 
   useEffect(() => {
     if (reduceMotion) return;
@@ -103,6 +116,8 @@ export function CommunityReveal({
 
   const tileStyle = useAnimatedStyle(() => {
     const p = progress.get();
+    // The flash and sparks outlive the flip. Drop its perspective as soon as the tile lands.
+    if (p >= at(FLY)) return { opacity: 1, transform: [] };
     // The fly eases in and out on its own, so it snaps down rather than drifting.
     const fly = easeInOutCubic(
       interpolate(p, [at(HOLD), at(FLY)], [0, 1], "clamp"),
@@ -138,7 +153,7 @@ export function CommunityReveal({
   const flashStyle = useAnimatedStyle(() => ({
     opacity: interpolate(
       progress.get(),
-      [0, at(HOLD), at(HOLD) + 0.07, at(FLY) + 0.06, 1],
+      [0, at(HOLD), FLASH_PEAK, at(FLY) + 0.06, 1],
       [0, 0, 0.97, 0.9, 0],
       "clamp",
     ),
@@ -156,9 +171,9 @@ export function CommunityReveal({
   return (
     <View style={styles.root}>
       <Animated.View pointerEvents="none" style={[styles.ring, ringStyle]} />
-      <Animated.View style={tileStyle}>
+      <Animated.View style={[enlarged && { width, height }, tileStyle]}>
         <Animated.View pointerEvents="none" style={[styles.halo, haloStyle]} />
-        {children}
+        <View style={enlarged && styles.doubleSize}>{children(enlarged ? 2 : 1)}</View>
         <Animated.View
           pointerEvents="none"
           style={[styles.flash, flashStyle]}
@@ -186,6 +201,14 @@ export function CommunityReveal({
 const styles = StyleSheet.create({
   // Above its neighbours, so the shown-off tile is never under the next slot.
   root: { zIndex: 10 },
+  doubleSize: {
+    position: "absolute",
+    left: "-50%",
+    top: "-50%",
+    width: "200%",
+    height: "200%",
+    transform: [{ scale: 0.5 }],
+  },
   halo: {
     borderColor: GOLD,
     borderRadius: 10,

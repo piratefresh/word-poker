@@ -103,12 +103,17 @@ apps/mobile/credentials/
 *.apks
 
 # Build uploads do not need repository history, reference art, or local tooling.
-# The table reads its GLB directly. Keep the offline previews and review media out of EAS.
+# The six tables read their GLBs directly. Leave the previews and review media out.
 # EAS checks the directory name without a trailing slash before visiting the model.
 /art/skins/*
 !/art/skins/regular
-/art/skins/regular/*
-!/art/skins/regular/regular.glb
+!/art/skins/pirate-ship
+!/art/skins/hologram-table
+!/art/skins/winter-pop-up-book
+!/art/skins/soup-of-the-day
+!/art/skins/under-the-sofa
+/art/skins/*/*
+!/art/skins/*/*.glb
 # EAS checks the bare .git path when removing its temporary clone metadata.
 .git
 /docs/

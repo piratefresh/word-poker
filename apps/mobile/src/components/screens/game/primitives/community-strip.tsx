@@ -132,7 +132,6 @@ export function CommunityStrip({
     : COMMUNITY_TILE;
   const tileSize = tileWidth * scale;
   const tileMetrics = TILE_METRICS[tileSizeFor(tileWidth)];
-  const tileHeight = (tileSize * tileMetrics.height) / tileMetrics.width;
   const rack = useMemo(() => rackStyles(tileSize), [tileSize]);
   const five = Array.from({ length: 5 }, (_, index) => tiles[index] ?? null);
   return (
@@ -165,13 +164,14 @@ export function CommunityStrip({
               >
                 <CommunityReveal
                   delayMs={communityRevealDelayMs(index)}
-                  height={tileHeight}
-                  width={tileSize}
+                  height={tileMetrics.height * scale}
+                  width={tileMetrics.width * scale}
                 >
-                  {onPick !== undefined && (pickAim === "lock" || tile.multiplier === undefined) ? (
+                  {(detail) => onPick !== undefined && (pickAim === "lock" || tile.multiplier === undefined) ? (
                     <Pressable
                       accessibilityLabel={`${pickAim === "lock" ? "Lock" : "Spotlight"} ${tile.letter}`}
                       accessibilityRole="button"
+                      hitSlop={2}
                       id={webTestID(`community-tile-${tile.id}`)}
                       onPress={() => onPick(tile)}
                       style={styles.target}
@@ -179,7 +179,7 @@ export function CommunityStrip({
                     >
                       <LetterTile
                         animation="none"
-                        scale={scale}
+                        scale={scale * detail}
                         size={tileWidth}
                         tile={tile}
                       />
@@ -187,7 +187,7 @@ export function CommunityStrip({
                   ) : (
                     <LetterTile
                       animation="none"
-                      scale={scale}
+                      scale={scale * detail}
                       size={tileWidth}
                       testID={`community-tile-${tile.id}`}
                       tile={tile}
@@ -225,8 +225,8 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   tileRow: { flexDirection: "row", gap: 6 },
-  // A tile the seat may aim Spotlight at wears a gold ring.
-  target: { borderColor: "#e7c75a", borderRadius: 8, borderWidth: 2 },
+  // An outline highlights eligible tiles without moving the row when aiming a power.
+  target: { borderRadius: 6, outlineColor: "#e7c75a", outlineStyle: "solid", outlineWidth: 2 },
   halo: {
     backgroundColor: "rgba(231,199,90,0.55)",
     borderRadius: 12,

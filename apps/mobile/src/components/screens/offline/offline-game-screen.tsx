@@ -43,6 +43,7 @@ import {
 } from "@/constants/theme";
 import { pinnedCarry, pinnedPowerUps, pinnedSeed, pinnedStartingChips, pinnedTurnMs, randomSeed } from "@/features/offline/offline-seed";
 import { useDictionary } from "@/features/table/use-dictionary";
+import { readOfflineSkin } from "@/features/table/table-preferences";
 import { useOfflineGame } from "@/features/offline/use-offline-game";
 import { useHistory } from "@/lib/history/history-provider";
 import { posthog } from "@/lib/analytics/posthog";
@@ -126,6 +127,7 @@ function OfflineTable({
   const [startingStack] = useState(() => pinnedStartingChips(params.chips) ?? DEFAULT_STAKES.startingStack);
   // And whether the stacks carry between hands (`?carry=1`), or every hand deals that stack again.
   const [carryStacks] = useState(() => pinnedCarry(params.carry));
+  const [skin] = useState(readOfflineSkin);
   const {
     game,
     words,
@@ -227,7 +229,7 @@ function OfflineTable({
           // Free play (ADR 0002): the offline table's chips are local, so no Wallet is read.
           balance={FREE_PLAY}
           game={game}
-          regularTable={{ sittingOut: sittingOut || sitOutNext, won: celebratingWin }}
+          tableScene={{ skin, sittingOut: sittingOut || sitOutNext, won: celebratingWin }}
           communityPickAim={power.tableAim}
           onPickCommunityTile={power.tablePick}
           heroSideAccessory={

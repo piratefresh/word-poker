@@ -2,6 +2,39 @@ import { useState } from "react";
 
 import { readItem, writeItem } from "@/lib/storage/claim-store";
 
+export const TABLE_SKINS = [
+  { id: "regular", name: "Regular", preview: require("@/assets/images/table-skins/regular.webp") },
+  { id: "pirate-ship", name: "Pirate Ship", preview: require("@/assets/images/table-skins/pirate-ship.webp") },
+  { id: "hologram-table", name: "Hologram", preview: require("@/assets/images/table-skins/hologram-table.webp") },
+  { id: "winter-pop-up-book", name: "Winter Pop-Up Book", preview: require("@/assets/images/table-skins/winter-pop-up-book.webp") },
+  { id: "soup-of-the-day", name: "Soup of the Day", preview: require("@/assets/images/table-skins/soup-of-the-day.webp") },
+  { id: "under-the-sofa", name: "Under the Sofa", preview: require("@/assets/images/table-skins/under-the-sofa.webp") },
+] as const;
+export type TableSkin = (typeof TABLE_SKINS)[number]["id"];
+
+const SKIN_KEY = "offline-skin";
+let sessionSkin: TableSkin | undefined;
+
+/** Read once when opening the picker or sitting down at a practice table. */
+export function readOfflineSkin(): TableSkin {
+  if (sessionSkin) return sessionSkin;
+  try {
+    const saved = readItem(SKIN_KEY);
+    return TABLE_SKINS.find(({ id }) => id === saved)?.id ?? "regular";
+  } catch {
+    return "regular";
+  }
+}
+
+export function saveOfflineSkin(skin: TableSkin) {
+  sessionSkin = skin;
+  try {
+    writeItem(SKIN_KEY, skin);
+  } catch {
+    // The current session can still use the selected table.
+  }
+}
+
 type Preference = "table-3d" | "jug-sounds";
 const session: Partial<Record<Preference, boolean>> = {};
 
