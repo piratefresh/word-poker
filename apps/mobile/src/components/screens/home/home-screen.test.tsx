@@ -343,6 +343,38 @@ test("restores the selected mode when the picker opens again", async () => {
   expect(mockDisk.get("offline-mode")).toBe("wild");
 });
 
+test("Play Solo remembers the offline table without changing the game settings", async () => {
+  mockDisk.set("offline-skin", "unknown");
+  const view = await render(<HomeScreen />);
+  await press(view, "home-slab-solo");
+  await fireEvent.press(view.getByTestId("home-slab-offline"));
+  expect(view.getByLabelText("Regular").props.accessibilityState.checked).toBe(true);
+  for (const name of ["Pirate Ship", "Hologram", "Winter Pop-Up Book", "Soup of the Day", "Under the Sofa"]) {
+    await fireEvent.press(view.getByLabelText(name));
+    expect(view.getByLabelText(name).props.accessibilityState.checked).toBe(true);
+    expect(view.getByLabelText("Regular").props.accessibilityState.checked).toBe(false);
+  }
+  await fireEvent.press(view.getByLabelText("Pirate Ship"));
+  await fireEvent.press(view.getByTestId("offline-close"));
+  await fireEvent.press(view.getByTestId("home-slab-offline"));
+  expect(view.getByLabelText("Pirate Ship").props.accessibilityState.checked).toBe(true);
+  expect(mockDisk.get("offline-skin")).toBe("pirate-ship");
+  expect(view.getByTestId("offline-normal").props.accessibilityState.checked).toBe(true);
+  expect(view.getByTestId("offline-chips-1000").props.accessibilityState.checked).toBe(true);
+});
+
+test("the 2D preference stays off until the player enables 3D tables", async () => {
+  mockDisk.set("table-3d", "off");
+  const view = await render(<HomeScreen />);
+  await press(view, "home-slab-solo");
+  await fireEvent.press(view.getByTestId("home-slab-offline"));
+  expect(view.queryByLabelText("Pirate Ship")).toBeNull();
+  expect(view.getByTestId("offline-deal")).toBeOnTheScreen();
+  await fireEvent.press(view.getByTestId("offline-enable-3d"));
+  expect(view.getByLabelText("Hologram")).toBeOnTheScreen();
+  expect(mockDisk.get("table-3d")).toBe("on");
+});
+
 test("DEAL defaults to the normal offline route on 1,000 practice chips, and says it is free", async () => {
   jest.useFakeTimers();
   const view = await render(<HomeScreen />);

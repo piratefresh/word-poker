@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
   backdrop: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: "rgba(0,0,0,0.6)" },
   // The rack overlaps this scene by 42pt and lifts Home another 6pt; 66 leaves an 18pt gap.
   tray: { position: "absolute", bottom: 66, left: 10, right: 10, alignSelf: "center", borderRadius: 18, borderWidth: 2, borderColor: "#b8703a", backgroundColor: "#6b3416" },
-  wood: { borderWidth: 6, borderColor: "#6b3416", borderRadius: 16, overflow: "hidden" },
+  wood: { flexShrink: 1, minHeight: 0, borderWidth: 6, borderColor: "#6b3416", borderRadius: 16, overflow: "hidden" },
   felt: { padding: 12, gap: 12, backgroundColor: "#18231e" },
   heading: { flexDirection: "row", alignItems: "center", gap: 4 },
   headingCopy: { flex: 1 },

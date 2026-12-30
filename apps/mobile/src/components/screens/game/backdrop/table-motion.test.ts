@@ -1,7 +1,7 @@
-import { JugMotion, TOAST_SECONDS, type JugSound } from "./regular-motion";
+import { TableMotion, TOAST_SECONDS, type JugSound } from "./table-motion";
 
 test("the first drop waits for the flop, each sip lands at its own fill and the toast plays once", () => {
-  const motion = new JugMotion();
+  const motion = new TableMotion();
   const sounds: JugSound[] = [];
   const step = (seconds: number) => motion.advance(seconds, (cue) => sounds.push(cue));
   motion.sync("one", "preflop", true, false);
@@ -43,7 +43,7 @@ test("the first drop waits for the flop, each sip lands at its own fill and the 
 });
 
 test("joining mid-hand, skipped streets, reconnection, reduced motion and losing seek silently", () => {
-  const motion = new JugMotion();
+  const motion = new TableMotion();
   const play = jest.fn();
   motion.sync("one", "flop", true, false);
   expect(motion.hand).toBe(1.2);
@@ -66,8 +66,53 @@ test("joining mid-hand, skipped streets, reconnection, reduced motion and losing
   expect(play).not.toHaveBeenCalled();
 });
 
+test.each(["hologram-table", "winter-pop-up-book", "under-the-sofa"] as const)(
+  "%s follows the authored hand beats without playing jug sounds",
+  (skin) => {
+    const motion = new TableMotion(skin);
+    const play = jest.fn();
+    motion.sync("one", "preflop", true, false);
+    for (const [stage, frame] of [["flop", 39], ["turn", 78], ["river", 117], ["final", 117]] as const) {
+      motion.sync("one", stage, true, false);
+      motion.waitingForFlop = false;
+      motion.advance(1, play);
+      expect(motion.hand).toBeCloseTo((frame - 1) / 60);
+      expect(motion.animating).toBe(false);
+    }
+    motion.sync("one", "payout", true, true);
+    motion.advance(2, play);
+    expect(motion.hand + motion.win).toBeCloseTo(218 / 60);
+    expect(motion.animating).toBe(false);
+    motion.sync("two", "preflop", false, false);
+    expect(motion).toMatchObject({ hand: 0, win: 0, idle: 0 });
+    expect(play).not.toHaveBeenCalled();
+  },
+);
+
+test("Pirate Ship runs the tide before the flop and holds the open chest on a win", () => {
+  const motion = new TableMotion("pirate-ship");
+  const play = jest.fn();
+  motion.sync("one", "preflop", true, false);
+  motion.advance(0.5, play);
+  expect(motion.idle).toBe(0.5);
+  motion.sync("one", "payout", true, true);
+  motion.advance(3, play);
+  expect(motion.win).toBeCloseTo(34 / 24);
+  expect(motion.animating).toBe(false);
+  expect(play).not.toHaveBeenCalled();
+});
+
+test("Soup stays at its reading pose and skips straight to the rescue with reduced motion", () => {
+  const motion = new TableMotion("soup-of-the-day");
+  motion.sync("one", "preflop", false, false);
+  expect(motion.hand).toBeCloseTo(116 / 60);
+  motion.sync("one", "payout", false, true);
+  expect(motion.hand + motion.win).toBeCloseTo(218 / 60);
+  expect(motion.animating).toBe(false);
+});
+
 test("submitting early finishes the last sip before the winning toast", () => {
-  const motion = new JugMotion();
+  const motion = new TableMotion();
   const play = jest.fn();
   motion.sync("one", "river", true, false);
   motion.sync("one", "final", true, false);

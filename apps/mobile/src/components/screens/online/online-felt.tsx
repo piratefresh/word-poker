@@ -238,7 +238,7 @@ export function OnlineFelt({
       >
         <View style={styles.table}>
           <GameScreen
-            regularTable={{
+            tableScene={{
               sittingOut: sittingOut || sitOutNext,
               reconnecting,
               reconnects,

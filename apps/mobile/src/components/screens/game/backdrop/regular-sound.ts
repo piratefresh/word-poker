@@ -1,7 +1,7 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
 import { useEffect, useRef } from "react";
 
-import type { JugSound } from "./regular-motion";
+import type { JugSound } from "./table-motion";
 
 // Short, pre-rendered takes from art/skins/regular/source/knock.mjs.
 const SOUNDS = {

@@ -4,22 +4,24 @@ import {
 import { StyleSheet, View } from "react-native";
 
 import { useReduceMotion } from "@/components/hud/use-reduce-motion";
-import { useTablePreference } from "@/features/table/table-preferences";
+import { type TableSkin, useTablePreference } from "@/features/table/table-preferences";
 import { useLoopsEnabled } from "@/motion";
 
 import type { GameScreenState } from "../game-types";
 
-const RegularCanvas = lazy(() => import("./regular-canvas"));
+const TableCanvas = lazy(() => import("./table-canvas"));
 const subscribeNever = () => () => {};
 
-export interface RegularTable {
+export interface TableAppearance {
+  skin?: TableSkin;
   sittingOut: boolean;
   reconnecting?: boolean;
   reconnects?: number;
   won: boolean;
 }
 
-interface TableSceneProps extends RegularTable {
+interface TableSceneProps extends TableAppearance {
+  raiseOpen?: boolean;
   width: number;
   height: number;
   game: Pick<GameScreenState, "phase" | "handId" | "wordSubmission">;
@@ -29,7 +31,8 @@ interface TableSceneProps extends RegularTable {
 
 /** Decoration never takes a touch. The existing room and mat cover startup and any GPU failure. */
 export function TableScene({
-  game, width, height, sittingOut, reconnecting, reconnects = 0, won, fallback, winOverlay,
+  game, width, height, skin = "regular", raiseOpen = false, sittingOut, reconnecting,
+  reconnects = 0, won, fallback, winOverlay,
 }: TableSceneProps) {
   const [enabled] = useTablePreference("table-3d");
   const [sound] = useTablePreference("jug-sounds");
@@ -73,15 +76,17 @@ export function TableScene({
         {client && enabled && status !== "failed" ? (
           <SceneBoundary onFail={onFail}>
             <Suspense fallback={null}>
-              <RegularCanvas
+              <TableCanvas
                 animate={animate}
                 handId={playbackId}
                 height={height}
                 onFail={onFail}
                 onReady={onReady}
                 onToastEnd={onToastEnd}
+                raiseOpen={raiseOpen}
                 sittingOut={sittingOut}
-                sound={sound}
+                skin={skin}
+                sound={skin === "regular" && sound}
                 stage={stage}
                 toast={toast || (reduced && won && stage === "payout")}
                 width={width}

@@ -41,7 +41,7 @@ import {
 import type { LessonControl } from "@/components/onboarding/tours";
 import { CoachTarget } from "@/components/ui/coach";
 
-import { type RegularTable, TableBackdrop, TableScene } from "./backdrop";
+import { type TableAppearance, TableBackdrop, TableScene } from "./backdrop";
 import { CoinBowlGameContext } from "./backdrop/coin-bowl-motion";
 import { FeltMat } from "./backdrop/felt-mat";
 import { matBox } from "./backdrop/felt-mat-box";
@@ -164,8 +164,8 @@ export interface GameScreenProps {
    * room of its map node.
    */
   backdrop?: ReactNode;
-  /** Practice and online hands use the Regular table. Lessons keep their own scenery. */
-  regularTable?: RegularTable;
+  /** Practice can select a table. Online hands use Regular. Lessons keep their own scenery. */
+  tableScene?: TableAppearance;
   /**
    * A lesson table (story hands): no clock anywhere, no PRACTICE tag, and FOLD and the wager drawn
    * quiet beside the big CHECK/CALL. `stamp` is what the header's capsule says in place of the phase.
@@ -213,7 +213,7 @@ function GameScreenBody({
   liveControl,
   onRaiseOpenChange,
   backdrop,
-  regularTable,
+  tableScene,
   lesson,
 }: GameScreenProps) {
   const insets = useSafeAreaInsets();
@@ -496,12 +496,13 @@ function GameScreenBody({
       testID="game-screen"
     >
       <CoinBowlGameContext.Provider value={game}>
-        {regularTable ? (
+        {tableScene ? (
           <TableScene
-            {...regularTable}
+            {...tableScene}
             fallback={flatTable}
             game={game}
             height={height}
+            raiseOpen={raiseOpen}
             width={window.width}
             winOverlay={winOverlay}
           />
@@ -627,7 +628,7 @@ function GameScreenBody({
               style={[styles.table, landscape && { overflow: "visible" }]}
               testID="poker-table"
             />
-            {regularTable ? null : winOverlay}
+            {tableScene ? null : winOverlay}
           </CoachTarget>
           {/* A tap anywhere off the slider closes it; it sits under the controls, so those still act. */}
           {raiseOpen && !waiting ? (
