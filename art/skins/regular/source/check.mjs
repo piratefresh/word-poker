@@ -129,7 +129,7 @@ function sweep({ index, width, height, mode }) {
     if (!ob.isMesh) return;
     if (ob.material.map) textures.add(ob.material.map.image);
     const key = ob.name.slice(4);
-    if (["Contact", "Shadow", "Umbra", "Room"].includes(key)) return;
+    if (["Contact", "Shadow", "Umbra", "Room", "Tavern"].includes(key)) return;
     const geo = ob.geometry;
     const regions = ob.userData.parts || { [key]: [0, geo.index.count / 3] };
     for (const [name, [from, size]] of Object.entries(regions)) {

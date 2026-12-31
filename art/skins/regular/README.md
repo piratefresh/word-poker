@@ -1,5 +1,13 @@
 # Word Poker · Regular
 
+## Pull up a chair
+
+Practice and online hands use [this scene](regular.glb) by default. The angled cameras frame the worn felt, far rail and wooden chairs. The [portrait](../../../apps/mobile/assets/images/table-skins/regular-table-portrait.webp) and [landscape](../../../apps/mobile/assets/images/table-skins/regular-table.webp) stills cover loading and GPU loss. The picker uses the landscape view. Turning off **3D table** in Account keeps the original 2D layout.
+
+The app hides the entire jug group, including its shadow and ring. `SHOW_REGULAR_JUG` also keeps the sound switch, effects and win delay off. The packaged inspection pages and recordings below document the earlier jug study. They have their own embedded scene.
+
+## Archived jug study
+
 [Play a practice hand](practice.html) · [Watch Raise over the jug](review/wager.mp4) · [Portrait slam and sip](review/portrait-slam.mp4) · [Landscape slam and sip](review/gameplay-slam.mp4) · [Inspect the 3D skin](index.html) · [Fixed-camera sip sequence](review/offscreen.mp4) · [Storyboard](review/storyboard.png) · [First hit in detail](review/first-hit.png) · [First slam at 1× and ¼×](review/hammer.mp4) · [Game views](review/overview.png) · [2D and 3D](review/comparison.png) · [Jug sequence](review/jug.png) · [Watch the close-up](review/tankard.mp4) · [Blender](regular.blend) · [GLB](regular.glb)
 
 A dark, moss-worn felt with a frayed edge on worn walnut, with a single oak beer jug. The handle faces right in both orientations. In portrait it extends over the stitching onto the wooden margin. In landscape the jug straddles the left edge of the felt, leaving the middle free for the pot and rack. Preflop starts clear. On the flop the jug comes in from above the outer edge of the table and slams down, throwing a little foam over the rim. At each of the next three stages the jug lifts clear of its damp ring, leaves the picture for a sip and comes back with less beer. Three sips empty the jug. Every strike lands upright in the same spot. The empty jug gives a short toast on a win. The game owns the pot and betting chips.
@@ -9,11 +17,7 @@ A dark, moss-worn felt with a frayed edge on worn walnut, with a single oak beer
 | Portrait · 390 × 844 | [MP4](review/portrait.mp4) | [Clear](review/portrait-preflop.png) · [Splash](review/portrait-slam.png) · [Served](review/portrait-game.png) | [Lift](review/portrait-sip.png) · [Away](review/portrait-away.png) · [River](review/portrait-river.png) | [Raise](review/portrait-raise.png) · [Winner](review/portrait-winner.png) | [Full](review/portrait-clean.png) · [Toast](review/portrait-win.png) |
 | Landscape · 844 × 390 | [MP4](review/landscape.mp4) | [Clear](review/landscape-preflop.png) · [Splash](review/landscape-slam.png) · [Served](review/landscape-game.png) | [Lift](review/landscape-sip.png) · [Away](review/landscape-away.png) · [River](review/landscape-river.png) | [Raise](review/landscape-raise.png) · [Winner](review/landscape-winner.png) | [Full](review/landscape-clean.png) · [Toast](review/landscape-win.png) |
 
-## Play in Word Poker
-
-Practice and online hands use this table by default. In Account, **Table on this device** has separate switches for **3D table** and **Jug sounds**. Turning off 3D restores the original 2D table. Reduced motion changes the fill in place and silences the jug. The same hand keeps its place through rotation and a reconnect.
-
-The app loads [regular.glb](regular.glb) and eight short effects from [the mobile sound folder](../../../apps/mobile/assets/sounds/regular). The preview pages, source art and review files stay outside the app bundles.
+### Jug audio
 
 The mobile effects use the 48 kHz mono samples from [knock.mjs](source/knock.mjs), encoded as 112 kbps MP3s. `knock(0)` through `knock(4)` supply the four landings and toast. For each sip, keep the 280 ms from `drink(0)` through `drink(2)` and append 270 ms of silence before encoding. Without that tail, Android can finish buffering and stop the audio track before the sip plays.
 
@@ -67,14 +71,14 @@ Advance `Hand` from the previous stop to the next when a street starts, then hol
 
 ## Validation
 
-The GLB is 2,686,468 bytes with 39,437 unique triangles and two packed 2048 × 2048 atlases. Portrait draws 34,620 triangles and landscape 34,625, both in 17 calls. The Khronos glTF validator reported zero errors and zero warnings. A fresh Blender import read both cameras and packed textures.
+The GLB contains two packed 2048 × 2048 atlases. With the jug hidden, the game draws the room in three calls per view. Portrait uses 4,234 triangles and landscape uses 4,075. The clearance checks below include the optional jug in the authoring rig.
 
 | View | Closest UI during play | Raise, excluding the overlay | Sitting out | Lowest Blinds contrast |
 | --- | ---: | ---: | ---: | ---: |
-| Portrait | 22.61 pt | 23.31 pt | 9.90 pt | 8.53 to 1 |
-| Landscape | 27.00 pt | 28.50 pt | 27.00 pt | 8.64 to 1 |
+| Portrait | 27.95 pt | 28.47 pt | 13.79 pt | 8.18 to 1 |
+| Landscape | ≥40 pt | ≥40 pt | ≥40 pt | 8.34 to 1 |
 
-[Geometry checks](review/measurements.json) compare the projected meshes against 23 game captures per view, including two Classic hands, Wild, Raise, a winning hand, the next deal and sitting out. The sweep samples the hand and win at 60 Hz and the idle at 30 Hz. The foreground masks omit the turn glow and alpha below 96/255. The geometry sweep excludes the table, mat and contact shadows. The smallest screen-edge margin with the jug over its footprint was 5.40 pt in portrait and 7.59 pt in landscape. The lift and return deliberately cross the edge of the frame. The UI clearance test runs through those crossings too. Inside the wager panel it checks the underlying gameplay mask, records the pixels intentionally covered by the panel and verifies the overlap occurs only in portrait. Contrast uses the opaque Blinds glyphs. These measurements apply to the tested screens.
+[Geometry checks](review/measurements.json) compare the projected meshes against 23 game captures per view, including two Classic hands, Wild, Raise, a winning hand, the next deal and sitting out. The sweep samples the hand and win at 60 Hz and the idle at 30 Hz. The foreground masks omit the turn glow and alpha below 96/255. The geometry sweep excludes the tavern, table, mat and contact shadows. The smallest screen-edge margin with the jug over its footprint was 10.12 pt in portrait and 12.04 pt in landscape. The lift and return deliberately cross the edge of the frame. The UI clearance test runs through those crossings too. Inside the wager panel it checks the underlying gameplay mask, records the pixels intentionally covered by the panel and verifies the overlap occurs only in portrait. Contrast uses the opaque Blinds glyphs. These measurements apply to the tested screens.
 
 The [previous viewer report](review/viewer-tests.json) predates the worn felt. On the new felt, repeated draws of an identical landscape frame differed by up to 2 out of 255 per channel. The viewer test allows 1. The [offline viewer checks](source/viewer-test.mjs) exercise desktop Chromium, Firefox and WebKit at six viewport sizes. They cover the right-facing grip, the empty deal, fill levels, vertical landings, complete offscreen travel in both game and inspection views, contact frames, the timing of the opening splash, playback speed, scrubbing, interrupted lifts and returns, controls, rotation, comparison and reduced motion. Chromium also tests WebGL failure and context loss. The Windows WebKit runner lacks Web Audio. [Practice checks](review/practice.json) compare HUD bounds with the skin enabled and hidden on the same frame. [Playable game checks](review/play-tests.json) play through the payout and next deal in both orientations in Chromium. The tests drag the slider over the stationary jug, select the half-pot preset and dismiss the panel. Additional checks cover reduced motion, software rendering and restarts in Firefox and WebKit. No physical phone was used. Video frame rate describes the encode.
 
@@ -94,6 +98,9 @@ blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P "$src/bu
 
 # Export the current Blender scene and rebuild the offline viewer.
 blender -b --factory-startup --disable-autoexec "$skin/regular.blend" --python-exit-code 1 -P "$src/export.py"
+node "$src/film.mjs" --table
+
+# Optional jug study and review material.
 node "$src/pack.mjs"
 node "$src/play.mjs"
 node "$src/check.mjs"

@@ -135,7 +135,7 @@ def layout(model, scene, ids, cache):
     actors = {}
     batch = {"Room": []}
 
-    # The room still draws in a single batch. Its shared Deck parent
+    # Batch the textured tabletop separately from the vertex-lit tavern. Deck
     # carries the impulse and also supports the moving jug.
     deck = scene.objects[p + "Deck"]
 
@@ -160,7 +160,7 @@ def layout(model, scene, ids, cache):
         if ob.type != "MESH":
             continue
         mat = ob.data.materials[0].name
-        if not movable(ob) and mat != "Glass":
+        if not movable(ob) and mat == "Walnut":
             batch["Room"].append(ob)
         else:
             attach(ob)

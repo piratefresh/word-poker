@@ -58,9 +58,9 @@ beforeEach(() => {
 
 test("covers loading, pauses for a restored snapshot and holds the local win only once", async () => {
   const view = await render(scene());
-  expect(view.getByTestId("original-table", hidden)).toBeOnTheScreen();
+  expect(view.getByTestId("regular-table-still", hidden)).toBeOnTheScreen();
   await act(async () => mockCanvas!.onReady());
-  expect(view.queryByTestId("original-table", hidden)).toBeNull();
+  expect(view.queryByTestId("regular-table-still", hidden)).toBeNull();
   await view.rerender(scene({ reconnecting: true }));
   expect(mockCanvas?.animate).toBe(false);
   await view.rerender(scene({
@@ -96,6 +96,7 @@ test("hidden jug keeps the 3D table, skips audio and never delays Regular result
 
 test("a practice skin follows Raise and sitting out without loading jug audio", async () => {
   const view = await render(scene({ skin: "hologram-table" }));
+  expect(view.getByTestId("original-table", hidden)).toBeOnTheScreen();
   await act(async () => mockCanvas!.onReady());
   expect(mockCanvas).toMatchObject({ skin: "hologram-table", sound: false, raiseOpen: false });
   await view.rerender(scene({ skin: "hologram-table", raiseOpen: true }));
@@ -104,12 +105,12 @@ test("a practice skin follows Raise and sitting out without loading jug audio", 
   expect(mockCanvas).toMatchObject({ sittingOut: true, raiseOpen: false });
 });
 
-test("GPU loss during a win restores the 2D table and lets the player continue", async () => {
+test("GPU loss during a win restores the Regular still and lets the player continue", async () => {
   const view = await render(scene());
   await act(async () => mockCanvas!.onReady());
   await view.rerender(scene(payout));
   await act(async () => mockCanvas!.onFail());
-  expect(view.getByTestId("original-table", hidden)).toBeOnTheScreen();
+  expect(view.getByTestId("regular-table-still", hidden)).toBeOnTheScreen();
   expect(view.getByTestId("results")).toBeOnTheScreen();
 });
 

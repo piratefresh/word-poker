@@ -20,6 +20,7 @@ import splash
 import tankard
 from mesh import Mesh, fade_disc, shadow
 from walnut import Table
+from tavern import tavern
 
 
 def material(name, sheet=None, quality=2):
@@ -228,19 +229,20 @@ def build(scene, wide, assets):
     deck = prop("Deck", stage="Room")
     motion.table_impulse(deck)
     room = prop("Furniture", parent=deck, stage="Room")
+    prop("Tavern", tavern(t), room)
     prop("Walnut", t.boards(), room)
     prop("Felt", t.cloth(), room)
     dark = Mesh(t.name + " • grounding", "Glass")
     t.seam_shadow(dark)
     t.fringe(dark)
+    t.daylight(dark)
     prop("Contact", dark.finish(), room)
 
-    # Put the grip over the outer stitching, away from the portrait seat.
-    # The banner only needs a vertical offset. Never resize for a control.
+    # Keep the optional studio jug clear of the seats and the nearer camera.
     jug = spot(
         "Jug",
-        (85, 228, 1.04) if wide else (320, 478, 0.71),
-        None if wide else (320, 430, 0.71),
+        (85, 228, 0.66) if wide else (320, 478, 0.56),
+        None if wide else (320, 430, 0.56),
     )
     jug.parent = deck
     foot = prop("Arrival", None, jug)
