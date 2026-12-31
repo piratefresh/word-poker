@@ -14,7 +14,7 @@ import type { ReactElement, ReactNode } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 
-import { resultsEntrance, resultsTable, spacing } from "@/constants/theme";
+import { elevation, resultsEntrance, resultsTable, spacing } from "@/constants/theme";
 import type { TableSkin } from "@/features/table/table-preferences";
 
 import { ResultCard, type ResultCardSide } from "./result-card";
@@ -23,7 +23,7 @@ import type { ResultsSeat, ResultsSnapshot } from "./results-types";
 
 // The gold winner ring and gain/loss colours stay the same across tables.
 const PLATES = {
-  regular: undefined,
+  regular: { backgroundColor: resultsTable.room, borderColor: "#ae9580", ...elevation.card },
   "soup-of-the-day": undefined,
   "pirate-ship": { backgroundColor: "#081b36", borderColor: "#5e7084" },
   "winter-pop-up-book": { backgroundColor: "#0a2034", borderColor: "#55788a" },
