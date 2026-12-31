@@ -537,7 +537,7 @@ test("Play Solo remembers the offline table without changing the game settings",
   await press(view, "home-slab-solo");
   await press(view, "home-slab-offline");
   expect(view.getByLabelText("Regular").props.accessibilityState.checked).toBe(true);
-  for (const name of ["Pirate Ship", "Hologram", "Winter Pop-Up Book", "Soup of the Day", "Under the Sofa", "Lily Pad Lounge"]) {
+  for (const name of ["Pirate Ship", "Hologram", "Winter Pop-Up Book", "Soup of the Day", "Under the Sofa", "Pinball Orbit", "Lily Pad Lounge"]) {
     await fireEvent.press(view.getByLabelText(name));
     expect(view.getByLabelText(name).props.accessibilityState.checked).toBe(true);
     expect(view.getByLabelText("Regular").props.accessibilityState.checked).toBe(false);

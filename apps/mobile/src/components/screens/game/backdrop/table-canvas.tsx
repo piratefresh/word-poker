@@ -10,12 +10,14 @@ import { SHOW_REGULAR_JUG, type TableSkin } from "@/features/table/table-prefere
 import HOLOGRAM from "../../../../../../../art/skins/hologram-table/hologram-table.glb";
 import LILY from "../../../../../../../art/skins/lily-pad-lounge/lily-pad-lounge.glb";
 import PIRATE from "../../../../../../../art/skins/pirate-ship/pirate-ship.glb";
+import PINBALL from "../../../../../../../art/skins/pinball-orbit/pinball-orbit.glb";
 import REGULAR from "../../../../../../../art/skins/regular/regular.glb";
 import SOUP from "../../../../../../../art/skins/soup-of-the-day/soup-of-the-day.glb";
 import SOFA from "../../../../../../../art/skins/under-the-sofa/under-the-sofa.glb";
 import WINTER from "../../../../../../../art/skins/winter-pop-up-book/winter-pop-up-book.glb";
 import { FLOP_SETTLED_MS } from "../primitives/community-reveal";
 import { isCompactWindow } from "../screen-scale";
+import { PinballCanvas, type PinballControls } from "./pinball-canvas";
 import { pondMotion, type PondLayout } from "./pond-motion";
 import { TableMotion, type TableStage } from "./table-motion";
 import { useJugSound } from "./regular-sound";
@@ -24,6 +26,7 @@ import { IDLE_FPS } from "./scene-motion";
 
 const MODELS = {
   regular: REGULAR,
+  "pinball-orbit": PINBALL,
   "pirate-ship": PIRATE,
   "hologram-table": HOLOGRAM,
   "winter-pop-up-book": WINTER,
@@ -33,6 +36,7 @@ const MODELS = {
 } satisfies Record<TableSkin, number>;
 
 interface TableCanvasProps {
+  pinball?: PinballControls;
   skin: TableSkin;
   raiseOpen: boolean;
   results: boolean;
@@ -156,8 +160,34 @@ function tableView(model: GLTF, wide: boolean, skin: TableSkin, pondSeed: number
 }
 
 export default function TableCanvas(props: TableCanvasProps) {
-  const { width, height, skin, handId, stage, animate, toast, sound, onFail } = props;
+  const { skin, onFail } = props;
   const model = useModel(MODELS[skin]);
+  useEffect(() => {
+    if (!model) {
+      onFail();
+      return;
+    }
+    // The two cameras share both atlases and most geometry. Dispose only on leaving the table.
+    return () => {
+      for (const scene of model.scenes) {
+        scene.traverse((part) => {
+          if (!(part instanceof Mesh)) return;
+          part.geometry.dispose();
+          if (part.material instanceof MeshBasicMaterial) {
+            part.material.map?.dispose();
+            part.material.dispose();
+          }
+        });
+      }
+    };
+  }, [model, onFail]);
+  if (!model) return null;
+  if (skin === "pinball-orbit") return <PinballCanvas {...props} model={model} />;
+  return <TablePlayback {...props} model={model} />;
+}
+
+function TablePlayback({ model, ...props }: TableCanvasProps & { model: GLTF }) {
+  const { width, height, skin, handId, stage, animate, toast, sound } = props;
   const { top } = useSafeAreaInsets();
   const wide = width > height;
   // The pond fills the screen. The HUD sits below the status bar, and the Raise panel
@@ -170,7 +200,7 @@ export default function TableCanvas(props: TableCanvasProps) {
   }
   // Rotation rebuilds the camera. Replay the same two fish streams at the table's current idle time.
   const [pondSeed] = useState(() => skin === "lily-pad-lounge" ? Math.random() * 2 ** 32 : 0);
-  const view = useMemo(() => model && tableView(model, wide, skin, pondSeed, pondLayout),
+  const view = useMemo(() => tableView(model, wide, skin, pondSeed, pondLayout),
     [model, wide, skin, pondSeed, pondLayout]);
   // A camera change can replace the web canvas. Keep hand timing and audio on this side of it.
   const [motion] = useState(() => new TableMotion(skin));
@@ -191,26 +221,6 @@ export default function TableCanvas(props: TableCanvasProps) {
     return () => clearTimeout(timer);
   }, [motion, handId, stage, animate, hearthOnly, toast]);
 
-  useEffect(() => {
-    if (!model) {
-      onFail();
-      return;
-    }
-    // The two cameras share both atlases and most geometry. Dispose only on leaving the table.
-    return () => {
-      for (const scene of model.scenes) {
-        scene.traverse((part) => {
-          if (!(part instanceof Mesh)) return;
-          part.geometry.dispose();
-          if (part.material instanceof MeshBasicMaterial) {
-            part.material.map?.dispose();
-            part.material.dispose();
-          }
-        });
-      }
-    };
-  }, [model, onFail]);
-  if (!view) return null;
   return (
     <SceneCanvas camera={view.camera} flat frameloop="demand" height={height} width={width}>
       <Table {...props} ref={wake} idleFps={idleFps} motion={motion} play={play} view={view} />

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 
 import type { TurnTimerView } from "@/components/hud/turn-clock";
@@ -23,6 +23,7 @@ export function BettingControls({
   submission,
   timer,
   raiseOpen,
+  allInOpenRef,
   onRaiseAnchor,
   onRaiseOpenChange,
   onFold,
@@ -51,6 +52,8 @@ export function BettingControls({
   };
   /** The wager slider's panel is drawn by the screen over the table; this row only toggles it. */
   raiseOpen: boolean;
+  /** The screen's touch handlers also need to know about ALL IN opened without the slider. */
+  allInOpenRef?: Ref<boolean>;
   /** Where the raise button sits in the window, so the slider can stand right above it. */
   onRaiseAnchor?: (anchor: { x: number; y: number; width: number }) => void;
   onRaiseOpenChange: (open: boolean) => void;
@@ -67,6 +70,7 @@ export function BettingControls({
   const window = useWindowDimensions();
   const landscape = window.width > window.height;
   const [allInOpen, setAllInOpen] = useState(false);
+  useImperativeHandle(allInOpenRef, () => allInOpen, [allInOpen]);
   const raiseRef = useRef<View>(null);
   // The turn can move on under the sheet — the hero's own clock, most often — and a seat that
   // no longer has a stack to commit is not asked to confirm one.

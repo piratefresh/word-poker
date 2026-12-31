@@ -18,6 +18,7 @@ export const TABLE_SKINS = [
   { id: "winter-pop-up-book", name: "Winter Pop-Up Book", preview: require("@/assets/images/table-skins/winter-pop-up-book.webp") },
   { id: "soup-of-the-day", name: "Soup of the Day", preview: require("@/assets/images/table-skins/soup-of-the-day.webp") },
   { id: "under-the-sofa", name: "Under the Sofa", preview: require("@/assets/images/table-skins/under-the-sofa.webp") },
+  { id: "pinball-orbit", name: "Pinball Orbit", preview: require("@/assets/images/table-skins/pinball-orbit.webp") },
   { id: "lily-pad-lounge", name: "Lily Pad Lounge", preview: require("@/assets/images/table-skins/lily-pad-lounge.webp") },
 ] as const;
 export type TableSkin = (typeof TABLE_SKINS)[number]["id"];
