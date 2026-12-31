@@ -2,6 +2,8 @@
 
 ## Pull up a chair
 
+[Portrait gameplay](review/tavern-portrait.png) · [Landscape gameplay](review/tavern-landscape.png) · The same river hand in the Expo web app, with 1,040 in the pot.
+
 Practice and online hands use [this scene](regular.glb) by default. The angled cameras frame the worn felt, far rail and wooden chairs. The [portrait](../../../apps/mobile/assets/images/table-skins/regular-table-portrait.webp) and [landscape](../../../apps/mobile/assets/images/table-skins/regular-table.webp) stills cover loading and GPU loss. The picker uses the landscape view. Turning off **3D table** in Account keeps the original 2D layout.
 
 [Open the Blender file](regular.blend) at frame 1 to inspect either camera. The [woodwork and masonry](source/tavern.py) share the table's walnut sheet. The [material painter](source/paint.mjs) uses the first four unused plank rows for the carvings, stone, sky and firebox, leaving the baize and remaining planks intact. The generator bakes short-range shadows into the furniture and masonry.
