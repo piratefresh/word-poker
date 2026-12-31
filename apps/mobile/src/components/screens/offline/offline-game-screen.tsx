@@ -180,6 +180,7 @@ function OfflineTable({
     useSimpleWinCelebration(results, !pinball);
   // §44's held power, from the chip to the confirm: the rack waits for a tile while choosing.
   const power = usePowerTargeting({ held: powers?.held, onUse: usePower });
+  const targetingPower = power.targeting.stage !== "idle";
     const flip = swapFlipOf(powers?.swap, power.discarded);
   const ownCardShowing = powers?.used.some((notice) => notice.mine) ?? false;
   // The HUD's "How to play": a tour of the felt's own controls, over the hand in progress.
@@ -260,10 +261,11 @@ function OfflineTable({
           }}
           communityPickAim={power.tableAim}
           onPickCommunityTile={power.tablePick}
+          targetingPower={targetingPower}
           heroSideAccessory={
             powers === null ? null : (
               <PowerHeldChip
-                active={power.targeting.stage !== "idle"}
+                active={targetingPower}
                 held={powers.held}
                 onPress={power.toggle}
               />

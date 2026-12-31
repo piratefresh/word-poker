@@ -134,6 +134,22 @@ async function play(
       s,
     );
   const action = () => tap("action-check-call");
+  const contacts = () => page.evaluate(() => window.contacts);
+  async function blockedTap(x, y) {
+    const before = await contacts();
+    await reset();
+    await page.mouse.click(x, y);
+    await wait(420);
+    assert.deepEqual(await contacts(), before);
+    assert((await read()).length < 9);
+  }
+  async function launchAfterCancel(id) {
+    await by(id).waitFor({ state: "hidden" });
+    const start = (await contacts()).length;
+    await page.mouse.click(61, 425);
+    await page.waitForFunction((n) => window.contacts.length >= n + 4, start);
+    assert.deepEqual((await contacts()).slice(start), ["flipper", "bumper", "bumper", "bumper"]);
+  }
   const row = { width, height };
   // Keep the game's actual seat labels, stacks and controls for the replay.
   // Leave out the cabinet and moving chips so a flight can't freeze over the blinds.
@@ -166,7 +182,7 @@ async function play(
         origin +
           "/offline?seed=" +
           (wild ? "178&powers=wild" : "262") +
-          "&hold=120000&carry=1",
+          "&hold=120000&carry=1" + (name === "direct-all-in" ? "&chips=20" : ""),
       );
     }
     await by(name === "nogl" ? "pinball-poster" : fallback ? "table-scene-failed" : "table-scene-ready").waitFor();
@@ -184,9 +200,21 @@ async function play(
         models.some((m) => m.startsWith("regular.")) &&
           !models.some((m) => m.startsWith("pinball-orbit")),
       );
+    if (name === "direct-all-in") {
+      await hero();
+      await tap("all-in-button");
+      await by("all-in-sheet").waitFor();
+      assert.equal(await by("wager-slider").count(), 0);
+      await blockedTap(61, 425);
+      assert(await by("all-in-sheet").isVisible());
+      await blockedTap(61, 430); // Left edge of CANCEL, still over the ball.
+      await launchAfterCancel("all-in-sheet");
+      assert.deepEqual(errors, []);
+      return row;
+    }
     if (wild) {
       await by("power-draw-ready").waitFor();
-      await tap("power-offer-spotlight");
+      await tap("power-offer-" + wild);
       await tap("power-draw-confirm");
       await by("power-draw").waitFor({ state: "hidden" });
       await by("power-held").waitFor();
@@ -198,10 +226,19 @@ async function play(
       await tap("power-held");
       await wait(220);
       await snap("picking");
-      const count = await page.evaluate(() => window.contacts.length);
-      await page.mouse.click(48, 350);
-      await wait(420);
-      assert.equal(await page.evaluate(() => window.contacts.length), count);
+      await by("power-cancel").waitFor();
+      if (wild === "blank_tile") {
+        await blockedTap(61, 425);
+        // The rack pulses during picking, so click the moving tile at its centre.
+        const tile = await by("word-builder-tile-H-2").boundingBox();
+        await page.mouse.click(tile.x + tile.width / 2, tile.y + tile.height / 2);
+        await by("power-confirm-sheet").waitFor();
+        await blockedTap(61, 425); // CANCEL overlaps the ball.
+      } else {
+        await blockedTap(48, 350);
+        await tap("power-cancel");
+      }
+      await launchAfterCancel("power-cancel");
       assert.deepEqual(errors, []);
       return row;
     }
@@ -482,7 +519,9 @@ const scenarios = [
   { ...screens[0], name: "menu", menu: true },
   { ...screens[0], name: "reduced", reduce: true },
   { ...screens[1], name: "fallback", fallback: true },
-  { ...screens[0], name: "wild", wild: true },
+  { ...screens[0], name: "direct-all-in" },
+  { ...screens[0], name: "wild", wild: "spotlight" },
+  { ...screens[0], name: "blank-tile", wild: "blank_tile" },
   { ...screens[1], name: "normal", normal: true },
   { name: "desktop", width: 1440, height: 900, short: true },
   { name: "compact", width: 360, height: 640, short: true },

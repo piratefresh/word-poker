@@ -1,10 +1,13 @@
 import { act, fireEvent, render, within, type RenderResult } from "@testing-library/react-native";
+import { useImperativeHandle } from "react";
 
 import { router } from "expo-router";
 import type { Tile } from "@wordpoker/contracts";
-import { dealHand, type Dictionary } from "@wordpoker/game-rules";
+import { dealHand, OFFLINE_TURN_MS, type Dictionary } from "@wordpoker/game-rules";
 
 import { FOUR_PLAYER_FLOP_FIXTURE } from "@/components/screens/game/game-fixtures";
+import { POWER_DRAW_MOTION } from "@/components/powers";
+import * as preferences from "@/features/table/table-preferences";
 import { duration } from "@/constants/theme";
 import { testDictionary } from "@/test-support/dictionary-fixtures";
 import { useOfflineGame, type OfflineGame } from "@/features/offline/use-offline-game";
@@ -52,7 +55,7 @@ jest.mock("react-native-safe-area-context", () =>
 // thing that can pin the hand it plays.
 jest.mock("expo-router", () => ({
   router: { back: jest.fn(), canGoBack: jest.fn(() => false), replace: jest.fn(), setParams: jest.fn() },
-  useLocalSearchParams: () => ({ seed: mockSeedParam, opening: mockOpeningParam, powers: mockPowerParam }),
+  useLocalSearchParams: () => ({ seed: mockSeedParam, opening: mockOpeningParam, powers: mockPowerParam, chips: mockChipsParam }),
   // The HUD's loop gate reads this to learn whether its screen is on top, and a suite stands
   // in for a screen that is: with nothing to run, the gate keeps its focused default.
   useFocusEffect: () => undefined,
@@ -97,6 +100,7 @@ const DRAWN_TILES: readonly Tile[] =
 let mockSeedParam: string | undefined = String(SEED);
 let mockOpeningParam: string | undefined;
 let mockPowerParam: string | undefined;
+let mockChipsParam: string | undefined;
 
 jest.mock("@/auth/client/auth-client", () => ({
   authClient: { useSession: () => ({ data: null }) },
@@ -238,6 +242,7 @@ describe("<OfflineGameScreen />", () => {
     mockOpeningParam = undefined;
     jest.mocked(router.setParams).mockClear();
     mockPowerParam = undefined;
+    mockChipsParam = undefined;
     mockReportHand.mockReset();
   });
 
@@ -271,6 +276,76 @@ describe("<OfflineGameScreen />", () => {
     expect(view.getByRole("button", { name: "Call $60" })).toBeOnTheScreen();
     expect(view.getByTestId("pot")).toHaveTextContent(/90/);
     expect(control(view, "action-raise").getByText("RAISE ▲")).toBeOnTheScreen();
+  });
+
+  describe("Pinball Orbit", () => {
+    const scene = jest.requireMock<typeof import("@/components/screens/game/backdrop/table-scene")>(
+      "@/components/screens/game/backdrop/table-scene",
+    );
+    const tap = jest.fn();
+
+    beforeEach(() => {
+      jest.spyOn(preferences, "readOfflineSkin").mockReturnValue("pinball-orbit");
+      jest.spyOn(scene, "TableScene").mockImplementation(function Cabinet({ pinball }) {
+        useImperativeHandle(pinball?.tapRef, () => tap);
+        return <></>;
+      });
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    async function expectPropTaps(view: RenderResult, enabled: boolean) {
+      tap.mockClear();
+      const root = view.getByTestId("game-screen", { includeHiddenElements: true });
+      expect(root).toHaveProp("onTouchStart", expect.any(Function));
+      expect(root).toHaveProp("onPointerDown", expect.any(Function));
+      await fireEvent(root, "touchStart", { nativeEvent: { changedTouches: [{ pageX: 61, pageY: 425 }] } });
+      await fireEvent(root, "pointerDown", { nativeEvent: { pointerType: "mouse", button: 0, clientX: 61, clientY: 425 } });
+      expect(tap).toHaveBeenCalledTimes(enabled ? 2 : 0);
+    }
+
+    test.each(["cancel", "timeout"])("direct ALL IN blocks taps until %s", async (close) => {
+      mockSeedParam = "262";
+      mockChipsParam = "20";
+      const view = await renderTable();
+      await fireEvent.press(view.getByTestId("all-in-button"));
+      expect(view.getByTestId("all-in-sheet")).toBeOnTheScreen();
+      expect(view.queryByTestId("wager-slider")).toBeNull();
+      await expectPropTaps(view, false);
+      if (close === "cancel") await fireEvent.press(view.getByTestId("all-in-cancel"));
+      else await act(async () => jest.advanceTimersByTime(OFFLINE_TURN_MS + 25));
+      expect(view.queryByTestId("all-in-sheet")).toBeNull();
+      await expectPropTaps(view, true);
+    });
+
+    test.each([
+      ["picking", "power-cancel"],
+      ["confirming", "power-cancel"],
+      ["confirming", "power-confirm"],
+    ])("Blank Tile blocks taps while %s until %s", async (stage, close) => {
+      mockSeedParam = "178";
+      mockPowerParam = "wild";
+      const view = await renderTable();
+      await fireEvent(view.getByTestId("power-draw"), "layout", FELT_BOX);
+      await act(async () => jest.advanceTimersByTime(POWER_DRAW_MOTION.entrance.readyAt));
+      await fireEvent.press(view.getByTestId("power-offer-blank_tile"));
+      await fireEvent.press(view.getByTestId("power-draw-confirm"));
+      // Each bot keeps its card on a separate beat before betting starts.
+      for (let step = 0; step < 3; step += 1) await beat();
+      await takeTurn(view);
+      expect(view.getByText("FLOP")).toBeOnTheScreen();
+      await fireEvent.press(view.getByTestId("power-held"));
+      if (stage === "confirming") {
+        await fireEvent.press(view.getByTestId("word-builder-tile-H-2"));
+        expect(view.getByTestId("power-confirm-sheet")).toBeOnTheScreen();
+      }
+      await expectPropTaps(view, false);
+      await fireEvent.press(view.getByTestId(close));
+      expect(view.queryByTestId("power-cancel")).toBeNull();
+      await expectPropTaps(view, true);
+    });
   });
 
   test("queues the hero behind a real CPU card and holds its flip until its own card clears", async () => {

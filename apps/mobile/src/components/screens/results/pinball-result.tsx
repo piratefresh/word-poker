@@ -57,7 +57,7 @@ export function PinballResult({
     >
       <Image source={PLATE} contentFit="fill" style={StyleSheet.absoluteFill} />
       <View style={[styles.line, { top: "19%", height: "17%" }]}>
-        <ArcadeDigits style={{ fontSize: (title === "WINNER" ? 64 : 54) * k }}>
+        <ArcadeDigits maxFontSizeMultiplier={1} style={{ fontSize: (title === "WINNER" ? 64 : 54) * k }}>
           {title}
         </ArcadeDigits>
       </View>
@@ -75,17 +75,19 @@ export function PinballResult({
             />
           ))
         ) : (
-          <Text style={[styles.points, { fontSize: 26 * k }]}>{result}</Text>
+          <Text maxFontSizeMultiplier={1} style={[styles.points, { fontSize: 26 * k }]}>{result}</Text>
         )}
       </View>
       <View style={[styles.line, { top: "56.5%", height: "10%" }]}>
-        <Text style={[styles.points, { fontSize: 30 * k }]}>{points}</Text>
+        <Text maxFontSizeMultiplier={1} style={[styles.points, { fontSize: 30 * k }]}>{points}</Text>
       </View>
       <View style={[styles.line, { top: "65.5%", height: "6%" }]}>
-        <Text style={[styles.caption, { fontSize: 18 * k, letterSpacing: 3 * k }]}>{caption}</Text>
+        <Text maxFontSizeMultiplier={1} style={[styles.caption, { fontSize: 18 * k, letterSpacing: 3 * k }]}>
+          {caption}
+        </Text>
       </View>
       <View style={[styles.line, { top: "72%", height: "17%" }]}>
-        <Text style={[styles.amount, { fontSize: Math.min(50, 310 / amount.length) * k }]}>
+        <Text maxFontSizeMultiplier={1} style={[styles.amount, { fontSize: Math.min(50, 310 / amount.length) * k }]}>
           {amount}
         </Text>
       </View>

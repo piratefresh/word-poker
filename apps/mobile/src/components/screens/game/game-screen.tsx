@@ -115,6 +115,8 @@ export interface GameScreenProps {
   modal?: ReactNode;
   /** Clears the pot from the middle of the felt, so the Power Draw's cards have the room. */
   hidePot?: boolean;
+  /** The hero is picking a private or community tile, or confirming the power. */
+  targetingPower?: boolean;
   /** A power's aim at the board: while set, a tap on a dealt community tile picks it. */
   onPickCommunityTile?: (tile: LetterTileData) => void;
   /** Which power aims; absent is Spotlight, which skips tiles with a bonus. */
@@ -197,6 +199,7 @@ function GameScreenBody({
   heroSideAccessory,
   overFelt,
   hidePot,
+  targetingPower,
   modal,
   winOverlay,
   onPickCommunityTile,
@@ -274,11 +277,13 @@ function GameScreenBody({
   // Keyed to the turn, so every new turn starts collapsed.
   const [raiseOpenFor, setRaiseOpenFor] = useState<string | null>(null);
   const raiseOpen = raiseOpenFor === game.id;
+  const allInOpenRef = useRef<boolean | null>(null);
   const pinballTap = useRef<PinballTap | null>(null);
   const pinball = tableScene?.skin === "pinball-orbit";
   // Keep the native listeners mounted through Raise and submission. Removing them
   // can reparent the GL surface on Android and restart the whole scene.
-  const canTapProps = !raiseOpen && !hidePot && !onPickCommunityTile &&
+  const canTapProps = () =>
+    !raiseOpen && !allInOpenRef.current && !hidePot && !targetingPower && !onPickCommunityTile &&
     !game.wordSubmission && game.phase !== "payout";
   useEffect(() => onRaiseOpenChange?.(raiseOpen), [raiseOpen, onRaiseOpenChange]);
   // A lesson locks what it is not coaching: the rack and the slider take no touch unless the
@@ -492,6 +497,7 @@ function GameScreenBody({
         <View style={styles.waiting}>{waiting.controls}</View>
       ) : (
         <BettingControls
+          allInOpenRef={pinball ? allInOpenRef : undefined}
           amount={raiseAmount}
           live={liveControl}
           quiet={lesson !== undefined}
@@ -519,12 +525,12 @@ function GameScreenBody({
     <LinearGradient
       colors={pinball ? ["#100923", "#21133e"] : ["#0a1d17", "#051410"]}
       onTouchStart={pinball ? ({ nativeEvent }) => {
-        if (!canTapProps) return;
+        if (!canTapProps()) return;
         const touch = nativeEvent.changedTouches[0];
         if (touch) pinballTap.current?.(touch.pageX / window.width, touch.pageY / height);
       } : undefined}
       onPointerDown={pinball ? ({ nativeEvent }) => {
-        if (canTapProps && nativeEvent.pointerType !== "touch" && nativeEvent.button === 0) {
+        if (canTapProps() && nativeEvent.pointerType !== "touch" && nativeEvent.button === 0) {
           pinballTap.current?.(nativeEvent.clientX / window.width, nativeEvent.clientY / height);
         }
       } : undefined}
