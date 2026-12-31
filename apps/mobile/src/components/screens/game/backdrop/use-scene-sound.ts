@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 export function useSceneSound<K extends string>(
   enabled: boolean,
   sounds: Record<K, number>,
-): (sound: K) => void {
+): (sound: K, volume?: number) => void {
   const players = useRef(new Map<number, AudioPlayer>());
   useEffect(() => {
     if (!enabled) return;
@@ -22,7 +22,7 @@ export function useSceneSound<K extends string>(
     };
   }, [enabled, sounds]);
 
-  return (sound) => {
+  return (sound, volume) => {
     const player = players.current.get(sounds[sound]);
     if (!enabled || !player) return;
     try {
@@ -30,6 +30,7 @@ export function useSceneSound<K extends string>(
       // next hand, but skip an unprepared first play rather than sounding after contact.
       if (player.currentTime > 0) void player.seekTo(0).catch(() => {});
       else if (!player.isLoaded) return;
+      if (volume !== undefined) player.volume = volume;
       player.play();
     } catch {}
   };

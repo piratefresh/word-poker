@@ -113,6 +113,23 @@ test("a practice skin follows Raise and sitting out without loading jug audio", 
   expect(mockCanvas).toMatchObject({ sittingOut: true, raiseOpen: false });
 });
 
+test("Pinball plays behind Continue and keeps a still on graphics loss", async () => {
+  const skin = "pinball-orbit";
+  const view = await render(scene({ skin }));
+  expect(view.getByTestId("pinball-poster", hidden)).toBeOnTheScreen();
+  await act(async () => mockCanvas!.onReady());
+  expect(view.queryByTestId("pinball-poster", hidden)).toBeNull();
+  await view.rerender(scene({ ...payout, skin }));
+  expect(mockCanvas).toMatchObject({ animate: true, toast: true, skin });
+  expect(view.getByTestId("results")).toBeOnTheScreen();
+  mockReduced = true;
+  await view.rerender(scene({ ...payout, skin }));
+  expect(mockCanvas).toMatchObject({ animate: false, toast: true });
+  await act(async () => mockCanvas!.onFail());
+  expect(view.getByTestId("pinball-poster", hidden)).toBeOnTheScreen();
+  expect(view.getByTestId("results")).toBeOnTheScreen();
+});
+
 test("Results keeps one settled scene, falls back on GPU loss and never waits for a toast", async () => {
   const renderResults = (skin?: string) => <Text testID="scoreboard">{skin ?? "flat"}</Text>;
   const view = await render(scene({ skin: "pirate-ship" }));

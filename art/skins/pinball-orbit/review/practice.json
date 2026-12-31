@@ -1,0 +1,206 @@
+{
+  "portrait": {
+    "width": 390,
+    "height": 844,
+    "idleFrames": 0,
+    "taps": [
+      23,
+      42,
+      32,
+      17,
+      18,
+      19
+    ],
+    "orbitFrames": 131,
+    "reordered": true,
+    "drag": "$860\nCONFIRM",
+    "preset": "$640\nCONFIRM",
+    "shotFrames": 83,
+    "sounds": [
+      "bumper",
+      "flipper",
+      "flipper",
+      "bumper",
+      "bumper",
+      "flipper",
+      "bumper",
+      "bumper",
+      "bumper",
+      "shot"
+    ],
+    "afterWinFrames": 0,
+    "result": "Guest (you), WIND, 22 points, base 11, mult +11, rack +0, 1st place, net +$700, in $340, best word, takes the pot"
+  },
+  "landscape": {
+    "width": 844,
+    "height": 390,
+    "idleFrames": 0,
+    "taps": [
+      22,
+      42,
+      32,
+      16,
+      19,
+      18
+    ],
+    "orbitFrames": 130,
+    "reordered": true,
+    "drag": "$880\nCONFIRM",
+    "preset": "$640\nCONFIRM",
+    "shotFrames": 84,
+    "sounds": [
+      "bumper",
+      "flipper",
+      "flipper",
+      "bumper",
+      "bumper",
+      "flipper",
+      "bumper",
+      "bumper",
+      "bumper",
+      "shot"
+    ],
+    "afterWinFrames": 0,
+    "result": "Guest (you), WIND, 22 points, base 11, mult +11, rack +0, 1st place, net +$700, in $340, best word, takes the pot"
+  },
+  "portrait-check": {
+    "width": 390,
+    "height": 844,
+    "frames": 22,
+    "sounds": []
+  },
+  "portrait-call": {
+    "width": 390,
+    "height": 844,
+    "frames": 34,
+    "sounds": []
+  },
+  "portrait-bet": {
+    "width": 390,
+    "height": 844,
+    "frames": 39,
+    "sounds": [
+      "bumper"
+    ]
+  },
+  "portrait-raise": {
+    "width": 390,
+    "height": 844,
+    "frames": 50,
+    "sounds": [
+      "bumper"
+    ]
+  },
+  "portrait-all-in": {
+    "width": 390,
+    "height": 844,
+    "frames": 99,
+    "sounds": [
+      "flipper",
+      "bumper",
+      "bumper",
+      "bumper"
+    ],
+    "wonAfterFolds": true
+  },
+  "landscape-check": {
+    "width": 844,
+    "height": 390,
+    "frames": 22,
+    "sounds": []
+  },
+  "landscape-call": {
+    "width": 844,
+    "height": 390,
+    "frames": 34,
+    "sounds": []
+  },
+  "landscape-bet": {
+    "width": 844,
+    "height": 390,
+    "frames": 39,
+    "sounds": [
+      "bumper"
+    ]
+  },
+  "landscape-raise": {
+    "width": 844,
+    "height": 390,
+    "frames": 50,
+    "sounds": [
+      "bumper"
+    ]
+  },
+  "landscape-all-in": {
+    "width": 844,
+    "height": 390,
+    "frames": 99,
+    "sounds": [
+      "flipper",
+      "bumper",
+      "bumper",
+      "bumper"
+    ],
+    "wonAfterFolds": true
+  },
+  "reduced-all-in": {
+    "width": 390,
+    "height": 844,
+    "frames": 2,
+    "sounds": [],
+    "wonAfterFolds": true
+  },
+  "menu": {
+    "width": 390,
+    "height": 844
+  },
+  "reduced": {
+    "width": 390,
+    "height": 844,
+    "idleFrames": 0,
+    "taps": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "orbitFrames": 0,
+    "reordered": true,
+    "drag": "$860\nCONFIRM",
+    "preset": "$640\nCONFIRM",
+    "shotFrames": 2,
+    "sounds": [],
+    "afterWinFrames": 0,
+    "result": "Guest (you), WIND, 22 points, base 11, mult +11, rack +0, 1st place, net +$700, in $340, best word, takes the pot"
+  },
+  "fallback": {
+    "width": 844,
+    "height": 390
+  },
+  "wild": {
+    "width": 390,
+    "height": 844
+  },
+  "normal": {
+    "width": 844,
+    "height": 390
+  },
+  "desktop": {
+    "width": 1440,
+    "height": 900
+  },
+  "compact": {
+    "width": 360,
+    "height": 640
+  },
+  "tablet": {
+    "width": 768,
+    "height": 1024
+  },
+  "nogl": {
+    "width": 390,
+    "height": 844
+  }
+}

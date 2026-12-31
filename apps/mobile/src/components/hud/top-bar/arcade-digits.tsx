@@ -32,11 +32,13 @@ const LEAN = [{ skewX: "-4deg" }, { scaleX: 0.92 }] as const;
 export function ArcadeDigits({
   children,
   loud = false,
+  maxFontSizeMultiplier,
   style,
   testID,
 }: {
   children: string;
   loud?: boolean;
+  maxFontSizeMultiplier?: number;
   /** The digits' size, scaled with the banner they are lettered on. */
   style?: TextStyle;
   testID?: string;
@@ -63,7 +65,7 @@ export function ArcadeDigits({
 
   return (
     <View style={[styles.box, { paddingHorizontal: pad, transform: [...LEAN] }]}>
-      <Text style={[styles.metric, style]} testID={testID}>
+      <Text maxFontSizeMultiplier={maxFontSizeMultiplier} style={[styles.metric, style]} testID={testID}>
         {children}
       </Text>
       {/* Hidden from assistive tech: the transparent text is what gets read. */}

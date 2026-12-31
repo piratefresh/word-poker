@@ -1,0 +1,718 @@
+{
+  "bytes": 2861872,
+  "triangles": 39034,
+  "portrait": {
+    "captures": 23,
+    "glyphs": 1727,
+    "play": {
+      "calls": 20,
+      "triangles": 28746,
+      "samples": 1528,
+      "atlases": [
+        [
+          2048,
+          2048
+        ],
+        [
+          1024,
+          1024
+        ]
+      ],
+      "closest": [
+        "Ball",
+        {
+          "gap": 5.1,
+          "overlap": 0,
+          "at": [
+            87,
+            216
+          ]
+        }
+      ],
+      "details": {
+        "Circuit": {
+          "gap": 5.5,
+          "overlap": 0,
+          "at": [
+            12.5,
+            589
+          ]
+        },
+        "Lock": {
+          "gap": 23.16,
+          "overlap": 0,
+          "at": [
+            63.5,
+            330.5
+          ]
+        },
+        "Star": {
+          "gap": 29.91,
+          "overlap": 0,
+          "at": [
+            57.5,
+            334.5
+          ]
+        },
+        "Crown": {
+          "gap": 17.61,
+          "overlap": 0,
+          "at": [
+            66,
+            325.5
+          ]
+        },
+        "LeftPaddle": {
+          "gap": 5.5,
+          "overlap": 0,
+          "at": [
+            82.5,
+            427.5
+          ]
+        },
+        "Plinth": {
+          "gap": 25.06,
+          "overlap": 0,
+          "at": [
+            325.5,
+            333
+          ]
+        },
+        "Saturn": {
+          "gap": 21.32,
+          "overlap": 0,
+          "at": [
+            327,
+            327.5
+          ]
+        },
+        "Moons": {
+          "gap": 20.12,
+          "overlap": 0,
+          "at": [
+            320.5,
+            330
+          ]
+        },
+        "Solar": {
+          "gap": 12.62,
+          "overlap": 0,
+          "at": [
+            57.5,
+            264.5
+          ]
+        },
+        "Ice": {
+          "gap": 15.5,
+          "overlap": 0,
+          "at": [
+            333,
+            275.5
+          ]
+        },
+        "Ball": {
+          "gap": 5.1,
+          "overlap": 0,
+          "at": [
+            87,
+            216
+          ]
+        }
+      }
+    },
+    "sit": {
+      "calls": 20,
+      "triangles": 28746,
+      "samples": 1528,
+      "atlases": [
+        [
+          2048,
+          2048
+        ],
+        [
+          1024,
+          1024
+        ]
+      ],
+      "closest": [
+        "Circuit",
+        {
+          "gap": 5.5,
+          "overlap": 0,
+          "at": [
+            12.5,
+            589
+          ]
+        }
+      ],
+      "details": {
+        "Circuit": {
+          "gap": 5.5,
+          "overlap": 0,
+          "at": [
+            12.5,
+            589
+          ]
+        },
+        "Lock": {
+          "gap": 23.16,
+          "overlap": 0,
+          "at": [
+            63.5,
+            330.5
+          ]
+        },
+        "Star": {
+          "gap": 29.91,
+          "overlap": 0,
+          "at": [
+            57.5,
+            334.5
+          ]
+        },
+        "Crown": {
+          "gap": 17.61,
+          "overlap": 0,
+          "at": [
+            66,
+            325.5
+          ]
+        },
+        "LeftPaddle": {
+          "gap": 15.5,
+          "overlap": 0,
+          "at": [
+            68.5,
+            457.5
+          ]
+        },
+        "Plinth": {
+          "gap": 25.06,
+          "overlap": 0,
+          "at": [
+            325.5,
+            333
+          ]
+        },
+        "Saturn": {
+          "gap": 21.32,
+          "overlap": 0,
+          "at": [
+            327,
+            327.5
+          ]
+        },
+        "Moons": {
+          "gap": 20.12,
+          "overlap": 0,
+          "at": [
+            320.5,
+            330
+          ]
+        },
+        "RightPaddle": {
+          "gap": 12.5,
+          "overlap": 0,
+          "at": [
+            310,
+            460.5
+          ]
+        },
+        "Solar": {
+          "gap": 14.71,
+          "overlap": 0,
+          "at": [
+            57.5,
+            265
+          ]
+        },
+        "Ice": {
+          "gap": 15.5,
+          "overlap": 0,
+          "at": [
+            333,
+            275.5
+          ]
+        },
+        "Ball": {
+          "gap": 5.7,
+          "overlap": 0,
+          "at": [
+            67.5,
+            309
+          ]
+        }
+      }
+    },
+    "raise": {
+      "calls": 20,
+      "triangles": 28746,
+      "samples": 73,
+      "atlases": [
+        [
+          2048,
+          2048
+        ],
+        [
+          1024,
+          1024
+        ]
+      ],
+      "closest": [
+        "RightPaddle",
+        {
+          "gap": 8.25,
+          "overlap": 0,
+          "at": [
+            327,
+            395
+          ]
+        }
+      ],
+      "details": {
+        "Lock": {
+          "gap": 23.16,
+          "overlap": 0,
+          "at": [
+            63.5,
+            330.5
+          ]
+        },
+        "Star": {
+          "gap": 30.4,
+          "overlap": 0,
+          "at": [
+            58,
+            335.5
+          ]
+        },
+        "Crown": {
+          "gap": 25.93,
+          "overlap": 0,
+          "at": [
+            61.5,
+            332.5
+          ]
+        },
+        "LeftPaddle": {
+          "gap": 8.5,
+          "overlap": 0,
+          "at": [
+            78.5,
+            446
+          ]
+        },
+        "Plinth": {
+          "gap": 20.59,
+          "overlap": 0,
+          "at": [
+            334,
+            318.5
+          ]
+        },
+        "Saturn": {
+          "gap": 18.45,
+          "overlap": 0,
+          "at": [
+            331.5,
+            318.5
+          ]
+        },
+        "Moons": {
+          "gap": 16.77,
+          "overlap": 0,
+          "at": [
+            331,
+            316
+          ]
+        },
+        "RightPaddle": {
+          "gap": 8.25,
+          "overlap": 0,
+          "at": [
+            327,
+            395
+          ]
+        },
+        "Solar": {
+          "gap": 20.35,
+          "overlap": 0,
+          "at": [
+            49.5,
+            266
+          ]
+        },
+        "Ice": {
+          "gap": 21,
+          "overlap": 0,
+          "at": [
+            338.5,
+            271.5
+          ]
+        },
+        "Ball": {
+          "gap": 23.03,
+          "overlap": 0,
+          "at": [
+            68.5,
+            428
+          ]
+        }
+      }
+    },
+    "minBlinds": 9.472
+  },
+  "landscape": {
+    "captures": 23,
+    "glyphs": 1909,
+    "play": {
+      "calls": 20,
+      "triangles": 28738,
+      "samples": 1528,
+      "atlases": [
+        [
+          2048,
+          2048
+        ],
+        [
+          1024,
+          1024
+        ]
+      ],
+      "closest": [
+        "Ball",
+        {
+          "gap": 5,
+          "overlap": 0,
+          "at": [
+            618,
+            18
+          ]
+        }
+      ],
+      "details": {
+        "Circuit": {
+          "gap": 8.5,
+          "overlap": 0,
+          "at": [
+            89,
+            5.5
+          ]
+        },
+        "Lock": {
+          "gap": 31,
+          "overlap": 0,
+          "at": [
+            106.5,
+            102.5
+          ]
+        },
+        "Star": {
+          "gap": 39.5,
+          "overlap": 0,
+          "at": [
+            109.5,
+            111
+          ]
+        },
+        "Crown": {
+          "gap": 28.5,
+          "overlap": 0,
+          "at": [
+            123,
+            100
+          ]
+        },
+        "LeftPaddle": {
+          "gap": 14.32,
+          "overlap": 0,
+          "at": [
+            113.5,
+            284.5
+          ]
+        },
+        "Plinth": {
+          "gap": 37.5,
+          "overlap": 0,
+          "at": [
+            675,
+            88
+          ]
+        },
+        "Saturn": {
+          "gap": 28.5,
+          "overlap": 0,
+          "at": [
+            666,
+            91.5
+          ]
+        },
+        "Moons": {
+          "gap": 23,
+          "overlap": 0,
+          "at": [
+            660.5,
+            89.5
+          ]
+        },
+        "RightPaddle": {
+          "gap": 7.5,
+          "overlap": 0,
+          "at": [
+            700,
+            191
+          ]
+        },
+        "Solar": {
+          "gap": 25.3,
+          "overlap": 0,
+          "at": [
+            216,
+            137.5
+          ]
+        },
+        "Ice": {
+          "gap": 6.5,
+          "overlap": 0,
+          "at": [
+            627,
+            187.5
+          ]
+        },
+        "Ball": {
+          "gap": 5,
+          "overlap": 0,
+          "at": [
+            618,
+            18
+          ]
+        }
+      }
+    },
+    "sit": {
+      "calls": 20,
+      "triangles": 28738,
+      "samples": 1528,
+      "atlases": [
+        [
+          2048,
+          2048
+        ],
+        [
+          1024,
+          1024
+        ]
+      ],
+      "closest": [
+        "Ball",
+        {
+          "gap": 5,
+          "overlap": 0,
+          "at": [
+            618,
+            18
+          ]
+        }
+      ],
+      "details": {
+        "Circuit": {
+          "gap": 8.5,
+          "overlap": 0,
+          "at": [
+            89,
+            5.5
+          ]
+        },
+        "Lock": {
+          "gap": 31,
+          "overlap": 0,
+          "at": [
+            106.5,
+            102.5
+          ]
+        },
+        "Star": {
+          "gap": 39.5,
+          "overlap": 0,
+          "at": [
+            109.5,
+            111
+          ]
+        },
+        "Crown": {
+          "gap": 28.5,
+          "overlap": 0,
+          "at": [
+            123,
+            100
+          ]
+        },
+        "LeftPaddle": {
+          "gap": 14.71,
+          "overlap": 0,
+          "at": [
+            113.5,
+            284.5
+          ]
+        },
+        "Plinth": {
+          "gap": 37.5,
+          "overlap": 0,
+          "at": [
+            675,
+            88
+          ]
+        },
+        "Saturn": {
+          "gap": 28.5,
+          "overlap": 0,
+          "at": [
+            666,
+            91.5
+          ]
+        },
+        "Moons": {
+          "gap": 23,
+          "overlap": 0,
+          "at": [
+            660.5,
+            89.5
+          ]
+        },
+        "RightPaddle": {
+          "gap": 8,
+          "overlap": 0,
+          "at": [
+            699.5,
+            191
+          ]
+        },
+        "Solar": {
+          "gap": 24.03,
+          "overlap": 0,
+          "at": [
+            216,
+            137.5
+          ]
+        },
+        "Ice": {
+          "gap": 33,
+          "overlap": 0,
+          "at": [
+            613.5,
+            143
+          ]
+        },
+        "Ball": {
+          "gap": 5,
+          "overlap": 0,
+          "at": [
+            618,
+            18
+          ]
+        }
+      }
+    },
+    "raise": {
+      "calls": 20,
+      "triangles": 28738,
+      "samples": 73,
+      "atlases": [
+        [
+          2048,
+          2048
+        ],
+        [
+          1024,
+          1024
+        ]
+      ],
+      "closest": [
+        "RightPaddle",
+        {
+          "gap": 6.5,
+          "overlap": 0,
+          "at": [
+            714.5,
+            134.5
+          ]
+        }
+      ],
+      "details": {
+        "Lock": {
+          "gap": 31,
+          "overlap": 0,
+          "at": [
+            106.5,
+            102.5
+          ]
+        },
+        "Crown": {
+          "gap": 35.5,
+          "overlap": 0,
+          "at": [
+            105,
+            107
+          ]
+        },
+        "LeftPaddle": {
+          "gap": 16.62,
+          "overlap": 0,
+          "at": [
+            112,
+            281.5
+          ]
+        },
+        "Plinth": {
+          "gap": 7,
+          "overlap": 0,
+          "at": [
+            714,
+            106.5
+          ]
+        },
+        "Saturn": {
+          "gap": 9.5,
+          "overlap": 0,
+          "at": [
+            647,
+            88
+          ]
+        },
+        "Moons": {
+          "gap": 7.5,
+          "overlap": 0,
+          "at": [
+            645,
+            87.5
+          ]
+        },
+        "RightPaddle": {
+          "gap": 6.5,
+          "overlap": 0,
+          "at": [
+            714.5,
+            134.5
+          ]
+        },
+        "Solar": {
+          "gap": 36.12,
+          "overlap": 0,
+          "at": [
+            215.5,
+            147
+          ]
+        },
+        "Ice": {
+          "gap": 13,
+          "overlap": 0,
+          "at": [
+            630.5,
+            181
+          ]
+        }
+      }
+    },
+    "minBlinds": 10.394
+  }
+}

@@ -7,12 +7,14 @@ import { SHOW_REGULAR_JUG, type TableSkin } from "@/features/table/table-prefere
 
 import HOLOGRAM from "../../../../../../../art/skins/hologram-table/hologram-table.glb";
 import PIRATE from "../../../../../../../art/skins/pirate-ship/pirate-ship.glb";
+import PINBALL from "../../../../../../../art/skins/pinball-orbit/pinball-orbit.glb";
 import REGULAR from "../../../../../../../art/skins/regular/regular.glb";
 import SOUP from "../../../../../../../art/skins/soup-of-the-day/soup-of-the-day.glb";
 import SOFA from "../../../../../../../art/skins/under-the-sofa/under-the-sofa.glb";
 import WINTER from "../../../../../../../art/skins/winter-pop-up-book/winter-pop-up-book.glb";
 import { FLOP_SETTLED_MS } from "../primitives/community-reveal";
 import { isCompactWindow } from "../screen-scale";
+import { PinballCanvas, type PinballControls } from "./pinball-canvas";
 import { TableMotion, type TableStage } from "./table-motion";
 import { useJugSound } from "./regular-sound";
 import { SceneCanvas, useFrame, useModel, useThree } from "./scene-canvas";
@@ -20,6 +22,7 @@ import { IDLE_FPS } from "./scene-motion";
 
 const MODELS = {
   regular: REGULAR,
+  "pinball-orbit": PINBALL,
   "pirate-ship": PIRATE,
   "hologram-table": HOLOGRAM,
   "winter-pop-up-book": WINTER,
@@ -28,6 +31,7 @@ const MODELS = {
 } satisfies Record<TableSkin, number>;
 
 interface TableCanvasProps {
+  pinball?: PinballControls;
   skin: TableSkin;
   raiseOpen: boolean;
   results: boolean;
@@ -137,29 +141,8 @@ function tableView(model: GLTF, wide: boolean, skin: TableSkin) {
 }
 
 export default function TableCanvas(props: TableCanvasProps) {
-  const { width, height, skin, handId, stage, animate, toast, sound, onFail } = props;
+  const { skin, onFail } = props;
   const model = useModel(MODELS[skin]);
-  const wide = width > height;
-  const view = useMemo(() => model && tableView(model, wide, skin), [model, wide, skin]);
-  // A camera change can replace the web canvas. Keep hand timing and audio on this side of it.
-  const [motion] = useState(() => new TableMotion(skin));
-  const play = useJugSound(animate && sound);
-  const wake = useRef<() => void>(null);
-  const hearthOnly = skin === "regular" && !SHOW_REGULAR_JUG;
-  // The fire is authored at 15 fps. Only the jug and the tide use the faster idle clock.
-  const idleFps = hearthOnly ? 15 : skin === "regular" || skin === "pirate-ship" ? IDLE_FPS : 0;
-  useLayoutEffect(() => {
-    // Seek past the hidden jug's drop, table shake and sound cues while the fire runs.
-    motion.sync(handId, stage, animate && !hearthOnly, toast);
-    wake.current?.();
-    if (!motion.waitingForFlop) return;
-    const timer = setTimeout(() => {
-      motion.waitingForFlop = false;
-      wake.current?.();
-    }, FLOP_SETTLED_MS);
-    return () => clearTimeout(timer);
-  }, [motion, handId, stage, animate, hearthOnly, toast]);
-
   useEffect(() => {
     if (!model) {
       onFail();
@@ -179,7 +162,34 @@ export default function TableCanvas(props: TableCanvasProps) {
       }
     };
   }, [model, onFail]);
-  if (!view) return null;
+  if (!model) return null;
+  if (skin === "pinball-orbit") return <PinballCanvas {...props} model={model} />;
+  return <TablePlayback {...props} model={model} />;
+}
+
+function TablePlayback({ model, ...props }: TableCanvasProps & { model: GLTF }) {
+  const { width, height, skin, handId, stage, animate, toast, sound } = props;
+  const wide = width > height;
+  const view = useMemo(() => tableView(model, wide, skin), [model, wide, skin]);
+  // A camera change can replace the web canvas. Keep hand timing and audio on this side of it.
+  const [motion] = useState(() => new TableMotion(skin));
+  const play = useJugSound(animate && sound);
+  const wake = useRef<() => void>(null);
+  const hearthOnly = skin === "regular" && !SHOW_REGULAR_JUG;
+  // The fire is authored at 15 fps. Only the jug and the tide use the faster idle clock.
+  const idleFps = hearthOnly ? 15 : skin === "regular" || skin === "pirate-ship" ? IDLE_FPS : 0;
+  useLayoutEffect(() => {
+    // Seek past the hidden jug's drop, table shake and sound cues while the fire runs.
+    motion.sync(handId, stage, animate && !hearthOnly, toast);
+    wake.current?.();
+    if (!motion.waitingForFlop) return;
+    const timer = setTimeout(() => {
+      motion.waitingForFlop = false;
+      wake.current?.();
+    }, FLOP_SETTLED_MS);
+    return () => clearTimeout(timer);
+  }, [motion, handId, stage, animate, hearthOnly, toast]);
+
   return (
     <SceneCanvas camera={view.camera} flat frameloop="demand" height={height} width={width}>
       <Table {...props} ref={wake} idleFps={idleFps} motion={motion} play={play} view={view} />
