@@ -113,6 +113,15 @@ test("a practice skin follows Raise and sitting out without loading jug audio", 
   expect(mockCanvas).toMatchObject({ sittingOut: true, raiseOpen: false });
 });
 
+test("reduced motion holds the pond still without delaying results for the lotus", async () => {
+  mockReduced = true;
+  const view = await render(scene({ skin: "lily-pad-lounge" }));
+  await act(async () => mockCanvas!.onReady());
+  expect(mockCanvas).toMatchObject({ reduced: true, animate: false, sound: false });
+  await view.rerender(scene({ ...payout, skin: "lily-pad-lounge" }));
+  expect(view.getByTestId("results")).toBeOnTheScreen();
+});
+
 test("Results keeps one settled scene, falls back on GPU loss and never waits for a toast", async () => {
   const renderResults = (skin?: string) => <Text testID="scoreboard">{skin ?? "flat"}</Text>;
   const view = await render(scene({ skin: "pirate-ship" }));

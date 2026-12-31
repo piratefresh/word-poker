@@ -3,13 +3,14 @@ import { StyleSheet, View } from "react-native";
 
 import type { TableSkin } from "@/features/table/table-preferences";
 
-// Regular and Soup keep the actual table. The other artists supplied overhead Results views.
+// Regular, Soup and Lily Pad keep the actual table. The other artists supplied overhead Results views.
 // The Hologram and Sofa exports omit the sample winners' rings (art/skins/render-results.py).
 const SOFA_PORTRAIT = require("../../../../../../art/skins/under-the-sofa/results/portrait-live.webp");
 const SOFA_LANDSCAPE = require("../../../../../../art/skins/under-the-sofa/results/landscape-live.webp");
 const DECKS = {
   regular: null,
   "soup-of-the-day": null,
+  "lily-pad-lounge": null,
   "pirate-ship": {
     room: "#1c0606",
     portrait: {

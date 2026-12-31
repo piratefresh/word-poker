@@ -91,6 +91,7 @@ export function TableScene({
                 onToastEnd={onToastEnd}
                 raiseOpen={raiseOpen}
                 results={!!renderResults}
+                reduced={reduced}
                 sittingOut={sittingOut}
                 skin={skin}
                 sound={skin === "regular" && SHOW_REGULAR_JUG && sound}

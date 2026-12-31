@@ -115,6 +115,22 @@ test("Pirate Ship runs the tide before the flop and holds the open chest on a wi
   expect(play).not.toHaveBeenCalled();
 });
 
+test("Lily Pad Lounge swims through the flop, lotus win and next deal without restarting", () => {
+  const motion = new TableMotion("lily-pad-lounge");
+  const play = jest.fn();
+  motion.sync("one", "preflop", true, false);
+  motion.advance(1, play);
+  motion.sync("one", "flop", true, false);
+  motion.advance(1, play);
+  expect(motion.idle).toBe(2);
+  motion.sync("one", "payout", true, true);
+  motion.advance(2, play);
+  expect(motion.win).toBeCloseTo(1.7);
+  motion.sync("two", "preflop", true, false);
+  expect(motion).toMatchObject({ idle: 4, win: 0, animating: false });
+  expect(play).not.toHaveBeenCalled();
+});
+
 test("Soup stays at its reading pose and skips straight to the rescue with reduced motion", () => {
   const motion = new TableMotion("soup-of-the-day");
   motion.sync("one", "preflop", false, false);
