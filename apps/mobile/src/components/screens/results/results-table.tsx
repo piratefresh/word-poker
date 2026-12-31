@@ -25,6 +25,7 @@ import type { ResultsSeat, ResultsSnapshot } from "./results-types";
 const PLATES = {
   regular: { backgroundColor: resultsTable.room, borderColor: "#ae9580", ...elevation.card },
   "soup-of-the-day": undefined,
+  "pinball-orbit": { backgroundColor: "#21133e", borderColor: "#bf8353" },
   "pirate-ship": { backgroundColor: "#081b36", borderColor: "#5e7084" },
   "winter-pop-up-book": { backgroundColor: "#0a2034", borderColor: "#55788a" },
   "hologram-table": { backgroundColor: "#260819", borderColor: "#b63b38" },

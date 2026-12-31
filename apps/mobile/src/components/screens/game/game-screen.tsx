@@ -43,6 +43,8 @@ import { CoachTarget } from "@/components/ui/coach";
 
 import { type TableAppearance, TableBackdrop, TableScene } from "./backdrop";
 import { CoinBowlGameContext } from "./backdrop/coin-bowl-motion";
+import type { PinballTap } from "./backdrop/pinball-canvas";
+import { wagerPose } from "./backdrop/pinball-motion";
 import { FeltMat } from "./backdrop/felt-mat";
 import { matBox } from "./backdrop/felt-mat-box";
 import {
@@ -272,6 +274,12 @@ function GameScreenBody({
   // Keyed to the turn, so every new turn starts collapsed.
   const [raiseOpenFor, setRaiseOpenFor] = useState<string | null>(null);
   const raiseOpen = raiseOpenFor === game.id;
+  const pinballTap = useRef<PinballTap | null>(null);
+  const pinball = tableScene?.skin === "pinball-orbit";
+  // Keep the native listeners mounted through Raise and submission. Removing them
+  // can reparent the GL surface on Android and restart the whole scene.
+  const canTapProps = !raiseOpen && !hidePot && !onPickCommunityTile &&
+    !game.wordSubmission && game.phase !== "payout";
   useEffect(() => onRaiseOpenChange?.(raiseOpen), [raiseOpen, onRaiseOpenChange]);
   // A lesson locks what it is not coaching: the rack and the slider take no touch unless the
   // card is on them.
@@ -305,6 +313,19 @@ function GameScreenBody({
     (open: boolean) => setRaiseOpenFor(open ? game.id : null),
     [game.id],
   );
+  // The tube stands on the Raise button with the pills to its right. In landscape,
+  // leave room for the HUD's help disc and the amount tag at the top.
+  const tubeHeight = landscape && raiseAnchor
+    ? Math.min(300, raiseAnchor.y - 16 - tableTop - 8 - 32 - 4 - 30)
+    : 300;
+  const tubeLeft = raiseAnchor
+    ? Math.min(raiseAnchor.x + raiseAnchor.width / 2 - 18, window.width - 8 - RAISE_PILL_REACH)
+    : window.width - 24 - RAISE_PILL_REACH;
+  const tubeBottom = raiseAnchor ? sliderOrigin.y - raiseAnchor.y + 16 : bottomInset + controlsHeight;
+  const wager = pinball && raiseOpen
+    ? wagerPose(window.width, height, insets.top, insets.bottom,
+        tubeLeft - 6, sliderOrigin.y - tubeBottom - tubeHeight - 32)
+    : undefined;
   const view = useHandTurn(game, clockHeld);
 
   // Who the wager button waits on: the seat wearing "thinking" is the one acting. The hero
@@ -315,7 +336,7 @@ function GameScreenBody({
   const actingSeat =
     game.players.find((player) => player?.status === "thinking") ?? null;
   // Keep the controls mounted so Android doesn't decode the Rive wager button on every deal.
-  const hiddenForResults = tableScene?.renderResults && styles.hidden;
+  const hiddenForResults = (tableScene?.renderResults || (pinball && tableScene.won)) && styles.hidden;
   const heroActing =
     !hiddenForResults &&
     !waiting &&
@@ -496,7 +517,17 @@ function GameScreenBody({
 
   return (
     <LinearGradient
-      colors={["#0a1d17", "#051410"]}
+      colors={pinball ? ["#100923", "#21133e"] : ["#0a1d17", "#051410"]}
+      onTouchStart={pinball ? ({ nativeEvent }) => {
+        if (!canTapProps) return;
+        const touch = nativeEvent.changedTouches[0];
+        if (touch) pinballTap.current?.(touch.pageX / window.width, touch.pageY / height);
+      } : undefined}
+      onPointerDown={pinball ? ({ nativeEvent }) => {
+        if (canTapProps && nativeEvent.pointerType !== "touch" && nativeEvent.button === 0) {
+          pinballTap.current?.(nativeEvent.clientX / window.width, nativeEvent.clientY / height);
+        }
+      } : undefined}
       style={styles.screen}
       testID="game-screen"
     >
@@ -507,6 +538,7 @@ function GameScreenBody({
             fallback={flatTable}
             game={game}
             height={height}
+            pinball={pinball ? { tapRef: pinballTap, wager } : undefined}
             raiseOpen={raiseOpen}
             width={window.width}
             winOverlay={winOverlay}
@@ -693,16 +725,8 @@ function GameScreenBody({
               collapsable={false}
               pointerEvents={sliderLocked ? "none" : "box-none"}
               style={{
-                // The tube stands on the raise button, centred over it; the pills hang to its right.
-                bottom: raiseAnchor
-                  ? sliderOrigin.y - raiseAnchor.y + 16
-                  : bottomInset + controlsHeight,
-                left: raiseAnchor
-                  ? Math.min(
-                      raiseAnchor.x + raiseAnchor.width / 2 - 18,
-                      window.width - 8 - RAISE_PILL_REACH,
-                    ) - sliderOrigin.x
-                  : window.width - 24 - RAISE_PILL_REACH - sliderOrigin.x,
+                bottom: tubeBottom,
+                left: tubeLeft - sliderOrigin.x,
                 position: "absolute",
               }}
             >
@@ -712,13 +736,7 @@ function GameScreenBody({
                 open={raiseOpen}
                 pot={game.pot}
                 state={game.betting}
-                // On its side the screen is too short for the full tube: it stops under the help
-                // disc in the table's corner (8 in, 32 across), its amount tag included.
-                tubeHeight={
-                  landscape && raiseAnchor
-                    ? Math.min(300, raiseAnchor.y - 16 - tableTop - 8 - 32 - 4 - 30)
-                    : undefined
-                }
+                tubeHeight={tubeHeight}
               />
             </View>
           )}

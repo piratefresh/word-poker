@@ -9,6 +9,7 @@ const SOFA_PORTRAIT = require("../../../../../../art/skins/under-the-sofa/result
 const SOFA_LANDSCAPE = require("../../../../../../art/skins/under-the-sofa/results/landscape-live.webp");
 const DECKS = {
   regular: null,
+  "pinball-orbit": null,
   "soup-of-the-day": null,
   "pirate-ship": {
     room: "#1c0606",

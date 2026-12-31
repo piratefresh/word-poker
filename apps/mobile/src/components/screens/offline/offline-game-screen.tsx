@@ -43,7 +43,7 @@ import {
 } from "@/constants/theme";
 import { pinnedCarry, pinnedPowerUps, pinnedSeed, pinnedStartingChips, pinnedTurnMs, randomSeed } from "@/features/offline/offline-seed";
 import { useDictionary } from "@/features/table/use-dictionary";
-import { readOfflineSkin } from "@/features/table/table-preferences";
+import { readOfflineSkin, useTablePreference } from "@/features/table/table-preferences";
 import { useOfflineGame } from "@/features/offline/use-offline-game";
 import { useHistory } from "@/lib/history/history-provider";
 import { posthog } from "@/lib/analytics/posthog";
@@ -136,7 +136,9 @@ function OfflineTable({
   const [startingStack] = useState(() => pinnedStartingChips(params.chips) ?? DEFAULT_STAKES.startingStack);
   // And whether the stacks carry between hands (`?carry=1`), or every hand deals that stack again.
   const [carryStacks] = useState(() => pinnedCarry(params.carry));
-  const [skin] = useState(readOfflineSkin);
+  const [enabled] = useTablePreference("table-3d");
+  const [skin] = useState(() => enabled ? readOfflineSkin() : undefined);
+  const pinball = skin === "pinball-orbit";
   const {
     game,
     words,
@@ -175,7 +177,7 @@ function OfflineTable({
   });
   const payout = game.phase === "payout";
   const { active: celebratingWin, complete: finishWinCelebration } =
-    useSimpleWinCelebration(results);
+    useSimpleWinCelebration(results, !pinball);
   // §44's held power, from the chip to the confirm: the rack waits for a tile while choosing.
   const power = usePowerTargeting({ held: powers?.held, onUse: usePower });
     const flip = swapFlipOf(powers?.swap, power.discarded);
@@ -274,6 +276,7 @@ function OfflineTable({
               <SimpleWinResultOverlay
                 key={results.hand}
                 onComplete={finishWinCelebration}
+                pinball={pinball}
                 snapshot={results}
               />
             ) : null

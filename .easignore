@@ -112,6 +112,7 @@ apps/mobile/credentials/
 !/art/skins/winter-pop-up-book
 !/art/skins/soup-of-the-day
 !/art/skins/under-the-sofa
+!/art/skins/pinball-orbit
 /art/skins/*/*
 !/art/skins/*/*.glb
 !/art/skins/*/results
