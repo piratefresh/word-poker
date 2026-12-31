@@ -17,8 +17,12 @@ The [swim controller](../../../apps/mobile/src/components/screens/game/backdrop/
 chooses a new path while a fish is covered by the leaf. It moves both rigs on a
 plane below the rim, bends the tail into turns and drives the fin strokes.
 The water, petals and notched leaf use the same depth buffer. Each fish has its
-own random stream and continues across deals. The two GLB win clips animate
-the flower independently. Reduced motion holds the pond still with the pearl up.
+own random stream and keeps swimming through Results and the next deal. The
+two GLB win clips animate the flower independently. After a win, tap **Continue**
+to see the scores over the open lotus. Rotate the phone and check that the
+same hand stays on screen while the countdown runs. Reduced motion holds the
+pond still with the pearl up. If the renderer is unavailable, Results uses
+the standard felt.
 
 ## Rebuild
 

@@ -1,5 +1,6 @@
-import { act, fireEvent, render } from "@testing-library/react-native";
-import { Dimensions } from "react-native";
+import { act, fireEvent, render, within } from "@testing-library/react-native";
+import { useFocusEffect } from "expo-router";
+import { BackHandler, Dimensions } from "react-native";
 import { useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 
 import { resultsEntrance } from "@/constants/theme";
@@ -7,6 +8,10 @@ import { resultsEntrance } from "@/constants/theme";
 import { ResultsActions } from "./results-actions";
 import { ResultsScreen } from "./results-screen";
 import { snapshotFixture } from "./results-fixtures";
+
+// Exercise Android's in-window pond, including the handoff from its hardware Back listener.
+jest.mock("./pond-results-layer", () => jest.requireActual("./pond-results-layer.android"));
+jest.mock("expo-router", () => ({ useFocusEffect: jest.fn() }));
 
 // The suite's reanimated mock has no `useReducedMotion` — the library ships it as a TODO —
 // and both the tiles and the entrance read it, so the one hook is layered on here. `withTiming`
@@ -113,6 +118,81 @@ describe("<ResultsScreen />", () => {
       expect(view.getByTestId(art, { includeHiddenElements: true })).toBeOnTheScreen();
     },
   );
+
+  test("Android Back leaves the pond and stops handling presses after Results loses focus", async () => {
+    const onExit = jest.fn();
+    const remove = jest.fn();
+    const listener = jest.spyOn(BackHandler, "addEventListener").mockReturnValue({ remove });
+    try {
+      const view = await render(
+        <ResultsScreen onDeal={jest.fn()} onExit={onExit} skin="lily-pad-lounge" snapshot={snapshotFixture()} />,
+      );
+      expect(view.getByTestId("results-modal").props.accessibilityViewIsModal).toBe(true);
+      const cleanup = jest.mocked(useFocusEffect).mock.calls.at(-1)?.[0]();
+      const back = listener.mock.calls.at(-1)?.[1];
+      expect(back?.({ type: "hardwareBackPress", timeStamp: 0 })).toBe(true);
+      expect(onExit).toHaveBeenCalledTimes(1);
+      if (typeof cleanup === "function") cleanup();
+      expect(remove).toHaveBeenCalledTimes(1);
+    } finally {
+      listener.mockRestore();
+    }
+  });
+
+  test("Lily Pad keeps each seat and the deal controls through rotation with reduced motion", async () => {
+    reduced.mockReturnValue(true);
+    const original = Dimensions.get("window");
+    const snapshot = snapshotFixture();
+    const onShown = jest.fn();
+    const onDeal = jest.fn();
+    const onSitOut = jest.fn();
+    try {
+      const view = await render(
+        <ResultsScreen
+          nextHand={{ at: null, sitOutNext: false, onSitOut }}
+          onDeal={onDeal}
+          onExit={jest.fn()}
+          onShown={onShown}
+          skin="lily-pad-lounge"
+          snapshot={snapshot}
+        />,
+      );
+      for (const [width, height] of [[320, 568], [844, 390]]) {
+        const window = { ...original, width, height };
+        await act(() => Dimensions.set({ window, screen: window }));
+        const board = within(view.getByTestId("results-table"));
+        for (const seat of snapshot.seats) {
+          expect(board.getByTestId(`result-card-${seat.playerId}`)).toBeVisible();
+        }
+        const scroll = within(view.getByTestId("results-scroll"));
+        expect(view.getAllByTestId("results-summary")).toHaveLength(1);
+        expect(Boolean(scroll.queryByTestId("results-summary"))).toBe(width < height);
+        expect(scroll.queryByTestId("results-deal")).toBeNull();
+        expect(view.getByTestId("results-deal")).toBeEnabled();
+      }
+      expect(onShown).toHaveBeenCalledTimes(1);
+      await fireEvent.press(view.getByTestId("action-sit-out"));
+      expect(onSitOut).toHaveBeenCalledWith(true);
+      await fireEvent.press(view.getByTestId("results-deal"));
+      expect(onDeal).toHaveBeenCalledTimes(1);
+    } finally {
+      await act(() => Dimensions.set({ window: original, screen: original }));
+    }
+  });
+
+  test("losing the pond restores the opaque felt without restarting the hand or its countdown", async () => {
+    const onShown = jest.fn();
+    const props = { onShown, onDeal: jest.fn(), onExit: jest.fn() };
+    const view = await render(
+      <ResultsScreen {...props} skin="lily-pad-lounge" snapshot={snapshotFixture()} />,
+    );
+    expect(view.getByTestId("results-surface")).toHaveStyle({ backgroundColor: "transparent" });
+    expect(view.queryByTestId("results-felt")).toBeNull();
+    await view.rerender(<ResultsScreen {...props} snapshot={snapshotFixture({ hand: 19 })} />);
+    expect(view.getByTestId("results-felt")).toBeOnTheScreen();
+    expect(view.getByText("HAND #18 · RESULTS")).toBeOnTheScreen();
+    expect(onShown).toHaveBeenCalledTimes(1);
+  });
 
   test("freezes the hand it was opened on", async () => {
     const { view } = await renderResults();

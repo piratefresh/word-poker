@@ -122,6 +122,20 @@ test("reduced motion holds the pond still without delaying results for the lotus
   expect(view.getByTestId("results")).toBeOnTheScreen();
 });
 
+test("Results can show the swimming pond only while its canvas is ready", async () => {
+  const renderResults = (skin?: string) => <View testID={skin ?? "felt"} />;
+  const hand = scene({ ...payout, skin: "lily-pad-lounge", won: false, renderResults });
+  const view = await render(hand);
+  expect(view.getByTestId("felt")).toBeOnTheScreen();
+  await act(async () => mockCanvas!.onReady());
+  expect(view.getByTestId("lily-pad-lounge")).toBeOnTheScreen();
+  expect(mockCanvas).toMatchObject({ animate: true, results: true, toast: false });
+  expect(view.queryByTestId("results")).toBeNull();
+  await act(async () => mockCanvas!.onFail());
+  expect(view.getByTestId("felt")).toBeOnTheScreen();
+  expect(view.queryByTestId("lily-pad-lounge")).toBeNull();
+});
+
 test("Results keeps one settled scene, falls back on GPU loss and never waits for a toast", async () => {
   const renderResults = (skin?: string) => <Text testID="scoreboard">{skin ?? "flat"}</Text>;
   const view = await render(scene({ skin: "pirate-ship" }));

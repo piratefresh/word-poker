@@ -2,6 +2,7 @@ import { createRng } from "@wordpoker/game-rules";
 import { CatmullRomCurve3, MathUtils, Mesh, type Object3D, type PerspectiveCamera, Vector3 } from "three";
 
 type Waypoint = [x: number, y: number, spreadX?: number, spreadY?: number];
+export type PondLayout = "regular" | "inset" | "narrow";
 
 // In camera points. Each route starts deep under the pad, crosses open water and
 // comes back under the rim. The little gold fish has its own bank by the lotus.
@@ -23,7 +24,17 @@ function bank(wide: boolean, gold: boolean, long: boolean): Waypoint[] {
           [344, long ? 406 : 429, 8, 9], [294, 430, 11, 10]];
 }
 
-function swimmer(root: Object3D, camera: PerspectiveCamera, gold: boolean, seed: number) {
+// A shallower strip of open water remains under the Practice badge and Help button.
+function compactBank(gold: boolean, long: boolean): Waypoint[] {
+  return gold
+    ? [[170, 146], [153, 124, 8, 2], [121, 121, 8, 1], [87, 121, 5, 1],
+       [long ? 45 : 58, 112, 4, 2], [long ? 28 : 39, 123, 2, 4], [65, 153, 8, 7], [123, 168, 12, 9]]
+    : [[520, 208], [642, 174, 7, 5], [683, 113, 7, 6],
+       [long ? 704 : 709, long ? 82 : 98, 6, 4], [long ? 755 : 740, long ? 109 : 119, 5, 4],
+       [long ? 764 : 736, 131, 6, 2], [long ? 682 : 654, 160, 8, 2]];
+}
+
+function swimmer(root: Object3D, camera: PerspectiveCamera, gold: boolean, seed: number, compact: boolean) {
   const wide = root.name === "Wide";
   const name = root.name + (gold ? "Gold" : "Koi");
   const fish = root.getObjectByName(name);
@@ -36,13 +47,15 @@ function swimmer(root: Object3D, camera: PerspectiveCamera, gold: boolean, seed:
   const halfHeight = wide ? 195 : 422;
   const focal = halfHeight / Math.tan(MathUtils.degToRad(camera.fov / 2));
   const depth = fish.position.z - camera.position.z;
+  if (compact) fish.scale.multiplyScalar(0.7);
   const size = fish.scale.x;
 
   // Project the waypoints onto the submerged plane once per pass. The rendered
   // leaf, including the notch and the little pads, occludes the fish and its wake.
   function route(pass: number) {
     const random = createRng(seed + pass);
-    const [start, ...rest] = bank(wide, gold, pass === 0 || random() < 0.61);
+    const long = pass === 0 || random() < 0.61;
+    const [start, ...rest] = compact ? compactBank(gold, long) : bank(wide, gold, long);
     const reverse = pass === 0 ? gold && !wide : pass > 1 && random() < 0.5;
     if (reverse) rest.reverse();
     const points = [start, ...rest].map(([x, y, sx = 0, sy = 0]) => {
@@ -59,7 +72,8 @@ function swimmer(root: Object3D, camera: PerspectiveCamera, gold: boolean, seed:
   let pass = 0;
   let path = route(pass);
   // The first glimpse is in open water, already swimming towards the notch.
-  const initialStart = -path.duration * (gold ? (wide ? 0.25 : 0.44) : wide ? 0.65 : 0.68);
+  const firstGlimpse = gold ? (wide ? 0.25 : 0.44) : compact ? 0.62 : wide ? 0.65 : 0.68;
+  const initialStart = -path.duration * firstGlimpse;
   let start = initialStart;
   const phase = createRng(seed)() * 2 * Math.PI;
   const behind = new Vector3();
@@ -100,12 +114,19 @@ function swimmer(root: Object3D, camera: PerspectiveCamera, gold: boolean, seed:
 }
 
 /** The table's idle clock is independent of the flower, the deal and the game RNG. */
-export function pondMotion(root: Object3D, camera: PerspectiveCamera, random = Math.random) {
+export function pondMotion(
+  root: Object3D, camera: PerspectiveCamera, random = Math.random, layout: PondLayout = "regular",
+) {
   // Separate streams keep both paths stable through skipped frames and seeks.
-  const koi = swimmer(root, camera, false, random() * 2 ** 32);
-  const gold = swimmer(root, camera, true, random() * 2 ** 32);
-  const reflection = root.getObjectByName(root.name + "Raise");
+  const compact = layout !== "regular";
+  const koi = swimmer(root, camera, false, random() * 2 ** 32, compact);
+  const gold = swimmer(root, camera, true, random() * 2 ** 32, compact);
+  const regular = root.getObjectByName(root.name + "Raise");
+  const narrow = root.getObjectByName("WideNarrowRaise");
+  const reflection = layout === "narrow" ? narrow : regular;
   if (!reflection) throw new Error("Missing pond reflection");
+  if (regular) regular.visible = false;
+  if (narrow) narrow.visible = false;
   reflection.scale.setScalar(1);
   return (seconds: number, raising = false) => {
     reflection.visible = raising;

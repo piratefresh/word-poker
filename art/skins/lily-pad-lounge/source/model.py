@@ -65,7 +65,16 @@ def surface(model, t, root, prefix, paint):
 
     # The Raise slider is translucent. Let it reflect the still pond while the
     # koi continues behind it. Fade the reflection into the open water.
-    x0, y0 = (719, 48) if t.wide else (266, 402)
+    # A fixed-width panel reaches further into the 667-point landscape view.
+    # Keep the narrower reflection on larger phones so the koi reaches the panel.
+    if t.wide:
+        reflection(model, t, root, prefix+"Raise", paint, 719, 48, bottom)
+        reflection(model, t, root, prefix+"NarrowRaise", paint, 686, 48, bottom)
+    else:
+        reflection(model, t, root, prefix+"Raise", paint, 266, 402, bottom)
+
+
+def reflection(model, t, root, name, paint, x0, y0, bottom):
     pts, uv, faces, tint = [], [], [], []
     for j, y in enumerate([bottom, y0, y0-16]):
         for i, x in enumerate([x0-16, x0, t.w]):
@@ -75,8 +84,8 @@ def surface(model, t, root, prefix, paint):
             tint.append((1, 1, 1, float(i > 0 and j < 2)))
             if i and j:
                 faces.extend([(k-4, k-3, k), (k-4, k, k-1)])
-    reflection = model.mesh(prefix+"Raise", paint, pts, faces, uv=uv, rgb=tint)
-    model.node(prefix+"Raise", root, mesh=reflection, scale=[0, 0, 0])
+    mesh = model.mesh(name, paint, pts, faces, uv=uv, rgb=tint)
+    model.node(name, root, mesh=mesh, scale=[0, 0, 0])
 
 
 def terrain(model, t, prefix, root, paint):

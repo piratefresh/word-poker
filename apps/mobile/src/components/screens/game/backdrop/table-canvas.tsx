@@ -1,5 +1,7 @@
 /* eslint-disable react/no-unknown-property -- React Three Fiber elements */
+import { createRng } from "@wordpoker/game-rules";
 import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AnimationMixer, Group, LoopOnce, Mesh, MeshBasicMaterial, PerspectiveCamera } from "three";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 
@@ -14,7 +16,7 @@ import SOFA from "../../../../../../../art/skins/under-the-sofa/under-the-sofa.g
 import WINTER from "../../../../../../../art/skins/winter-pop-up-book/winter-pop-up-book.glb";
 import { FLOP_SETTLED_MS } from "../primitives/community-reveal";
 import { isCompactWindow } from "../screen-scale";
-import { pondMotion } from "./pond-motion";
+import { pondMotion, type PondLayout } from "./pond-motion";
 import { TableMotion, type TableStage } from "./table-motion";
 import { useJugSound } from "./regular-sound";
 import { SceneCanvas, useFrame, useModel, useThree } from "./scene-canvas";
@@ -48,7 +50,7 @@ interface TableCanvasProps {
   onToastEnd: () => void;
 }
 
-function tableView(model: GLTF, wide: boolean, skin: TableSkin) {
+function tableView(model: GLTF, wide: boolean, skin: TableSkin, pondSeed: number, pondLayout: PondLayout) {
   // The loader caches the original. A mounted table gets its own transforms and mixer.
   const scene = model.scenes.find((view) => view.name === (wide ? "Landscape" : "Portrait"))?.clone();
   const root = scene?.children[0];
@@ -76,7 +78,7 @@ function tableView(model: GLTF, wide: boolean, skin: TableSkin) {
   if (maps.size !== 2) throw new Error(`Missing ${skin} texture`);
 
   if (skin === "lily-pad-lounge") {
-    const swim = pondMotion(root, camera);
+    const swim = pondMotion(root, camera, createRng(pondSeed), pondLayout);
     const win = clip("Win");
     return {
       scene, camera,
@@ -156,8 +158,20 @@ function tableView(model: GLTF, wide: boolean, skin: TableSkin) {
 export default function TableCanvas(props: TableCanvasProps) {
   const { width, height, skin, handId, stage, animate, toast, sound, onFail } = props;
   const model = useModel(MODELS[skin]);
+  const { top } = useSafeAreaInsets();
   const wide = width > height;
-  const view = useMemo(() => model && tableView(model, wide, skin), [model, wide, skin]);
+  // The pond fills the screen. The HUD sits below the status bar, and the Raise panel
+  // occupies 123 points of the 125-point reflection at the 844-point reference width.
+  let pondLayout: PondLayout = "regular";
+  if (skin === "lily-pad-lounge" && wide) {
+    const reflectionWidth = width * 125 / 844;
+    if (reflectionWidth < 123) pondLayout = "narrow";
+    else if (top > 0 || height < 390) pondLayout = "inset";
+  }
+  // Rotation rebuilds the camera. Replay the same two fish streams at the table's current idle time.
+  const [pondSeed] = useState(() => skin === "lily-pad-lounge" ? Math.random() * 2 ** 32 : 0);
+  const view = useMemo(() => model && tableView(model, wide, skin, pondSeed, pondLayout),
+    [model, wide, skin, pondSeed, pondLayout]);
   // A camera change can replace the web canvas. Keep hand timing and audio on this side of it.
   const [motion] = useState(() => new TableMotion(skin));
   const play = useJugSound(animate && sound);

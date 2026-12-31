@@ -25,7 +25,7 @@ import type { ResultsSeat, ResultsSnapshot } from "./results-types";
 const PLATES = {
   regular: { backgroundColor: resultsTable.room, borderColor: "#ae9580", ...elevation.card },
   "soup-of-the-day": undefined,
-  "lily-pad-lounge": undefined,
+  "lily-pad-lounge": { backgroundColor: "#06343a", borderColor: "#72cbb6", minWidth: 120 },
   "pirate-ship": { backgroundColor: "#081b36", borderColor: "#5e7084" },
   "winter-pop-up-book": { backgroundColor: "#0a2034", borderColor: "#55788a" },
   "hologram-table": { backgroundColor: "#260819", borderColor: "#b63b38" },
@@ -37,9 +37,11 @@ export interface ResultsTableProps {
   readonly clock: SharedValue<number>;
   readonly landscape: boolean;
   readonly skin?: TableSkin;
+  readonly compact?: boolean;
 }
 
-export function ResultsTable({ snapshot, clock, landscape, skin }: ResultsTableProps): ReactElement {
+export function ResultsTable({ snapshot, clock, landscape, skin, compact }: ResultsTableProps): ReactElement {
+  const pond = skin === "lily-pad-lounge";
   const others = snapshot.seats
     .filter((seat) => seat.seatIndex !== 0)
     .sort((a, b) => a.seatIndex - b.seatIndex);
@@ -58,7 +60,8 @@ export function ResultsTable({ snapshot, clock, landscape, skin }: ResultsTableP
     return (
       <ResultCard
         key={seat.playerId}
-        landscape={landscape}
+        compact={pond && (side === "top" || side === "bottom") && (landscape || compact)}
+        landscape={landscape && !pond}
         motion={{
           clock,
           // The winner is the ladder's first place (§20): it enters on its own beat and the
@@ -78,8 +81,27 @@ export function ResultsTable({ snapshot, clock, landscape, skin }: ResultsTableP
 
   const headline = <ResultsHeadlineView clock={clock} onArt={!!skin} snapshot={snapshot} />;
 
+  // Leave the lotus and notch in view. Long side words can wrap without
+  // pushing the hero's seat below the action row on a short screen.
+  if (pond && landscape) {
+    return (
+      <View style={styles.pondWide} testID="results-table">
+        <View style={[styles.side, styles.sideEnd]}>{place(left, "left")}</View>
+        <View style={styles.pondCentre}>
+          {place(top, "top")}
+          {headline}
+          {place(you, "bottom")}
+        </View>
+        <View style={[styles.side, styles.sideStart]}>{place(right, "right")}</View>
+      </View>
+    );
+  }
+
   return (
-    <View style={[styles.table, skin && (landscape ? styles.wide : styles.tall)]} testID="results-table">
+    <View
+      style={[styles.table, skin && (landscape ? styles.wide : styles.tall), pond && styles.pond, compact && styles.compact]}
+      testID="results-table"
+    >
       {!skin ? (
         <LinearGradient
           colors={resultsTable.felt}
@@ -100,8 +122,8 @@ export function ResultsTable({ snapshot, clock, landscape, skin }: ResultsTableP
       ) : (
         <>
           <View style={styles.middle}>
-            <View style={styles.side}>{place(left, "left")}</View>
-            <View style={[styles.side, styles.sideEnd]}>{place(right, "right")}</View>
+            <View style={pond ? styles.fitWord : styles.side}>{place(left, "left")}</View>
+            <View style={[pond ? styles.fitWord : styles.side, styles.sideEnd]}>{place(right, "right")}</View>
           </View>
           {headline}
         </>
@@ -118,6 +140,12 @@ const styles = StyleSheet.create({
   },
   wide: { gap: spacing.xs, minHeight: 316, justifyContent: "space-around", paddingTop: spacing.xs, paddingBottom: spacing.lg },
   tall: { minHeight: 520, justifyContent: "space-around" },
+  pond: { paddingHorizontal: 0 },
+  compact: { minHeight: 0, paddingVertical: 0, gap: spacing.xs },
+  pondWide: { alignItems: "center", flexDirection: "row", gap: spacing.sm },
+  pondCentre: { alignItems: "center", gap: spacing.xs, width: "47%", maxWidth: 308 },
+  sideStart: { alignItems: "flex-start" },
+  fitWord: { flexShrink: 1, minWidth: 0 },
   felt: { ...StyleSheet.absoluteFill, borderRadius: 28, overflow: "hidden" },
   // The design's stitched edge, an inset dashed line round the whole felt.
   stitch: {
