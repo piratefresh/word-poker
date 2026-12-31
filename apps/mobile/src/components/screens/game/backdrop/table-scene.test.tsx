@@ -21,8 +21,10 @@ jest.mock("./table-canvas", () => ({
 }));
 let mockEnabled = true;
 let mockSound = true;
+let mockJug = true;
 let mockReduced = false;
 jest.mock("@/features/table/table-preferences", () => ({
+  get SHOW_REGULAR_JUG() { return mockJug; },
   useTablePreference: (key: string) => [key === "table-3d" ? mockEnabled : mockSound],
 }));
 jest.mock("@/components/hud/use-reduce-motion", () => ({ useReduceMotion: () => mockReduced }));
@@ -50,7 +52,7 @@ const hidden = { includeHiddenElements: true };
 
 beforeEach(() => {
   mockCanvas = null;
-  mockEnabled = mockSound = true;
+  mockEnabled = mockSound = mockJug = true;
   mockReduced = false;
 });
 
@@ -73,6 +75,23 @@ test("covers loading, pauses for a restored snapshot and holds the local win onl
   await view.rerender(scene({ ...payout, width: 390, height: 844 }));
   expect(mockCanvas?.toast).toBe(false);
   expect(view.getByTestId("results")).toBeOnTheScreen();
+});
+
+test("hidden jug keeps the 3D table, skips audio and never delays Regular results", async () => {
+  mockJug = false;
+  const view = await render(scene());
+  await act(async () => mockCanvas!.onReady());
+  expect(view.queryByTestId("original-table", hidden)).toBeNull();
+  expect(mockCanvas).toMatchObject({ skin: "regular", animate: false, sound: false });
+  await view.rerender(scene(payout));
+  expect(mockCanvas?.toast).toBe(false);
+  expect(view.getByTestId("results")).toBeOnTheScreen();
+  mockReduced = true;
+  await view.rerender(scene(payout));
+  expect(mockCanvas?.toast).toBe(false);
+  mockReduced = false;
+  await view.rerender(scene({ skin: "pirate-ship" }));
+  expect(mockCanvas?.animate).toBe(true);
 });
 
 test("a practice skin follows Raise and sitting out without loading jug audio", async () => {

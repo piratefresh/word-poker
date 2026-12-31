@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimationMixer, LoopOnce, Mesh, MeshBasicMaterial, PerspectiveCamera } from "three";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 
-import type { TableSkin } from "@/features/table/table-preferences";
+import { SHOW_REGULAR_JUG, type TableSkin } from "@/features/table/table-preferences";
 
 import HOLOGRAM from "../../../../../../../art/skins/hologram-table/hologram-table.glb";
 import PIRATE from "../../../../../../../art/skins/pirate-ship/pirate-ship.glb";
@@ -104,6 +104,8 @@ function tableView(model: GLTF, wide: boolean, skin: TableSkin) {
   const layout = wide ? null : clip("Layout");
   const jug = root.getObjectByName(root.name + "Jug");
   if (!jug) throw new Error("Missing Regular jug");
+  // The ring, shadow, foam and glow all belong to the same group in both cameras.
+  jug.visible = SHOW_REGULAR_JUG;
   const scale = jug.scale.x;
 
   return {

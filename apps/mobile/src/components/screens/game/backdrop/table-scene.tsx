@@ -4,7 +4,7 @@ import {
 import { StyleSheet, View } from "react-native";
 
 import { useReduceMotion } from "@/components/hud/use-reduce-motion";
-import { type TableSkin, useTablePreference } from "@/features/table/table-preferences";
+import { SHOW_REGULAR_JUG, type TableSkin, useTablePreference } from "@/features/table/table-preferences";
 import { useLoopsEnabled } from "@/motion";
 
 import { SceneBoundary } from "./scene-boundary";
@@ -44,7 +44,9 @@ export function TableScene({
   const awake = useLoopsEnabled();
   const reduced = useReduceMotion();
   const live = enabled && status === "ready";
-  const animate = live && awake && !reduced && !reconnecting;
+  // The jug is Regular's only moving prop. No hidden sips or wait for a victory toast.
+  const effects = skin !== "regular" || SHOW_REGULAR_JUG;
+  const animate = effects && live && awake && !reduced && !reconnecting;
   const stage = game.wordSubmission ? "final" : game.phase;
   // A restored hand starts at its live pose, even if the socket skipped a whole street.
   const playbackId = `${game.handId}:${reconnects}`;
@@ -87,9 +89,9 @@ export function TableScene({
                 raiseOpen={raiseOpen}
                 sittingOut={sittingOut}
                 skin={skin}
-                sound={skin === "regular" && sound}
+                sound={skin === "regular" && SHOW_REGULAR_JUG && sound}
                 stage={stage}
-                toast={toast || (reduced && won && stage === "payout")}
+                toast={toast || (effects && reduced && won && stage === "payout")}
                 width={width}
               />
             </Suspense>
