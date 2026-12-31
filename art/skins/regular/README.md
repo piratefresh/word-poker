@@ -2,7 +2,7 @@
 
 [Play a practice hand](practice.html) · [Watch Raise over the jug](review/wager.mp4) · [Portrait slam and sip](review/portrait-slam.mp4) · [Landscape slam and sip](review/gameplay-slam.mp4) · [Inspect the 3D skin](index.html) · [Fixed-camera sip sequence](review/offscreen.mp4) · [Storyboard](review/storyboard.png) · [First hit in detail](review/first-hit.png) · [First slam at 1× and ¼×](review/hammer.mp4) · [Game views](review/overview.png) · [2D and 3D](review/comparison.png) · [Jug sequence](review/jug.png) · [Watch the close-up](review/tankard.mp4) · [Blender](regular.blend) · [GLB](regular.glb)
 
-A green stitched mat on worn walnut, with a single oak beer jug. The handle faces right in both orientations. In portrait it extends over the stitching onto the wooden margin. In landscape the jug straddles the left edge of the felt, leaving the middle free for the pot and rack. Preflop starts clear. On the flop the jug comes in from above the outer edge of the table and slams down, throwing a little foam over the rim. At each of the next three stages the jug lifts clear of its damp ring, leaves the picture for a sip and comes back with less beer. Three sips empty the jug. Every strike lands upright in the same spot. The empty jug gives a short toast on a win. The game owns the pot and betting chips.
+A dark, moss-worn felt with a frayed edge on worn walnut, with a single oak beer jug. The handle faces right in both orientations. In portrait it extends over the stitching onto the wooden margin. In landscape the jug straddles the left edge of the felt, leaving the middle free for the pot and rack. Preflop starts clear. On the flop the jug comes in from above the outer edge of the table and slams down, throwing a little foam over the rim. At each of the next three stages the jug lifts clear of its damp ring, leaves the picture for a sip and comes back with less beer. Three sips empty the jug. Every strike lands upright in the same spot. The empty jug gives a short toast on a win. The game owns the pot and betting chips.
 
 | View | Full hand | Deal and flop | Drinking | Raise and win | Clean renders |
 | --- | --- | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ Advance `Hand` from the previous stop to the next when a street starts, then hol
 
 ## Validation
 
-The GLB is 2,655,324 bytes with 39,732 unique triangles and two packed 2048 × 2048 atlases. Both views draw 34,770 triangles in 17 calls. The Khronos glTF validator reported zero errors and zero warnings. A fresh Blender import read both cameras and packed textures.
+The GLB is 2,686,468 bytes with 39,437 unique triangles and two packed 2048 × 2048 atlases. Portrait draws 34,620 triangles and landscape 34,625, both in 17 calls. The Khronos glTF validator reported zero errors and zero warnings. A fresh Blender import read both cameras and packed textures.
 
 | View | Closest UI during play | Raise, excluding the overlay | Sitting out | Lowest Blinds contrast |
 | --- | ---: | ---: | ---: | ---: |

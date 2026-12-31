@@ -232,6 +232,7 @@ def build(scene, wide, assets):
     prop("Felt", t.cloth(), room)
     dark = Mesh(t.name + " • grounding", "Glass")
     t.seam_shadow(dark)
+    t.fringe(dark)
     prop("Contact", dark.finish(), room)
 
     # Put the grip over the outer stitching, away from the portrait seat.
