@@ -1,8 +1,8 @@
 {
   "asset": {
-    "bytes": 2655324,
-    "uniqueTriangles": 39732,
-    "sha256": "15c9a9831b521d08898446af17507c68bb33c94b1134c750103afea89cf9a168",
+    "bytes": 2686468,
+    "uniqueTriangles": 39437,
+    "sha256": "5711ade61e8ca680235af6c2be1bf3b289eb0107a2be910e1f97888b9f2e4f15",
     "clips": [
       "TallIdle",
       "TallHand",
@@ -18,7 +18,7 @@
     "opaqueBlindsPixels": 1727,
     "play": {
       "calls": 17,
-      "triangles": 34770,
+      "triangles": 34620,
       "offscreenFrames": [
         [
           0,
@@ -50,7 +50,7 @@
         ]
       ],
       "poses": 738,
-      "minBlindsContrast": 6.25,
+      "minBlindsContrast": 8.53,
       "minGapPt": 22.61,
       "details": {
         "Ring": {
@@ -121,7 +121,7 @@
     },
     "raise": {
       "calls": 17,
-      "triangles": 34770,
+      "triangles": 34620,
       "offscreenFrames": [
         [
           94,
@@ -149,7 +149,7 @@
         ]
       ],
       "poses": 566,
-      "minBlindsContrast": 6.25,
+      "minBlindsContrast": 8.53,
       "minGapPt": 23.31,
       "details": {
         "Tankard": {
@@ -213,7 +213,7 @@
     },
     "watch": {
       "calls": 17,
-      "triangles": 34770,
+      "triangles": 34620,
       "offscreenFrames": [
         [
           0,
@@ -245,7 +245,7 @@
         ]
       ],
       "poses": 638,
-      "minBlindsContrast": 6.25,
+      "minBlindsContrast": 8.53,
       "minGapPt": 9.9,
       "details": {
         "Ring": {
@@ -328,7 +328,7 @@
     "opaqueBlindsPixels": 1909,
     "play": {
       "calls": 17,
-      "triangles": 34770,
+      "triangles": 34625,
       "offscreenFrames": [
         [
           0,
@@ -360,7 +360,7 @@
         ]
       ],
       "poses": 738,
-      "minBlindsContrast": 6.52,
+      "minBlindsContrast": 8.64,
       "minGapPt": 27,
       "details": {
         "Ring": {
@@ -431,7 +431,7 @@
     },
     "raise": {
       "calls": 17,
-      "triangles": 34770,
+      "triangles": 34625,
       "offscreenFrames": [
         [
           92,
@@ -459,7 +459,7 @@
         ]
       ],
       "poses": 566,
-      "minBlindsContrast": 6.52,
+      "minBlindsContrast": 8.64,
       "minGapPt": 28.5,
       "details": {
         "Ring": {
@@ -531,7 +531,7 @@
     },
     "watch": {
       "calls": 17,
-      "triangles": 34770,
+      "triangles": 34625,
       "offscreenFrames": [
         [
           0,
@@ -563,7 +563,7 @@
         ]
       ],
       "poses": 638,
-      "minBlindsContrast": 6.52,
+      "minBlindsContrast": 8.64,
       "minGapPt": 27,
       "details": {
         "Ring": {
