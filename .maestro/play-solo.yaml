@@ -1,0 +1,54 @@
+# Follow an unpinned deal from the real menu. The seeded offline-hand flow covers betting and payout.
+url: "${typeof WEB_URL === 'undefined' ? 'http://localhost:8081' : WEB_URL}"
+name: Play Solo — reverse from setup and deal into the live rack
+tags:
+  - web
+  - home
+  - offline
+---
+- runFlow: sign-in.yaml
+- tapOn:
+    id: "home-slab-solo"
+- extendedWaitUntil:
+    visible:
+      id: "home-slab-offline"
+    timeout: 10000
+- tapOn:
+    id: "home-slab-offline"
+- extendedWaitUntil:
+    visible:
+      id: "offline-wild"
+    timeout: 10000
+- tapOn:
+    id: "offline-wild"
+- tapOn:
+    id: "offline-close"
+- extendedWaitUntil:
+    visible:
+      id: "home-slab-offline"
+    timeout: 10000
+- assertNotVisible:
+    id: "word-builder-strip"
+- tapOn:
+    id: "home-slab-offline"
+- extendedWaitUntil:
+    visible:
+      id: "offline-normal"
+    timeout: 10000
+- tapOn:
+    id: "offline-normal"
+- tapOn:
+    id: "offline-chips-1000"
+- tapOn:
+    id: "offline-chips-reset"
+- tapOn:
+    id: "offline-deal"
+- extendedWaitUntil:
+    visible:
+      id: "word-builder-strip"
+    timeout: 90000
+- assertVisible:
+    id: "word-builder-tile-.*"
+- assertNotVisible:
+    id: "offline-deal"
+- assertVisible: "PREFLOP( [1-5]/5)?"

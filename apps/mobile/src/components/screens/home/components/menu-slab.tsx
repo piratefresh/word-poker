@@ -6,7 +6,7 @@
  * The artwork is decoration: only the board's upright steps answer a touch.
  */
 
-import { useState } from "react";
+import { type Ref, useState } from "react";
 import { Pressable, StyleSheet, Text, View, type TextStyle } from "react-native";
 import Svg, { Defs, G, LinearGradient, Path, Stop } from "react-native-svg";
 
@@ -16,7 +16,8 @@ import { menuFeedback } from "@/lib/ui/menu-feedback";
 import { webTestID } from "@/lib/ui/web-id";
 
 export interface MenuSlabProps {
-  board: Board;
+  board: Board<string>;
+  ref?: Ref<View>;
   /** Where the stack's own box starts in the window; the board's points are window pixels. */
   top: number;
   label: string;
@@ -40,14 +41,15 @@ const TONES = {
 /** Room around a board's touch box for its shadow and slanted corners. */
 const BLEED = 24;
 
-export function MenuSlab({ board, top, label, letter, disabled, onPress, testID }: MenuSlabProps) {
+export function MenuSlab({ ref, board, top, label, letter, disabled, onPress, testID }: MenuSlabProps) {
   const [hovered, setHovered] = useState(false);
   const { box, key } = board;
-  const tone = TONES[disabled ? "disabled" : key === "online" ? "gold" : "purple"];
+  const tone = TONES[disabled ? "disabled" : key === "online" || key === "story" ? "gold" : "purple"];
   const canvas = { width: box.width + BLEED * 2, height: box.height + BLEED * 2 };
 
   return (
     <Pressable
+      ref={ref}
       accessibilityLabel={label}
       accessibilityHint={disabled}
       accessibilityRole="button"
@@ -110,7 +112,7 @@ export function MenuSlab({ board, top, label, letter, disabled, onPress, testID 
                 box={box}
                 sink={sink}
                 note={disabled}
-                style={{ color: tone.ink }}
+                style={{ color: tone.ink, textAlign: key === "story" || key === "offline" || key === "replay" ? "center" : "left" }}
               >
                 {label.toUpperCase()}
               </WallText>

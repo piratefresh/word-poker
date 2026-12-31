@@ -13,11 +13,17 @@ const PASSIVE = { pointerEvents: "none" } as const;
 /** The laid-out size: the measured one would take in whatever transform the scene is under. */
 const RESIZE = { offsetSize: true } as const;
 
-export function SceneCanvas({ width, height, ...props }: SceneCanvasProps) {
+export function SceneCanvas({ width, height, opaque, ...props }: SceneCanvasProps) {
   return (
     <View style={{ height, width }}>
       {/* Fiber's wrapper sets `pointer-events: auto`, which would undo the scene's `none`. */}
-      <Canvas dpr={[1, 2]} resize={RESIZE} style={PASSIVE} {...props} />
+      <Canvas
+        gl={opaque ? { alpha: false } : undefined}
+        dpr={[1, 2]}
+        resize={RESIZE}
+        style={PASSIVE}
+        {...props}
+      />
     </View>
   );
 }

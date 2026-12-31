@@ -4,6 +4,7 @@ import { homeStreet } from "./street-art";
 import { StreetScene } from "./street-scene";
 
 // The setup file stubs the scene out of every other suite; this one tests it.
+jest.mock("@/components/screens/game/backdrop/use-scene-available",()=>({ useSceneAvailable:()=>true }));
 jest.unmock("./street-scene");
 // Jest cannot run a dynamic `import()`, so `lazy` hands over the mocked canvas directly.
 jest.mock("react", () => ({

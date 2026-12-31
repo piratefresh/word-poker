@@ -35,7 +35,7 @@ export function saveOfflineSkin(skin: TableSkin) {
   }
 }
 
-type Preference = "table-3d" | "jug-sounds";
+type Preference = "table-3d" | "jug-sounds" | "solo-sounds";
 const session: Partial<Record<Preference, boolean>> = {};
 
 /** Local to the device. The table reads the switches when the player sits down. */

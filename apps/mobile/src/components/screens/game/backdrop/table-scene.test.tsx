@@ -5,6 +5,7 @@ import { View } from "react-native";
 import type TableCanvas from "./table-canvas";
 import { TableScene } from "./table-scene";
 
+jest.mock("@/components/screens/game/backdrop/use-scene-available",()=>({ useSceneAvailable:()=>true }));
 jest.unmock("./table-scene");
 // The native canvas runs in a second React root. Drive its readiness and loss callbacks here.
 jest.mock("react", () => ({

@@ -12,6 +12,8 @@ export interface ParlorNavProps {
   onBack: () => void;
   me?: string | null;
   title?: string;
+  /** At the Solo table the speaker switch takes the avatar's place. */
+  sound?: ReactElement;
   readout?: string;
   level?: number | null;
   coins?: number | null;
@@ -21,51 +23,126 @@ export interface ParlorNavProps {
   gained?: number | null;
 }
 
-export function ParlorNav({ onBack, me, title = "ONLINE", readout, level, coins, guest = false, gained = null }: ParlorNavProps): ReactElement {
+export function ParlorNav({
+  onBack,
+  me,
+  sound,
+  title = "ONLINE",
+  readout,
+  level,
+  coins,
+  guest = false,
+  gained = null,
+}: ParlorNavProps): ReactElement {
   const name = me?.trim();
   const initial = name === undefined || name.length === 0 ? null : Array.from(name)[0]?.toUpperCase();
 
   const zoom = useScreenZoom();
+  const balanceText = sound
+    ? {
+        maxFontSizeMultiplier: 1.2,
+        adjustsFontSizeToFit: true,
+        numberOfLines: 1,
+        style: [styles.walletText, styles.soloAmount],
+      }
+    : { style: styles.walletText };
 
   return (
-    <View style={[styles.nav, zoom]}>
-      <View style={styles.left}>
+    <View style={[styles.nav, sound && styles.soloNav, zoom]}>
+      <View style={[styles.left, sound && styles.soloLeft]}>
         <Pressable
           accessibilityLabel="Back"
           accessibilityRole="button"
-          hitSlop={layout.hitSlop}
+          hitSlop={sound ? undefined : layout.hitSlop}
           onPress={onBack}
-          style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.back, sound && styles.soloBack, pressed && styles.pressed]}
           testID="parlor-back"
         >
           <Svg height={13} viewBox="0 0 9 13" width={9}>
-            <Path d="M7 1L2 6.5L7 12" fill="none" stroke={nightLobby.gold.light} strokeLinecap="round" strokeWidth={1.8} />
+            <Path
+              d="M7 1L2 6.5L7 12"
+              fill="none"
+              stroke={nightLobby.gold.light}
+              strokeLinecap="round"
+              strokeWidth={1.8}
+            />
           </Svg>
         </Pressable>
-        <View accessible accessibilityLabel={initial === null ? "Signed out" : `Signed in as ${name}`} accessibilityRole="image" style={styles.avatar} testID="parlor-avatar">
-          <Text style={styles.initial}>{initial ?? "·"}</Text>
-        </View>
-        <View style={styles.titleBlock}>
-          <Text style={styles.title}>{title}</Text>
-          {readout ? <Text numberOfLines={1} style={styles.readout}>{readout}</Text> : null}
-        </View>
+        {sound ?? (
+          <View
+            accessible
+            accessibilityLabel={initial === null ? "Signed out" : `Signed in as ${name}`}
+            accessibilityRole="image"
+            style={styles.avatar}
+            testID="parlor-avatar"
+          >
+            <Text style={styles.initial}>{initial ?? "·"}</Text>
+          </View>
+        )}
+        {sound ? null : (
+          <View style={styles.titleBlock}>
+            <Text style={styles.title}>{title}</Text>
+            {readout ? (
+              <Text numberOfLines={1} style={styles.readout}>
+                {readout}
+              </Text>
+            ) : null}
+          </View>
+        )}
       </View>
+      {sound ? (
+        <View pointerEvents="none" style={styles.soloTitle}>
+          <Text
+            accessibilityRole="header"
+            accessibilityLabel={name ? `${title}, ${name}` : title}
+            maxFontSizeMultiplier={1.2}
+            style={styles.soloText}
+          >
+            {title}
+          </Text>
+          {level == null ? null : (
+            <Text
+              maxFontSizeMultiplier={1.2}
+              accessibilityLabel={`Level ${level}`}
+              style={styles.soloLevel}
+              testID="lobby-level"
+            >
+              LV {level}
+            </Text>
+          )}
+        </View>
+      ) : null}
 
       {level == null && coins == null && !guest ? null : (
-        <View style={styles.stats}>
-          {level == null ? null : (
-            <View accessibilityLabel={`Level ${level}`} accessibilityRole="text" style={styles.level} testID="lobby-level">
+        <View style={[styles.stats, sound && styles.soloStats]}>
+          {sound || level == null ? null : (
+            <View
+              accessibilityLabel={`Level ${level}`}
+              accessibilityRole="text"
+              style={styles.level}
+              testID="lobby-level"
+            >
               <Text style={styles.levelText}>LV {level}</Text>
             </View>
           )}
           {guest ? (
-            <View accessibilityLabel="Playing as a guest" accessibilityRole="text" style={styles.wallet} testID="lobby-wallet">
-              <Text style={styles.walletText}>GUEST</Text>
+            <View
+              accessibilityLabel="Playing as a guest"
+              accessibilityRole="text"
+              style={[styles.wallet, sound && styles.soloAmount]}
+              testID="lobby-wallet"
+            >
+              <Text {...balanceText}>GUEST</Text>
             </View>
           ) : coins == null ? null : (
-            <View accessibilityLabel={`Wallet, ${formatCoins(coins)} coins`} accessibilityRole="text" style={styles.wallet} testID="lobby-wallet">
+            <View
+              accessibilityLabel={`Wallet, ${formatCoins(coins)} coins`}
+              accessibilityRole="text"
+              style={[styles.wallet, sound && styles.soloAmount]}
+              testID="lobby-wallet"
+            >
               <View style={styles.coin} />
-              <Text style={styles.walletText}>{formatCoins(coins)}</Text>
+              <Text {...balanceText}>{formatCoins(coins)}</Text>
               {gained === null ? null : (
                 <View style={styles.gained} testID="lobby-wallet-gained">
                   <Text style={styles.gainedText}>+{formatCoins(gained)}</Text>
@@ -80,6 +157,14 @@ export function ParlorNav({ onBack, me, title = "ONLINE", readout, level, coins,
 }
 
 const styles = StyleSheet.create({
+  soloNav: { paddingBottom: 0, paddingHorizontal: 12 },
+  soloStats: { maxWidth: "36%" },
+  soloAmount: { flexShrink: 1 },
+  soloLeft: { gap: 0 },
+  soloBack: { width: 44, height: 44, borderColor: "#f0bd5a" },
+  soloTitle: { position: "absolute", left: "33%", width: "34%", alignItems: "center" },
+  soloText: { color: "#fff3cf", fontFamily: fonts.arcade, fontSize: 29, lineHeight: 31, letterSpacing: 0.7 },
+  soloLevel: { color: "#ffd877", fontFamily: fonts.arcade, fontSize: 12, lineHeight: 14 },
   nav: {
     alignItems: "center",
     flexDirection: "row",

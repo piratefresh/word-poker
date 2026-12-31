@@ -20,6 +20,9 @@ type TabLayoutProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["layout
 const AppTabsNavRack = ({ state, descriptors, navigation }: Omit<TabLayoutProps, "children">) => {
   const emit = navigation.emit as Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0]["navigation"]["emit"];
   const currentName = state.routes[state.index].name;
+  const options = descriptors[state.routes[state.index].key].options;
+  const bar = StyleSheet.flatten(options.tabBarStyle);
+  if (bar && "display" in bar && bar.display === "none") return null;
   const active = currentName === "index" ? "home" : currentName === "friends" || currentName === "history" || currentName === "store" ? currentName : null;
   const friends = state.routes.find((route) => route.name === "friends");
   const friendsBadge = friends === undefined ? undefined : descriptors[friends.key].options.tabBarBadge;

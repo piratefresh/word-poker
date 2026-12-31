@@ -1,5 +1,5 @@
 import {
-  Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useState, useSyncExternalStore,
+  lazy, type ReactNode, Suspense, useCallback, useEffect, useState,
 } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -7,10 +7,11 @@ import { useReduceMotion } from "@/components/hud/use-reduce-motion";
 import { type TableSkin, useTablePreference } from "@/features/table/table-preferences";
 import { useLoopsEnabled } from "@/motion";
 
+import { SceneBoundary } from "./scene-boundary";
+import { useSceneAvailable } from "./use-scene-available";
 import type { GameScreenState } from "../game-types";
 
 const TableCanvas = lazy(() => import("./table-canvas"));
-const subscribeNever = () => () => {};
 
 export interface TableAppearance {
   skin?: TableSkin;
@@ -36,7 +37,7 @@ export function TableScene({
 }: TableSceneProps) {
   const [enabled] = useTablePreference("table-3d");
   const [sound] = useTablePreference("jug-sounds");
-  const client = useSyncExternalStore(subscribeNever, () => true, () => false);
+  const available = useSceneAvailable();
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const onReady = useCallback(() => setStatus("ready"), []);
   const onFail = useCallback(() => setStatus("failed"), []);
@@ -73,7 +74,7 @@ export function TableScene({
         style={[StyleSheet.absoluteFill, styles.passive]}
         testID={`table-scene-${enabled ? status : "flat"}`}
       >
-        {client && enabled && status !== "failed" ? (
+        {available && enabled && status !== "failed" ? (
           <SceneBoundary onFail={onFail}>
             <Suspense fallback={null}>
               <TableCanvas
@@ -99,23 +100,6 @@ export function TableScene({
       {toast ? null : winOverlay}
     </>
   );
-}
-
-class SceneBoundary extends Component<{ children: ReactNode; onFail: () => void }, { failed: boolean }> {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  componentDidCatch(error: unknown) {
-    console.warn("Using the 2D table because the 3D scene failed.", error);
-    this.props.onFail();
-  }
-
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
 }
 
 const styles = StyleSheet.create({

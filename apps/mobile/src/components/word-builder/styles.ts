@@ -11,10 +11,9 @@ import {
   type,
 } from "@/constants/theme";
 
-import { HOLDER } from "./rack-holder-box";
+import { HOLDER, STRIP_DROP } from "./rack-holder-box";
 
-/** The word plate's height, and the strike line's colour when the word will not count. */
-
+/** Strike line colour when the word will not count. */
 const REFUSED_STRIKE = "#ffb4a0";
 
 /**
@@ -25,7 +24,7 @@ const REFUSED_STRIKE = "#ffb4a0";
  */
 export const styles = StyleSheet.create({
   // A step lower: the rack rides closer to the action row.
-  stripTight: { top: 6 },
+  stripTight: { top: STRIP_DROP },
   lettersLabel: {
     ...type.label,
     color: colors.textFaint,
@@ -188,7 +187,7 @@ export const styles = StyleSheet.create({
   // row's overlap, so the whole hand lies on the felt.
   tray: {
     alignSelf: "stretch",
-    marginHorizontal: 24,
+    marginHorizontal: spacing.xxl,
     paddingBottom: 0,
     paddingTop: spacing.xs,
   },

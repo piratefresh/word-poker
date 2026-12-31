@@ -36,133 +36,15 @@ import {
   type TileSide,
   type TileSize,
 } from "@/components/game";
-import {
-  isCompactWindow,
-  screenScale,
-} from "@/components/screens/game/screen-scale";
-import { colors, glow, layout, spacing } from "@/constants/theme";
+import { colors, glow } from "@/constants/theme";
 import { webTestID } from "@/lib/ui/web-id";
 
 import { haptic } from "./haptics";
+import { handRow, RACK, rackFor, rowWidth, stepFor, WORD_PLACES, type RackGeometry } from "./rack-geometry";
 import { RackHolder } from "./rack-holder";
 import { styles } from "./styles";
 
-/** The widest gap the places take between them: a short hand sits at this and stays tight. */
-const MAX_GAP = 10;
-
-/** The bite taken at either end of the rack, so the hand does not run into the edge of the table. */
-export const RACK_INSET = 8;
-
-/** A choice tile's chips, under it: the caption they print and the padding they wear it in. */
-const FACE_HEIGHT = 46;
-
-/**
- * A tile in the strip stays where the seat left it: the word is the tiles it has selected, read
- * left to right, so a tap toggles a tile in or out of the word without moving it and a drag is
- * only ever an order. The strip's grid is taken from the tile it draws — a place is one tile
- * plus the gap that separates it from the next, laid out from the strip's start — so the tile's
- * own metrics are what the places and the drag are measured in.
- */
-export interface RackGeometry {
-  /** The tile the rack draws: `medium`, grown by `scale` on a tablet or desktop window. */
-  readonly size: TileSize;
-  /** The screen scale the tile is grown by; 1 on a phone. */
-  readonly scale: number;
-  readonly itemWidth: number;
-  /** The tile's own height, without the choice faces under it. */
-  readonly itemHeight: number;
-  /** How far apart two places sit on a rack with room to spare: the tile and `MAX_GAP`. */
-  readonly maxStep: number;
-  /**
-   * The closest two places may come. A narrow phone gives up the gap first and then some of the
-   * tile itself, so the end tiles overlap the way a hand held in one does — the hand stays on
-   * screen and stays tappable rather than running off the edge of the table.
-   */
-  readonly minStep: number;
-  /**
-   * The strip's row height: a tile and, under a choice tile, its two faces. Every tile is laid
-   * out absolutely inside the row, so the row is the one place the height is set.
-   */
-  readonly height: number;
-}
-
-function rackGeometry(size: TileSize, scale = 1): RackGeometry {
-  const tile = scaleTileMetrics(size, scale);
-  return {
-    size,
-    scale,
-    itemWidth: tile.width,
-    itemHeight: tile.height,
-    maxStep: tile.width + MAX_GAP,
-    minStep: Math.round(tile.width * 0.72),
-    height: tile.height + spacing.xs + FACE_HEIGHT * scale,
-  };
-}
-
-
-/** The rack for a phone: the medium tile, drawn as it always was. */
-export const RACK = {
-  phone: rackGeometry("medium"),
-  /** An iPhone SE-class window: the small tile, which frees height for the table. */
-  compact: rackGeometry("small"),
-  /** A phone on its side: the medium tile, matching the felt's own community tiles; the step
-   *  tightens on its own (`stepFor`) if seven of them outrun the tray's width. */
-  landscape: rackGeometry("medium"),
-  /** An SE on its side: seven tiles, the shuffle, the check and the betting row share 627
-   *  points, so the tile gives up four to fit the row (mock 3a). */
-  landscapeCompact: rackGeometry("medium", 40 / 44),
-  /** An 11 / XR-class width on its side: 48 (mock 4b). */
-  landscapeWide: rackGeometry("medium", 48 / 44),
-  /** A Pro Max-class width on its side: the tile grows to 50. */
-  landscapeLarge: rackGeometry("medium", 50 / 44),
-} as const;
-
-/** A phone on its side picks its tile by width, the row's scarce side: below each, the next. */
-const LANDSCAPE_TILE_WIDTHS = [
-  [700, RACK.landscapeCompact],
-  [860, RACK.landscape],
-  [920, RACK.landscapeWide],
-] as const;
-
-/**
- * The rack for a window: the medium tile grown by the window's screen scale, so the tiles keep
- * pace with the banner, the seats and the action row. Its shorter side decides, so a phone —
- * upright or on its side — gets the phone rack itself.
- */
-export function rackFor(
-  window: {
-    width: number;
-    height: number;
-  },
-): RackGeometry {
-  const scale = screenScale(window);
-  if (scale !== 1) return rackGeometry("medium", scale);
-  if (window.width > window.height && window.height < layout.wideShortSide) {
-    const step = LANDSCAPE_TILE_WIDTHS.find(([below]) => window.width < below);
-    return step?.[1] ?? RACK.landscapeLarge;
-  }
-  return isCompactWindow(window) ? RACK.compact : RACK.phone;
-}
-
-/**
- * How far apart two places sit, given the room the rack was drawn in: the hand spreads into the
- * room it has — up to the tile and `MAX_GAP` — and closes back up when the room runs short,
- * giving up the gap first and then some of the tile itself. Nothing measured yet, or a lone
- * tile, lays out at the full step.
- */
-export function stepFor(
-  count: number,
-  room: number,
-  rack: RackGeometry,
-): number {
-  if (count < 2 || room <= 0) return rack.maxStep;
-  const spread = (room - RACK_INSET * 2 - rack.itemWidth) / (count - 1);
-  return Math.max(rack.minStep, Math.min(rack.maxStep, spread));
-}
-
-/** The width the places span: one tile, and a step for each of the rest. */
-const rowWidth = (count: number, step: number, rack: RackGeometry): number =>
-  count === 0 ? 0 : rack.itemWidth + (count - 1) * step;
+export { RACK, RACK_INSET, rackFor, stepFor, type RackGeometry } from "./rack-geometry";
 
 /**
  * How far the pointer travels before a press becomes a drag: a few pixels, the way dnd-kit's
@@ -487,11 +369,12 @@ export function TileStrip({
     [strip, held, picking, flip, flipped],
   );
 
-  const rack = rackFor(useWindowDimensions());
+  const window = useWindowDimensions();
+  const rack = rackFor(window);
   // A hand never holds more than the places (§7's seven), but cap the empties at 0 rather than
   // trust it: a negative count would draw nothing and shift every step.
   const laidOut = Math.max(places, data.length);
-  const step = stepFor(laidOut, room, rack);
+  const step = !room && laidOut === WORD_PLACES ? handRow(window, rack).step : stepFor(laidOut, room, rack);
 
   return (
     <View
@@ -513,22 +396,7 @@ export function TileStrip({
           { height: rack.height, width: rowWidth(laidOut, step, rack) },
         ]}
       >
-        {laidOut > 0 ? (
-          <RackHolder
-            tileHeight={rack.itemHeight}
-            width={rowWidth(laidOut, step, rack)}
-          />
-        ) : null}
-        {/* Every place has its card slot, drawn under the tiles, so a lifted tile shows it. */}
-        {Array.from({ length: laidOut }, (_, index) => (
-          <EmptyPlace
-            key={`empty-${index}`}
-            left={index * step}
-            rack={rack}
-            step={step}
-            testID={`word-builder-place-${index}`}
-          />
-        ))}
+        <RackPlaces rack={rack} step={step} count={laidOut} />
         {sortable && !picking ? (
           /*
             The strip seeds its places once, from the order it is first handed, so the live
@@ -582,6 +450,25 @@ export function TileStrip({
         )}
       </View>
     </View>
+  );
+}
+
+/** The wood and the empty places under the hand, including the dealer's first arrival. */
+export function RackPlaces({ rack, step, count }: StripGeometry & { count: number }) {
+  if (!count) return null;
+  return (
+    <>
+      <RackHolder tileHeight={rack.itemHeight} width={rowWidth(count, step, rack)} />
+      {Array.from({ length: count }, (_, index) => (
+        <EmptyPlace
+          key={index}
+          left={index * step}
+          rack={rack}
+          step={step}
+          testID={`word-builder-place-${index}`}
+        />
+      ))}
+    </>
   );
 }
 

@@ -14,14 +14,24 @@ import { useEffect, useState } from "react";
 
 import { loadDictionary, type Dictionary } from "@wordpoker/game-rules";
 
+let ready: Dictionary | null = null;
+
+/** Start the existing cached load while the dealer still has the tile. */
+export function prepareDictionary() {
+  return loadDictionary().then((loaded) => {
+    ready = loaded;
+    return loaded;
+  });
+}
+
 /** The shipped dictionary, or `null` until it has loaded. */
 export function useDictionary(): Dictionary | null {
-  const [dictionary, setDictionary] = useState<Dictionary | null>(null);
+  const [dictionary, setDictionary] = useState<Dictionary | null>(ready);
 
   useEffect(() => {
     let live = true;
 
-    void loadDictionary().then((loaded) => {
+    void prepareDictionary().then((loaded) => {
       // A screen that unmounts while the list is loading must not set state on the way out.
       if (live) {
         setDictionary(loaded);

@@ -6,7 +6,6 @@ import type {
   WordScore,
 } from "@wordpoker/contracts";
 import { WORD_CHECKS_PER_HAND } from "@wordpoker/contracts";
-import { COMMUNITY_TILE_COUNT, PRIVATE_TILES_PER_PLAYER } from "@wordpoker/game-rules";
 import type { JSX, ReactNode } from "react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
@@ -27,7 +26,6 @@ import { DraftPlate } from "./draft-line";
 import {
   inStripOrder,
   RACK_INSET,
-  rackFor,
   sameDraft,
   shuffleUnheld,
   TileStrip,
@@ -36,6 +34,7 @@ import {
   type StripGeometry,
   type SwapFlip,
 } from "./strip";
+import { handRow, WORD_PLACES } from "./rack-geometry";
 import { HOLDER } from "./rack-holder-box";
 import { RackPill } from "./rack-pill";
 import { styles } from "./styles";
@@ -350,8 +349,7 @@ export function WordHand({
   // the room for seven tiles 5 apart rather than the row's width; its end insets hang outside.
   const window = useWindowDimensions();
   const landscape = window.width > window.height;
-  const { itemWidth: tile, itemHeight } = rackFor(window);
-  const rowWidth = WORD_PLACES * tile + (WORD_PLACES - 1) * LANDSCAPE_TILE_GAP;
+  const { rack: { itemHeight }, span: rowWidth } = handRow(window);
   // On its side the strip is the one thing centred in the row: the controls hang at the left edge.
   // The draft's plate runs the rail's length, with the word and its value centred in it.
   const railWidth = rowWidth + 2 * HOLDER.side;
@@ -582,10 +580,6 @@ function BlankKeyboard({ entry }: { entry: StripEntry }): JSX.Element {
 
 /** What a rack holding an unnamed blank says. */
 const BLANK_HINT = "Tap ? to choose its letter";
-/** The tiles a seat can play: its private tiles and the whole board (§7). */
-const WORD_PLACES = PRIVATE_TILES_PER_PLAYER + COMMUNITY_TILE_COUNT;
-/** The gap between tiles on a phone on its side. */
-const LANDSCAPE_TILE_GAP = 5;
 
 /**
  * The draft as the seat reads it, beside the tray's label: the letters the strip spells, what §7

@@ -213,7 +213,7 @@ function faceValue(tile: TileData, face: string): number {
  * What the face shows as the tile's value: the one value of a single letter, and a choice
  * tile's separate values only when its faces disagree — A/E showing `1`, a Q/K showing `10/5`.
  */
-function facePoints(tile: TileData): readonly number[] {
+export function facePoints(tile: TileData): readonly number[] {
   if ("alternativeLetter" in tile && tile.alternativePoints !== tile.points) {
     return [tile.points, tile.alternativePoints];
   }
