@@ -23,7 +23,6 @@ export function PillButton({ label, tone, testID, disabled, ...props }: Omit<Pre
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
-      hitSlop={6}
       id={webTestID(testID)}
       testID={testID}
       style={({ pressed }) => [styles.pill, TONES[tone].box, (pressed || disabled) && styles.dim]}
@@ -35,7 +34,7 @@ export function PillButton({ label, tone, testID, disabled, ...props }: Omit<Pre
 }
 
 const styles = StyleSheet.create({
-  pill: { height: 34, minWidth: 64, paddingHorizontal: 12, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  pill: { minHeight: 44, minWidth: 64, paddingHorizontal: 10, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   label: { fontFamily: fonts.rubikSemiBold, fontSize: 13 },
   dim: { opacity: 0.7 },
 });
