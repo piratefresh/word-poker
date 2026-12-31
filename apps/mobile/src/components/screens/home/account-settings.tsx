@@ -23,7 +23,7 @@ import { Field, paper } from "@/components/screens/auth/auth-shell";
 import { BadgeMedal } from "@/components/screens/story/components/chapter-map/badge-medal";
 import { storyBadges } from "@/features/story/story-badges";
 import { useStoryProgress } from "@/features/story/story-progress";
-import { useTablePreference } from "@/features/table/table-preferences";
+import { SHOW_REGULAR_JUG, useTablePreference } from "@/features/table/table-preferences";
 import { privacyOptionsRequired, showPrivacyOptions } from "@/lib/ads/rewarded-ad";
 import { pickAvatarPhoto, removeAvatar, uploadAvatar } from "@/lib/avatar/avatar-client";
 import { webOrigin } from "@/lib/navigation/invite-link";
@@ -341,19 +341,21 @@ export function AccountSettings({ onDismiss }: { onDismiss: () => void }) {
                   />
                 }
               />
-              <Row
-                title="Jug sounds"
-                caption={table3D ? "Sips and knocks on the wood" : "Available with the 3D table"}
-                end={
-                  <CardSwitch
-                    disabled={!table3D}
-                    label="Jug sounds"
-                    onChange={(on) => { setJugSounds(on); flash("SAVED"); }}
-                    testID="jug-sounds"
-                    value={table3D && jugSounds}
-                  />
-                }
-              />
+              {SHOW_REGULAR_JUG ? (
+                <Row
+                  title="Jug sounds"
+                  caption={table3D ? "Sips and knocks on the wood" : "Available with the 3D table"}
+                  end={
+                    <CardSwitch
+                      disabled={!table3D}
+                      label="Jug sounds"
+                      onChange={(on) => { setJugSounds(on); flash("SAVED"); }}
+                      testID="jug-sounds"
+                      value={table3D && jugSounds}
+                    />
+                  }
+                />
+              ) : null}
             </Panel>
           </View>
 

@@ -4,6 +4,8 @@ import { Pressable, StyleSheet, Text, useWindowDimensions } from "react-native";
 import { colors, fonts, opacity } from "@/constants/theme";
 import { webTestID } from "@/lib/ui/web-id";
 
+import { PILL_HEIGHT } from "./rack-holder-box";
+
 /**
  * The rack's word controls (shuffle, check): a dark wood pill with an amber rim and bright
  * lettering, so it reads as a button on the felt; dimmed when it cannot act.
@@ -31,7 +33,7 @@ export function RackPill({
   const window = useWindowDimensions();
   // On its side the pills share a row with the rack and the bet buttons, so they run small.
   const landscape = window.width > window.height;
-  const size = height ?? (landscape ? 28 : 30 * scale);
+  const size = height ?? (landscape ? 28 : PILL_HEIGHT * scale);
   return (
     <Pressable
       accessibilityLabel={accessibilityLabel}

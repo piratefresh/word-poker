@@ -33,8 +33,10 @@ export interface Pose {
   scaleX: number;
   scaleY: number;
 }
-export interface Board {
-  key: BoardKey;
+export type SoloBoard = "story" | "offline" | "slot-speller" | "replay";
+
+export interface Board<K extends string = BoardKey> {
+  key: K;
   /** The control's box, around its steps. */
   box: Box;
   /** What answers a touch: upright steps that never overlap another board's. */
@@ -154,6 +156,26 @@ export function homeBoards(street: HomeStreet, rackTop: number, tutorialDone: bo
   const metre = 1 / perMetre;
   const local = multiply(wall, [[metre, 0, wallX - (w / 2) * metre], [0, -metre, wallY + (total / 2) * metre], [0, 0, 1]]);
   const at = (x: number, y: number) => apply(local, x, y);
+  // The rails hook over the parapet and carry the whole stack.
+  const hook = Math.min(-4, (wallY - ROOF) * perMetre + total / 2 - 4);
+  return boardStack(rows, heights, gap, k, w, total, hook, at);
+}
+
+/** The same boards hang almost level inside the club, clear of the dealer's reach. */
+export function soloBoards(width: number, left: number, top: number, speller: boolean) {
+  const rows: SoloBoard[][] = [["story"], ["offline"], ["replay"]];
+  if (speller) rows.splice(2, 0, ["slot-speller"]);
+  const k = width / 188;
+  const heights = rows.map((_, i) => (i ? 48 : 58) * k);
+  const gap = Math.max(10 * k, 46 - heights[1]);
+  const total = heights.reduce((sum, h) => sum + h + gap, -gap);
+  return boardStack(rows, heights, gap, k, width, total, -top - 12, (x, y) => [left + x, top + y - x * 0.025]);
+}
+
+function boardStack<K extends BoardKey | SoloBoard>(
+  rows: K[][], heights: number[], gap: number, k: number, w: number, total: number,
+  hook: number, at: (x: number, y: number) => Point,
+) {
   const path = (points: Point[]) => `M${points.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join("L")}Z`;
 
   const pose = (x: number, y: number, wide: number, size: number): Pose => {
@@ -189,9 +211,9 @@ export function homeBoards(street: HomeStreet, rackTop: number, tutorialDone: bo
     const across = (w - (row.length - 1) * gap) / row.length;
     const y0 = y;
     y += h + gap;
-    return row.map((key, column): Board => {
+    return row.map((key, column): Board<K> => {
       const x0 = column * (across + gap);
-      const main = key === "online";
+      const main = key === "online" || key === "story";
       const half = row.length > 1;
       const lip = LIP * k;
       const face = h - lip;
@@ -239,15 +261,18 @@ export function homeBoards(street: HomeStreet, rackTop: number, tutorialDone: bo
         tile: tile(0),
         tileLip: tile(3 * k),
         letter: pose(x0 + pad + tileW / 2, tileTop + tileH / 2, tileW, letterSize),
-        label: pose(x0 + textLeft + textWidth / 2, y0 + face / 2, textWidth, labelSize),
+        label: pose(
+          x0 + textLeft + textWidth / 2,
+          y0 + face / 2,
+          textWidth,
+          key === "story" ? 30 * k : key === "offline" || key === "replay" ? 24 * k : labelSize,
+        ),
         sink: 4 * k,
         k,
       };
     });
   });
 
-  // The rails hook over the parapet and carry the whole stack.
-  const hook = Math.min(-4, (wallY - ROOF) * perMetre + total / 2 - 4);
   const rail = (start: number) => {
     const strip = (a: number, b: number) =>
       path([at(start + a * k, hook), at(start + b * k, hook), at(start + b * k, total + 6 * k), at(start + a * k, total + 6 * k)]);

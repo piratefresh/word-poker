@@ -2,26 +2,23 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSegments } from "expo-router";
 import {
-  Component,
   lazy,
-  type ReactNode,
   Suspense,
   useCallback,
   useEffect,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { useReduceMotion } from "@/components/hud/use-reduce-motion";
 import { useLoopsEnabled } from "@/motion";
 
+import { SceneBoundary } from "@/components/screens/game/backdrop/scene-boundary";
+import { useSceneAvailable } from "@/components/screens/game/backdrop/use-scene-available";
 import { SKY, type HomeStreet } from "./street-art";
 
 /** Lazy, so three stays out of the first bundle and off the server. */
 const StreetCanvas = lazy(() => import("./street-canvas"));
-
-const subscribeNever = () => () => {};
 
 export interface StreetSceneProps {
   street: HomeStreet;
@@ -46,9 +43,9 @@ export interface StreetSceneProps {
  */
 export function StreetScene(props: StreetSceneProps) {
   // The server renders the still: there is no GL there.
-  const onClient = useSyncExternalStore(subscribeNever, () => true, () => false);
+  const available = useSceneAvailable();
   const inTabs = useSegments()[0] === "(tabs)";
-  const live = !useReduceMotion() && onClient && inTabs;
+  const live = !useReduceMotion() && available && inTabs;
   return (
     <View
       accessibilityElementsHidden
@@ -91,7 +88,7 @@ function LiveStreet({ street, width, height, covered, storeOpen = false, enterin
       style={[StyleSheet.absoluteFill, { opacity: ready ? 1 : 0 }]}
       testID={`home-street-${ready ? "live" : "loading"}`}
     >
-      <StreetBoundary onFail={onFail}>
+      <SceneBoundary onFail={onFail}>
         <Suspense fallback={null}>
           <StreetCanvas
             awake={awake}
@@ -105,26 +102,9 @@ function LiveStreet({ street, width, height, covered, storeOpen = false, enterin
             width={width}
           />
         </Suspense>
-      </StreetBoundary>
+      </SceneBoundary>
     </View>
   );
-}
-
-class StreetBoundary extends Component<{ children: ReactNode; onFail: () => void }, { failed: boolean }> {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  componentDidCatch(error: unknown) {
-    console.warn("The 3D street failed, so the still stays.", error);
-    this.props.onFail();
-  }
-
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
 }
 
 const styles = StyleSheet.create({

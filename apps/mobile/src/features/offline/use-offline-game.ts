@@ -75,30 +75,14 @@ import { isSupportedSeatCount, type SeatCount } from "@/components/table";
 import type { WordDraft } from "@/components/word-builder";
 import { colors, duration, palette } from "@/constants/theme";
 import { feltControls, heroView, isUnbuildable, type HeroPerspective } from "@/features/table/hero-view";
+import { HERO_ID, ROSTER } from "./offline-opening";
 import { randomSeed } from "./offline-seed";
 import { OfflineHandRecorder } from "@/lib/history/hand-recorder";
 import { initialsFromName } from "@/lib/player-initials";
 import type { PowerView } from "@/features/table/power-view";
 
-/** The hero always sits in this seat; the bots fill the rest. */
-const HERO_ID: PlayerId = "hero";
-
 /** A clock nobody waits out: a day is longer than anyone takes over a story hand or a Power Draw. */
 export const NO_CLOCK_MS = 24 * 60 * 60 * 1000;
-
-/**
- * The slice's roster. Names are fixed: there is no lobby and nobody to invite yet.
- *
- * The hero is a guest rather than "You" because the felt prints its own "· YOU" badge
- * beside the name of whoever holds `isHero` — naming the seat that same word would put
- * it on the felt twice.
- */
-const ROSTER: readonly { id: PlayerId; name: string }[] = [
-  { id: HERO_ID, name: "Guest" },
-  { id: "ellis", name: "Ellis" },
-  { id: "jay", name: "Jay" },
-  { id: "mira", name: "Mira" },
-];
 
 type SeatNames = OfflineSession["names"];
 

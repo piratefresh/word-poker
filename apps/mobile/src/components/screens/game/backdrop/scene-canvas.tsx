@@ -8,7 +8,7 @@ import {
 } from "@react-three/fiber";
 import { Asset } from "expo-asset";
 import { File } from "expo-file-system";
-import { Component, createContext, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Component, createContext, type ReactNode, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PixelRatio } from "react-native";
 import { Canvas, type CanvasRef, type RNCanvasContext } from "react-native-webgpu";
 import { type Camera, Loader, type Object3D, RepeatWrapping, Texture } from "three";
@@ -22,12 +22,14 @@ export { useFrame, useThree };
 export type SceneCanvasProps = Pick<CanvasProps, "camera" | "children" | "flat" | "frameloop"> & {
   width: number;
   height: number;
+  /** A full-bleed room can present directly instead of copying a transparent texture per frame. */
+  opaque?: boolean;
 };
 
 const DPR = Math.min(2, PixelRatio.get());
 
 /** Draws with WebGPU. Throws to the nearest error boundary if it can't start or loses the GPU. */
-export function SceneCanvas({ width, height, children, ...props }: SceneCanvasProps) {
+export function SceneCanvas({ width, height, children, opaque, ...props }: SceneCanvasProps) {
   const canvas = useRef<CanvasRef>(null);
   const root = useRef<{ fiber: ReconcilerRoot<HTMLCanvasElement>; context: RNCanvasContext } | null>(null);
   const [failure, setFailure] = useState<{ error: unknown } | null>(null);
@@ -68,7 +70,9 @@ export function SceneCanvas({ width, height, children, ...props }: SceneCanvasPr
       </SceneBoundary>,
     );
   });
-  useEffect(
+  // Detach the renderer in the same commit as the native view. Passive effects can run
+  // a frame later, after Android has already destroyed the surface texture.
+  useLayoutEffect(
     () => () => {
       root.current?.fiber.unmount();
       root.current = null;
@@ -77,7 +81,7 @@ export function SceneCanvas({ width, height, children, ...props }: SceneCanvasPr
   );
 
   // Let the surface fill the native view while a rotation reaches the camera.
-  return <Canvas ref={canvas} style={{ flex: 1 }} />;
+  return <Canvas ref={canvas} android={opaque ? { backingView: "SurfaceView" } : undefined} style={{ flex: 1 }} />;
 }
 
 type OnError = (error: unknown) => void;

@@ -2,8 +2,17 @@ import { useState } from "react";
 
 import { readItem, writeItem } from "@/lib/storage/claim-store";
 
+// Keep the authored jug and the player's sound preference for when it returns.
+export const SHOW_REGULAR_JUG = false;
+
 export const TABLE_SKINS = [
-  { id: "regular", name: "Regular", preview: require("@/assets/images/table-skins/regular.webp") },
+  {
+    id: "regular",
+    name: "Regular",
+    preview: SHOW_REGULAR_JUG
+      ? require("@/assets/images/table-skins/regular.webp")
+      : require("@/assets/images/table-skins/regular-table.webp"),
+  },
   { id: "pirate-ship", name: "Pirate Ship", preview: require("@/assets/images/table-skins/pirate-ship.webp") },
   { id: "hologram-table", name: "Hologram", preview: require("@/assets/images/table-skins/hologram-table.webp") },
   { id: "winter-pop-up-book", name: "Winter Pop-Up Book", preview: require("@/assets/images/table-skins/winter-pop-up-book.webp") },
@@ -35,7 +44,7 @@ export function saveOfflineSkin(skin: TableSkin) {
   }
 }
 
-type Preference = "table-3d" | "jug-sounds";
+type Preference = "table-3d" | "jug-sounds" | "solo-sounds";
 const session: Partial<Record<Preference, boolean>> = {};
 
 /** Local to the device. The table reads the switches when the player sits down. */

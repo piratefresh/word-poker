@@ -60,11 +60,13 @@ import {
   PlayerSeat,
   Pot,
 } from "./primitives";
-import { HOLDER } from "@/components/word-builder/rack-holder-box";
+import { HOLDER, STRIP_DROP } from "@/components/word-builder/rack-holder-box";
 import { rackFor } from "@/components/word-builder/strip";
 
 import {
   landscapeFrame,
+  PORTRAIT_BETTING,
+  portraitRackFoot,
   stageMaxWidth,
   tableMaxWidth,
   useCompactControls,
@@ -381,7 +383,7 @@ function GameScreenBody({
   // The rail's foot: the controls' bottom, up past the choice chips' row that the strip keeps under
   // its tiles, down by the strip's own drop (`stripTight`) and the ledge below the tiles.
   const landscapeMatBottom =
-    height - frame.bottom - 6 - (hand.height - hand.itemHeight) + 6 + HOLDER.ledge;
+    frame.rowTop + hand.itemHeight - (hand.height - hand.itemHeight) + STRIP_DROP + HOLDER.ledge;
 
   const flatTable = (
     <>
@@ -392,10 +394,10 @@ function GameScreenBody({
           : matBox(
               window,
               insets.top + hudHeight + (modeTag ? MODE_TAG_BLOCK : 0) + 4,
-              rackHeight == null ? undefined : height - bottomInset - controlsHeight + rackHeight,
+              (rackHeight == null || !controlsHeight
+                ? portraitRackFoot(window, insets)
+                : height - controlsHeight + rackHeight) - bottomInset,
             )}
-        height={height}
-        width={window.width}
       />
     </>
   );
@@ -952,7 +954,7 @@ const styles = StyleSheet.create({
   // The wager slider floats over the felt, so the rack can sit closer to the betting row.
   bettingCloser: { marginTop: -50 },
   // The wager button's artwork has transparent room above its housing; the rack sits into it.
-  bettingTucked: { marginTop: -8 },
+  bettingTucked: { marginTop: -PORTRAIT_BETTING.tuck },
   rackActions: {
     alignItems: "center",
     flexDirection: "row",

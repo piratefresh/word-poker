@@ -8,7 +8,7 @@ import { rackFor } from "@/components/word-builder/strip";
 import { GameButton } from "@/components/ui/game-button";
 
 import type { BettingState, GameScreenState } from "../game-types";
-import { useCompactControls, useScreenScale, useShortControls } from "../screen-scale";
+import { PORTRAIT_BETTING, useCompactControls, useScreenScale, useShortControls } from "../screen-scale";
 import { AllInSheet } from "./all-in-sheet";
 import { formatCompactAmount } from "./format-amount";
 import { WagerButton } from "./wager-button";
@@ -143,7 +143,7 @@ export function BettingControls({
           onPress={closing(onCheckOrCall)}
           // The artwork has clear room round its disc: 2.1 tiles draws the disc about 1.5 tiles
           // across — the biggest control on the row.
-          size={landscape ? tile * 2.1 : (short ? 104 : 124) * scale}
+          size={landscape ? tile * 2.1 : (short ? PORTRAIT_BETTING.shortWager : PORTRAIT_BETTING.wager) * scale}
           testID="action-check-call"
         />
       </CoachTarget>
@@ -254,7 +254,7 @@ export function BettingControls({
 
 /** The row's padding, shared with the waiting table's controls that stand in its place. */
 export const bettingRowStyle = {
-  paddingBottom: 7,
+  paddingBottom: PORTRAIT_BETTING.paddingBottom,
   paddingHorizontal: 18,
 } as const;
 
@@ -263,10 +263,10 @@ const LANDSCAPE_BUTTON_WIDTH: Record<number, number> = { 40: 58, 44: 62, 48: 68 
 
 const styles = StyleSheet.create({
   betting: bettingRowStyle,
-  controls: { paddingHorizontal: 6, paddingVertical: 2 },
+  controls: { paddingHorizontal: 6, paddingVertical: PORTRAIT_BETTING.paddingVertical },
   bettingTight: { paddingHorizontal: 12 },
   controlsTight: { paddingVertical: 0 },
-  raiseActionRow: { alignItems: "center", flexDirection: "row", gap: 4, marginTop: 14 },
+  raiseActionRow: { alignItems: "center", flexDirection: "row", gap: 4, marginTop: PORTRAIT_BETTING.marginTop },
   raiseActionRowTight: { gap: 4 },
   actionRow: { alignItems: "center", flex: 1, flexDirection: "row", gap: 6 },
   /** Landscape's right thumb: its buttons keep their own width, 8 apart. */

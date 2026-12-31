@@ -1,6 +1,4 @@
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
-import { useEffect, useRef } from "react";
-
+import { useSceneSound } from "./use-scene-sound";
 import type { JugSound } from "./table-motion";
 
 // Short, pre-rendered takes from art/skins/regular/source/knock.mjs.
@@ -16,32 +14,5 @@ const SOUNDS = {
 } satisfies Record<JugSound, number>;
 
 export function useJugSound(enabled: boolean): (sound: JugSound) => void {
-  const players = useRef(new Map<number, AudioPlayer>());
-  useEffect(() => {
-    if (!enabled) return;
-    const pool = players.current;
-    // Prepare before the first contact. A refused audio session must never take down the table.
-    void setAudioModeAsync({ playsInSilentMode: false, interruptionMode: "mixWithOthers" }).catch(() => {});
-    for (const source of Object.values(SOUNDS)) {
-      try {
-        pool.set(source, createAudioPlayer(source));
-      } catch {}
-    }
-    return () => {
-      for (const player of pool.values()) player.release();
-      pool.clear();
-    };
-  }, [enabled]);
-
-  return (sound) => {
-    const player = players.current.get(SOUNDS[sound]);
-    if (!enabled || !player) return;
-    try {
-      // Android reports isLoaded=false after playback ends. Rewind finished takes on the
-      // next hand, but skip an unprepared first play rather than sounding after contact.
-      if (player.currentTime > 0) void player.seekTo(0).catch(() => {});
-      else if (!player.isLoaded) return;
-      player.play();
-    } catch {}
-  };
+  return useSceneSound(enabled, SOUNDS);
 }

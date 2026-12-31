@@ -1,16 +1,17 @@
 import {
-  Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useState, useSyncExternalStore,
+  lazy, type ReactNode, Suspense, useCallback, useEffect, useState,
 } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { useReduceMotion } from "@/components/hud/use-reduce-motion";
-import { type TableSkin, useTablePreference } from "@/features/table/table-preferences";
+import { SHOW_REGULAR_JUG, type TableSkin, useTablePreference } from "@/features/table/table-preferences";
 import { useLoopsEnabled } from "@/motion";
 
+import { SceneBoundary } from "./scene-boundary";
+import { useSceneAvailable } from "./use-scene-available";
 import type { GameScreenState } from "../game-types";
 
 const TableCanvas = lazy(() => import("./table-canvas"));
-const subscribeNever = () => () => {};
 
 export interface TableAppearance {
   skin?: TableSkin;
@@ -36,14 +37,16 @@ export function TableScene({
 }: TableSceneProps) {
   const [enabled] = useTablePreference("table-3d");
   const [sound] = useTablePreference("jug-sounds");
-  const client = useSyncExternalStore(subscribeNever, () => true, () => false);
+  const available = useSceneAvailable();
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const onReady = useCallback(() => setStatus("ready"), []);
   const onFail = useCallback(() => setStatus("failed"), []);
   const awake = useLoopsEnabled();
   const reduced = useReduceMotion();
   const live = enabled && status === "ready";
-  const animate = live && awake && !reduced && !reconnecting;
+  // The jug is Regular's only moving prop. No hidden sips or wait for a victory toast.
+  const effects = skin !== "regular" || SHOW_REGULAR_JUG;
+  const animate = effects && live && awake && !reduced && !reconnecting;
   const stage = game.wordSubmission ? "final" : game.phase;
   // A restored hand starts at its live pose, even if the socket skipped a whole street.
   const playbackId = `${game.handId}:${reconnects}`;
@@ -73,7 +76,7 @@ export function TableScene({
         style={[StyleSheet.absoluteFill, styles.passive]}
         testID={`table-scene-${enabled ? status : "flat"}`}
       >
-        {client && enabled && status !== "failed" ? (
+        {available && enabled && status !== "failed" ? (
           <SceneBoundary onFail={onFail}>
             <Suspense fallback={null}>
               <TableCanvas
@@ -86,9 +89,9 @@ export function TableScene({
                 raiseOpen={raiseOpen}
                 sittingOut={sittingOut}
                 skin={skin}
-                sound={skin === "regular" && sound}
+                sound={skin === "regular" && SHOW_REGULAR_JUG && sound}
                 stage={stage}
-                toast={toast || (reduced && won && stage === "payout")}
+                toast={toast || (effects && reduced && won && stage === "payout")}
                 width={width}
               />
             </Suspense>
@@ -99,23 +102,6 @@ export function TableScene({
       {toast ? null : winOverlay}
     </>
   );
-}
-
-class SceneBoundary extends Component<{ children: ReactNode; onFail: () => void }, { failed: boolean }> {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  componentDidCatch(error: unknown) {
-    console.warn("Using the 2D table because the 3D scene failed.", error);
-    this.props.onFail();
-  }
-
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
 }
 
 const styles = StyleSheet.create({

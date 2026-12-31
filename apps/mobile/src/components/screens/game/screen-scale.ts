@@ -103,12 +103,31 @@ export function landscapeFrame(
   return { side, bottom, rowTop, tableTop, tableHeight: rowTop - 94 - insets.top };
 }
 
+/** The portrait row beneath the rack. Solo needs its height before the first hand mounts. */
+export const PORTRAIT_BETTING = {
+  wager: 124,
+  shortWager: 104,
+  marginTop: 14,
+  paddingBottom: 7,
+  paddingVertical: 2,
+  tuck: 8,
+} as const;
+
 /** Below this a portrait window's betting row shrinks, leaving the height to the felt. */
 const SHORT_HEIGHT = 800;
 
 /** Whether the window is a portrait one too short for the full-size betting row. */
 export function isShortWindow(window: Window): boolean {
   return window.height >= window.width && window.height < SHORT_HEIGHT;
+}
+
+/** Bottom of the portrait rack before the betting row has reported its first layout. */
+export function portraitRackFoot(window: Window, insets: { top: number; bottom: number }): number {
+  const usable = { width: window.width, height: window.height - insets.top - insets.bottom };
+  const bet = PORTRAIT_BETTING;
+  const wager = (isShortWindow(usable) ? bet.shortWager : bet.wager) * screenScale(window);
+  const padding = isCompactWindow(usable) ? 0 : 2 * bet.paddingVertical;
+  return window.height - (wager + bet.marginTop + bet.paddingBottom + padding - bet.tuck);
 }
 
 /** `isShortWindow`, read where it is drawn — against the usable height, insets carved out. */

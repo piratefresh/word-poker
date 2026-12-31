@@ -12,6 +12,7 @@ import { BackHandler } from "react-native";
 import { authClient } from "@/auth/client/auth-client";
 
 import { HomeScreen } from "./home-screen";
+import type { SoloCanvasProps } from "./solo/solo-canvas";
 
 // The coordinator leaves the online table first, which loads Colyseus; these tests only need the call.
 jest.mock("@/auth/client/social-sign-in", () => ({ SOCIAL_PROVIDERS: [], linkSocial: jest.fn() }));
@@ -21,8 +22,23 @@ jest.mock("@/auth/client/session-coordinator", () => ({
   setAutoRestore: jest.fn(async () => {}),
 }));
 
+const mockPrepareDictionary = jest.fn(async () => {});
+jest.mock("@/features/table/use-dictionary", () => ({
+  prepareDictionary: () => mockPrepareDictionary(),
+}));
+
 let mockReduced = false;
 jest.mock("@/components/hud/use-reduce-motion", () => ({ useReduceMotion: () => mockReduced }));
+
+let mockScene: SoloCanvasProps & { live: boolean };
+let mockAwake = true;
+jest.mock("./solo/solo-scene", () => ({
+  SoloScene: (props: typeof mockScene) => {
+    mockScene = props;
+    return null;
+  },
+}));
+jest.mock("@/motion", () => ({ ...jest.requireActual("@/motion"), useLoopsEnabled: () => mockAwake }));
 
 let mockStreet: { entering: boolean; onLive: (live: boolean) => void };
 jest.mock("./street-scene", () => ({
@@ -32,10 +48,14 @@ jest.mock("./street-scene", () => ({
   },
 }));
 
+const mockNavigation = { setOptions: jest.fn(), addListener: jest.fn(() => jest.fn()) };
 let mockRequestedOffline: string | undefined;
-jest.mock("expo-router", () => ({ router: { push: jest.fn(), setParams: jest.fn() }, useFocusEffect: jest.fn(),
+jest.mock("expo-router", () => ({
+  router: { push: jest.fn(), setParams: jest.fn() },
+  useFocusEffect: jest.fn(),
   useLocalSearchParams: () => ({ offline: mockRequestedOffline }),
   usePathname: () => "/",
+  useNavigation: () => mockNavigation,
 }));
 jest.mock("react-native-safe-area-context", () =>
   jest.requireActual<{ default: unknown }>("react-native-safe-area-context/jest/mock").default,
@@ -85,10 +105,14 @@ function press(view: RenderResult, testID: string) {
   });
 }
 
+// scheduleOnRN delivers the completed beam on a microtask. Keep those real when
+// testing the timers for the trips that follow it.
+const fakeTimers = () => jest.useFakeTimers({ doNotFake: ["queueMicrotask"] });
 const saved = process.env.EXPO_PUBLIC_COIN_STORE;
 
 beforeEach(() => {
   mockReduced = false;
+  mockAwake = true;
   mockRequestedOffline = undefined;
   mockSessionUser = { email: "ada@example.com", emailVerified: true };
   mockConnected = undefined;
@@ -103,7 +127,7 @@ beforeEach(() => {
 });
 
 test("the ledger's offline entry waits for the book to close and consumes the request", async () => {
-  jest.useFakeTimers();
+  fakeTimers();
   mockRequestedOffline = "1";
   const view = await render(<HomeScreen />);
   const focus = jest.mocked(useFocusEffect).mock.calls.at(-1)?.[0];
@@ -114,12 +138,26 @@ test("the ledger's offline entry waits for the book to close and consumes the re
   expect(view.getByTestId("offline-tray")).toBeOnTheScreen();
   expect(router.setParams).toHaveBeenCalledWith({ offline: undefined });
   if (typeof cleanup === "function") cleanup();
-  jest.useRealTimers();
 });
 
 afterEach(() => {
+  jest.useRealTimers();
   if (saved === undefined) delete process.env.EXPO_PUBLIC_COIN_STORE;
   else process.env.EXPO_PUBLIC_COIN_STORE = saved;
+});
+
+test("a tap during the beam cannot reach a hidden route", async () => {
+  jest.useFakeTimers();
+  const view = await render(<HomeScreen />);
+  await press(view, "home-slab-solo");
+  expect(view.queryByLabelText("Offline")).toBeNull();
+  expect(view.queryByLabelText("Tutorial")).toBeNull();
+  expect(view.queryByLabelText("Play Online")).toBeNull();
+  expect(mockScene.awake).toBe(false);
+  await act(async () => jest.runAllTicks());
+  expect(view.getByLabelText("Offline")).toBeOnTheScreen();
+  expect(mockScene.awake).toBe(true);
+  expect(router.push).not.toHaveBeenCalled();
 });
 
 test("groups single-player modes under Play Solo", async () => {
@@ -160,12 +198,12 @@ test("outlines Tutorial in gold until the guided hand has been played, then drop
   await press(view, "home-slab-solo");
   expect(view.getByLabelText("Tutorial")).toBeTruthy();
   for (const label of ["OFFLINE", "SLOT SPELLER", "TUTORIAL"]) {
-    expect(view.getByText(label)).toHaveStyle({ color: "#3a2410" });
+    expect(view.getByText(label, { includeHiddenElements: true })).toHaveStyle({ color: "#fff3cf" });
   }
 });
 
 test("rises into the sky, then opens the lobby", async () => {
-  jest.useFakeTimers();
+  fakeTimers();
   const view = await render(<HomeScreen />);
 
   await press(view, "home-slab-online");
@@ -173,18 +211,16 @@ test("rises into the sky, then opens the lobby", async () => {
 
   await act(async () => jest.runAllTimers());
   expect(router.push).toHaveBeenCalledWith("/online");
-  jest.useRealTimers();
 });
 
 test("the Story slab opens the chapter map", async () => {
-  jest.useFakeTimers();
+  fakeTimers();
   const view = await render(<HomeScreen />);
 
   await press(view, "home-slab-solo");
-  await fireEvent.press(view.getByTestId("home-slab-story"));
+  await press(view, "home-slab-story");
   await act(async () => jest.runAllTimers());
   expect(router.push).toHaveBeenCalledWith("/story");
-  jest.useRealTimers();
 });
 
 test("greys out the server modes with no internet, but Offline still opens", async () => {
@@ -200,18 +236,18 @@ test("greys out the server modes with no internet, but Offline still opens", asy
   await press(view, "home-slab-online");
   await press(view, "home-slab-friend");
   await press(view, "home-slab-solo");
-  await fireEvent.press(view.getByTestId("home-slab-offline"));
+  await press(view, "home-slab-offline");
   expect(view.getByTestId("offline-wild")).toBeTruthy();
   expect(router.push).not.toHaveBeenCalled();
 });
 
 test("opens Offline's choices, and Wild Power starts a wild table", async () => {
-  jest.useFakeTimers();
+  fakeTimers();
   const view = await render(<HomeScreen />);
   expect(view.queryByTestId("offline-wild")).toBeNull();
 
   await press(view, "home-slab-solo");
-  await fireEvent.press(view.getByTestId("home-slab-offline"));
+  await press(view, "home-slab-offline");
   expect(view.getByTestId("offline-normal").props.accessibilityState.checked).toBe(true);
   await fireEvent.press(view.getByTestId("offline-wild"));
   expect(view.getByTestId("offline-normal").props.accessibilityState.checked).toBe(false);
@@ -220,8 +256,142 @@ test("opens Offline's choices, and Wild Power starts a wild table", async () => 
   await fireEvent.press(view.getByTestId("offline-deal"));
   await act(async () => jest.runAllTimers());
 
-  expect(router.push).toHaveBeenCalledWith({ pathname: "/offline", params: { powers: "wild", chips: 1_000 } });
-  jest.useRealTimers();
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: "/offline",
+    params: { opening: expect.any(Number), powers: "wild", chips: 1_000 },
+  });
+});
+
+describe("Play Solo with the live club", () => {
+  async function enter() {
+    const view = await render(<HomeScreen />);
+    await press(view, "home-slab-solo");
+    await act(async () => mockScene.onReady());
+    expect(mockScene.live).toBe(true);
+    return view;
+  }
+
+  async function frames(n: number) {
+    const { clock, onPhase } = mockScene;
+    for (let i = 0; i < n; i++) clock.advance(1 / 60);
+    await act(async () => onPhase(clock.phase));
+  }
+
+  test("the speaker reflects the live club without changing the saved preference", async () => {
+    const view = await render(<HomeScreen />);
+    await press(view, "home-slab-solo");
+    const speaker = () => view.getByTestId("solo-sound");
+    expect(speaker()).toBeDisabled();
+    expect(speaker()).not.toBeChecked();
+    await act(async () => mockScene.onReady());
+    expect(speaker()).toBeEnabled();
+    expect(speaker()).toBeChecked();
+    await act(async () => mockScene.onFail());
+    expect(speaker()).toBeDisabled();
+    expect(speaker()).not.toBeChecked();
+    expect(mockDisk.has("solo-sounds")).toBe(false);
+  });
+
+  test.each([true, false])("holds the landed tile until the dictionary or timeout (ready: %s)", async (ready) => {
+    fakeTimers();
+    let resolve!: () => void;
+    const dictionary = new Promise<void>((done) => { resolve = done; });
+    mockPrepareDictionary.mockReturnValueOnce(dictionary);
+    const view = await enter();
+    await press(view, "home-slab-offline");
+    await frames(170);
+    await press(view, "offline-deal");
+    await frames(170);
+    expect(mockScene.phase).toBe("landed");
+    await act(async () => jest.advanceTimersByTime(1_999));
+    expect(router.push).not.toHaveBeenCalled();
+    if (ready) await act(async () => resolve());
+    else await act(async () => jest.advanceTimersByTime(1));
+    expect(router.push).toHaveBeenCalledTimes(1);
+    await act(async () => resolve());
+    await act(async () => jest.advanceTimersByTime(1));
+    expect(router.push).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ["visor", 1.9],
+    ["visor", 2.47],
+    ["lamp", 2.39],
+    ["flip", 1.12],
+    ["flip", 1.64],
+    ["lamp", 5.23],
+  ] as const)("Offline interrupts %s at %s and Back returns to the same dealer", async (kind, time) => {
+    const view = await enter();
+    const { clock, tile } = mockScene;
+    clock.kind = kind;
+    clock.idle = time;
+    await press(view, "home-slab-offline");
+    expect(mockScene.phase).toBe("sitting");
+    expect(view.queryByTestId("offline-deal")).toBeNull();
+    await frames(18);
+    expect(clock.seat).toBeGreaterThan(0);
+    if (kind === "flip") expect(clock.catching).toBe(time >= 1.2);
+    const { seat, idle } = clock;
+    await fireEvent.press(view.getByLabelText("Back"));
+    expect(clock).toMatchObject({ seat, idle, phase: "returning" });
+    await frames(130);
+    expect(view.getByLabelText("Offline")).toBeOnTheScreen();
+    expect(mockScene.clock).toBe(clock);
+    expect(mockScene.tile).toBe(tile);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  test("reducing motion during a catch opens the saved setup and Close restores the menu", async () => {
+    const view = await enter();
+    mockScene.clock.kind = "flip";
+    mockScene.clock.idle = 1.4;
+    await press(view, "home-slab-offline");
+    await frames(10);
+    mockReduced = true;
+    await view.rerender(<HomeScreen />);
+    expect(mockScene.live).toBe(false);
+    expect(mockScene.clock.phase).toBe("seated");
+    await press(view, "offline-close");
+    expect(view.getByTestId("home-slab-offline")).toBeOnTheScreen();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  test("a double Deal and a lost renderer push one hand, only once the app is awake", async () => {
+    const view = await enter();
+    await press(view, "home-slab-offline");
+    await frames(170);
+    await press(view, "offline-wild");
+    const button = view.getByTestId("offline-deal").props;
+    const deal = button.onPress ?? button.onClick;
+    await act(async () => {
+      deal({});
+      deal({});
+    });
+    expect(mockScene.phase).toBe("dealing");
+    expect(router.push).not.toHaveBeenCalled();
+    mockAwake = false;
+    await act(async () => mockScene.onFail());
+    expect(router.push).not.toHaveBeenCalled();
+    mockAwake = true;
+    await view.rerender(<HomeScreen />);
+    await view.rerender(<HomeScreen />);
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: "/offline",
+      params: { chips: 1000, powers: "wild", opening: expect.any(Number) },
+    });
+  });
+
+  test("Story suspends the dealer and Back cancels the pending trip", async () => {
+    fakeTimers();
+    const view = await enter();
+    await press(view, "home-slab-story");
+    expect(mockScene.awake).toBe(false);
+    await fireEvent.press(view.getByLabelText("Back"));
+    await act(async () => jest.runAllTimers());
+    expect(router.push).not.toHaveBeenCalled();
+    expect(mockScene.awake).toBe(true);
+  });
 });
 
 test("opens the Coin Store from the coin pill only with the flag on", async () => {
@@ -325,7 +495,7 @@ for (const testID of ["offline-close", "offline-backdrop"]) {
   test(testID + " dismisses the tray without navigating", async () => {
     const view = await render(<HomeScreen />);
     await press(view, "home-slab-solo");
-    await fireEvent.press(view.getByTestId("home-slab-offline"));
+    await press(view, "home-slab-offline");
     await fireEvent.press(view.getByTestId(testID));
     expect(view.queryByTestId("offline-tray")).toBeNull();
     expect(router.push).not.toHaveBeenCalled();
@@ -335,10 +505,10 @@ for (const testID of ["offline-close", "offline-backdrop"]) {
 test("restores the selected mode when the picker opens again", async () => {
   const view = await render(<HomeScreen />);
   await press(view, "home-slab-solo");
-  await fireEvent.press(view.getByTestId("home-slab-offline"));
+  await press(view, "home-slab-offline");
   await fireEvent.press(view.getByTestId("offline-wild"));
   await fireEvent.press(view.getByTestId("offline-close"));
-  await fireEvent.press(view.getByTestId("home-slab-offline"));
+  await press(view, "home-slab-offline");
   expect(view.getByTestId("offline-wild").props.accessibilityState.checked).toBe(true);
   expect(mockDisk.get("offline-mode")).toBe("wild");
 });
@@ -347,7 +517,7 @@ test("Play Solo remembers the offline table without changing the game settings",
   mockDisk.set("offline-skin", "unknown");
   const view = await render(<HomeScreen />);
   await press(view, "home-slab-solo");
-  await fireEvent.press(view.getByTestId("home-slab-offline"));
+  await press(view, "home-slab-offline");
   expect(view.getByLabelText("Regular").props.accessibilityState.checked).toBe(true);
   for (const name of ["Pirate Ship", "Hologram", "Winter Pop-Up Book", "Soup of the Day", "Under the Sofa"]) {
     await fireEvent.press(view.getByLabelText(name));
@@ -356,7 +526,7 @@ test("Play Solo remembers the offline table without changing the game settings",
   }
   await fireEvent.press(view.getByLabelText("Pirate Ship"));
   await fireEvent.press(view.getByTestId("offline-close"));
-  await fireEvent.press(view.getByTestId("home-slab-offline"));
+  await press(view, "home-slab-offline");
   expect(view.getByLabelText("Pirate Ship").props.accessibilityState.checked).toBe(true);
   expect(mockDisk.get("offline-skin")).toBe("pirate-ship");
   expect(view.getByTestId("offline-normal").props.accessibilityState.checked).toBe(true);
@@ -367,7 +537,7 @@ test("the 2D preference stays off until the player enables 3D tables", async () 
   mockDisk.set("table-3d", "off");
   const view = await render(<HomeScreen />);
   await press(view, "home-slab-solo");
-  await fireEvent.press(view.getByTestId("home-slab-offline"));
+  await press(view, "home-slab-offline");
   expect(view.queryByLabelText("Pirate Ship")).toBeNull();
   expect(view.getByTestId("offline-deal")).toBeOnTheScreen();
   await fireEvent.press(view.getByTestId("offline-enable-3d"));
@@ -376,25 +546,24 @@ test("the 2D preference stays off until the player enables 3D tables", async () 
 });
 
 test("DEAL defaults to the normal offline route on 1,000 practice chips, and says it is free", async () => {
-  jest.useFakeTimers();
+  fakeTimers();
   const view = await render(<HomeScreen />);
   await press(view, "home-slab-solo");
-  await fireEvent.press(view.getByTestId("home-slab-offline"));
+  await press(view, "home-slab-offline");
   expect(view.getByTestId("offline-chips-1000").props.accessibilityState.checked).toBe(true);
   expect(view.getByLabelText("1,000 practice chips")).toBeTruthy();
   expect(view.getByLabelText("Deal. Free practice game, your coins are not used.")).toBeTruthy();
   expect(view.getByTestId("offline-deal-note")).toHaveTextContent("Everyone gets 1,000 practice chips every hand. Your coins stay in your wallet.");
   await fireEvent.press(view.getByTestId("offline-deal"));
   await act(async () => jest.runAllTimers());
-  expect(router.push).toHaveBeenCalledWith({ pathname: "/offline", params: { chips: 1_000 } });
-  jest.useRealTimers();
+  expect(router.push).toHaveBeenCalledWith({ pathname: "/offline", params: { opening: expect.any(Number), chips: 1_000 } });
 });
 
 test("STARTING CHIPS deals the picked stack and remembers it", async () => {
-  jest.useFakeTimers();
+  fakeTimers();
   const view = await render(<HomeScreen />);
   await press(view, "home-slab-solo");
-  await fireEvent.press(view.getByTestId("home-slab-offline"));
+  await press(view, "home-slab-offline");
   await fireEvent.press(view.getByLabelText("2,500 practice chips"));
   expect(view.getByTestId("offline-chips-2500").props.accessibilityState.checked).toBe(true);
   expect(view.getByTestId("offline-chips-1000").props.accessibilityState.checked).toBe(false);
@@ -402,19 +571,18 @@ test("STARTING CHIPS deals the picked stack and remembers it", async () => {
   expect(mockDisk.get("offline-starting-chips")).toBe("2500");
 
   await fireEvent.press(view.getByTestId("offline-close"));
-  await fireEvent.press(view.getByTestId("home-slab-offline"));
+  await press(view, "home-slab-offline");
   expect(view.getByTestId("offline-chips-2500").props.accessibilityState.checked).toBe(true);
   await fireEvent.press(view.getByTestId("offline-deal"));
   await act(async () => jest.runAllTimers());
-  expect(router.push).toHaveBeenCalledWith({ pathname: "/offline", params: { chips: 2_500 } });
-  jest.useRealTimers();
+  expect(router.push).toHaveBeenCalledWith({ pathname: "/offline", params: { opening: expect.any(Number), chips: 2_500 } });
 });
 
 test("KEEP CHIPS deals a table whose stacks carry, and remembers it", async () => {
-  jest.useFakeTimers();
+  fakeTimers();
   const view = await render(<HomeScreen />);
   await press(view, "home-slab-solo");
-  await fireEvent.press(view.getByTestId("home-slab-offline"));
+  await press(view, "home-slab-offline");
   expect(view.getByTestId("offline-chips-reset").props.accessibilityState.checked).toBe(true);
   await fireEvent.press(view.getByLabelText("Keep chips between hands"));
   expect(view.getByTestId("offline-chips-carry").props.accessibilityState.checked).toBe(true);
@@ -423,15 +591,14 @@ test("KEEP CHIPS deals a table whose stacks carry, and remembers it", async () =
 
   await fireEvent.press(view.getByTestId("offline-deal"));
   await act(async () => jest.runAllTimers());
-  expect(router.push).toHaveBeenCalledWith({ pathname: "/offline", params: { chips: 1_000, carry: "1" } });
-  jest.useRealTimers();
+  expect(router.push).toHaveBeenCalledWith({ pathname: "/offline", params: { opening: expect.any(Number), chips: 1_000, carry: "1" } });
 });
 
 test("a stored pick the picker no longer offers falls back to 1,000", async () => {
   mockDisk.set("offline-starting-chips", "777");
   const view = await render(<HomeScreen />);
   await press(view, "home-slab-solo");
-  await fireEvent.press(view.getByTestId("home-slab-offline"));
+  await press(view, "home-slab-offline");
   expect(view.getByTestId("offline-chips-1000").props.accessibilityState.checked).toBe(true);
 });
 
@@ -440,7 +607,7 @@ test("device back dismisses the tray and removes its listener", async () => {
   const listener = jest.spyOn(BackHandler, "addEventListener").mockReturnValue({ remove });
   const view = await render(<HomeScreen />);
   await press(view, "home-slab-solo");
-  await fireEvent.press(view.getByTestId("home-slab-offline"));
+  await press(view, "home-slab-offline");
   const focus = jest.mocked(useFocusEffect).mock.calls.at(-1)?.[0];
   const cleanup = focus?.();
   const onBack = listener.mock.calls[0]?.[1];
@@ -455,37 +622,34 @@ test("leaving the Home tab closes the tray", async () => {
   const view = await render(<HomeScreen />);
   const blur = jest.mocked(useFocusEffect).mock.calls[0]?.[0]();
   await press(view, "home-slab-solo");
-  await fireEvent.press(view.getByTestId("home-slab-offline"));
+  await press(view, "home-slab-offline");
   await act(async () => { if (typeof blur === "function") blur(); });
   expect(view.queryByTestId("offline-tray")).toBeNull();
 });
 
 test("leaving mid-zoom drops the slab's push", async () => {
-  jest.useFakeTimers();
+  fakeTimers();
   const view = await render(<HomeScreen />);
   const blur = jest.mocked(useFocusEffect).mock.calls[0]?.[0]();
   await press(view, "home-slab-solo");
-  await fireEvent.press(view.getByTestId("home-slab-story"));
+  await press(view, "home-slab-story");
   await act(async () => { if (typeof blur === "function") blur(); });
   await act(async () => jest.advanceTimersByTime(2000));
   expect(router.push).not.toHaveBeenCalled();
-  jest.useRealTimers();
 });
 
 test("staying through the zoom still pushes the slab's screen", async () => {
-  jest.useFakeTimers();
+  fakeTimers();
   const view = await render(<HomeScreen />);
   jest.mocked(useFocusEffect).mock.calls[0]?.[0]();
   await press(view, "home-slab-solo");
-  await fireEvent.press(view.getByTestId("home-slab-story"));
+  await press(view, "home-slab-story");
   await act(async () => jest.advanceTimersByTime(2000));
   expect(router.push).toHaveBeenCalledWith("/story");
-  jest.useRealTimers();
 });
 
 describe("the ways out", () => {
-  beforeEach(() => jest.useFakeTimers());
-  afterEach(() => jest.useRealTimers());
+  beforeEach(() => fakeTimers());
 
   const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
   /** Home with its street up, and what the router does when Home comes to the front. */
@@ -562,7 +726,7 @@ describe("the ways out", () => {
     mockDisk.set("tutorial-done", "1");
     const { view } = await home();
     await press(view, "home-slab-solo");
-    await fireEvent.press(view.getByTestId("home-slab-tutorial"));
+    await press(view, "home-slab-tutorial");
     expect(mockStreet.entering).toBe(false);
     await wait(5_000);
     expect(jest.mocked(router.push).mock.calls).toEqual([["/tutorial"]]);
@@ -572,9 +736,9 @@ describe("the ways out", () => {
     const listener = jest.spyOn(BackHandler, "addEventListener").mockReturnValue({ remove: jest.fn() });
     const { view } = await home();
     await press(view, "home-slab-tutorial");
-    const listen = jest.mocked(useFocusEffect).mock.calls.slice(-4).map(([effect]) => effect);
+    const listen = jest.mocked(useFocusEffect).mock.calls.slice(-3).map(([effect]) => effect);
     // Only the walk listens for Back here: the Solo menu is closed.
-    listen.forEach((effect, i) => { if (i === 2) effect(); });
+    listen.forEach((effect, i) => { if (i === 1) effect(); });
     expect(listener).toHaveBeenCalledTimes(1);
     await wait(ms);
     await act(async () => expect(listener.mock.calls[0]![1]({ type: "hardwareBackPress", timeStamp: 0 })).toBe(true));
@@ -618,7 +782,7 @@ describe("the ways out", () => {
   test("the Solo menu's Back drops the mode it was opening and keeps the menu", async () => {
     const { view } = await home();
     await press(view, "home-slab-solo");
-    await fireEvent.press(view.getByTestId("home-slab-story"));
+    await press(view, "home-slab-story");
     await fireEvent.press(view.getByLabelText("Back"));
     await wait(5_000);
     expect(router.push).not.toHaveBeenCalled();

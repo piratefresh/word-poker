@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { DEFAULT_STAKES, type Dictionary } from "@wordpoker/game-rules";
@@ -115,10 +115,19 @@ function OfflineTable({
 }) {
   const { data: authSession } = authClient.useSession();
   const history = useHistory();
-  const params = useLocalSearchParams<{ seed?: string; powers?: string; turn?: string; chips?: string; carry?: string }>();
-  // Once, on the way in: the session plays the seed this table was set with, and only the
-  // URL can name a different one.
-  const [seed] = useState(() => pinnedSeed(params.seed) ?? randomSeed());
+  const params = useLocalSearchParams<{
+    seed?: string;
+    opening?: string;
+    powers?: string;
+    turn?: string;
+    chips?: string;
+    carry?: string;
+  }>();
+  // A replay link stays pinned. Solo only names the opening deal for this visit.
+  const [seed] = useState(() => pinnedSeed(params.seed) ?? pinnedSeed(params.opening) ?? randomSeed());
+  useEffect(() => {
+    if (params.opening !== undefined) router.setParams({ opening: undefined });
+  }, [params.opening]);
   // The table's power-up mode rides the URL too (`?powers=wild`), and is the table's for the whole
   // session: read once, on the way in, like the seed.
   const [powerUps] = useState(() => pinnedPowerUps(params.powers));

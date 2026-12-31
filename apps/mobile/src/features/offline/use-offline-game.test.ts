@@ -21,6 +21,7 @@ import type { GamePlayer } from "@/components/screens/game/game-types";
 
 import { testDictionary } from "@/test-support/dictionary-fixtures";
 import { storySession } from "@/features/story/challenges";
+import { offlineOpening } from "./offline-opening";
 import { NO_CLOCK_MS, useOfflineGame, type OfflineGame } from "./use-offline-game";
 
 // The adapter reaches the HUD for the phase numbers, and the HUD's loop gate asks the router
@@ -213,6 +214,30 @@ afterEach(() => {
 });
 
 describe("useOfflineGame — the dealt table", () => {
+  // Narrow and wide prints, multipliers and the two-score choice faces use the same handoff.
+  test.each([1, 127, 13, 53, 20, 22, 23, 60, 62, 231])(
+    "Solo holds the real first tile without starting hand %i early",
+    async (seed) => {
+      jest.mocked(startHand).mockClear();
+      const opening = offlineOpening(seed);
+      expect(startHand).not.toHaveBeenCalled();
+      const dictionary = testDictionary([heroWord(seed)]);
+      const { result, rerender } = await renderHook(() =>
+        useOfflineGame({
+          seed: opening.seed,
+          dictionary,
+          startingStack: 2_500,
+          powerUps: seed % 2 ? "choose3" : undefined,
+          carryStacks: true,
+        }),
+      );
+      await rerender(undefined);
+      expect(startHand).toHaveBeenCalledTimes(1);
+      expect(result.current.game.privateTiles[0]).toEqual(opening.tile);
+      expect(result.current.game.players[0]?.stack).toBe(2_500);
+    },
+  );
+
   test("deals a hand the felt can render as it stands, with the row armed off the engine", async () => {
     const result = await table();
 

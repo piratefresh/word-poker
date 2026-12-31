@@ -176,7 +176,7 @@ export function RootLayout() {
                   <Stack.Screen name="tutorial" options={{ animation: 'fade' }} />
                   <Stack.Screen name="story" />
                   <Stack.Screen name="story-hand" />
-                  <Stack.Screen name="offline" />
+                  <Stack.Screen name="offline" options={{ animation: "none" }} />
                   <Stack.Screen name="online" />
                   <Stack.Screen name="hosted" />
                   <Stack.Screen name="friend/[code]" />
