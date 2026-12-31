@@ -1,8 +1,8 @@
 {
   "asset": {
-    "bytes": 2686468,
-    "uniqueTriangles": 39437,
-    "sha256": "5711ade61e8ca680235af6c2be1bf3b289eb0107a2be910e1f97888b9f2e4f15",
+    "bytes": 2711264,
+    "uniqueTriangles": 39375,
+    "sha256": "ce3510d9b2002de3ae4c47db0c543779011760d1f5a5a4e6b1e77ede374955e1",
     "clips": [
       "TallIdle",
       "TallHand",
@@ -16,28 +16,39 @@
   "portrait": {
     "huds": 23,
     "opaqueBlindsPixels": 1727,
+    "room": {
+      "calls": 4,
+      "triangles": 7448,
+      "parts": [
+        "Felt",
+        "Rail",
+        "Seats",
+        "Tavern",
+        "Walnut"
+      ]
+    },
     "play": {
-      "calls": 17,
-      "triangles": 34620,
+      "calls": 19,
+      "triangles": 32948,
       "offscreenFrames": [
         [
           0,
-          5
+          4
         ],
         [
-          94,
-          131
+          95,
+          130
         ],
         [
-          202,
-          239
+          203,
+          238
         ],
         [
-          310,
-          347
+          311,
+          346
         ]
       ],
-      "edgePt": 5.4,
+      "edgePt": 10.12,
       "nearestEdgePart": "Tankard",
       "textures": [
         [
@@ -50,93 +61,77 @@
         ]
       ],
       "poses": 738,
-      "minBlindsContrast": 8.53,
-      "minGapPt": 22.61,
+      "minBlindsContrast": 7.84,
+      "minGapPt": 27.97,
       "details": {
-        "Ring": {
-          "overlap": 0,
-          "gapPt": 36.4,
-          "at": [
-            294,
-            489.5
-          ]
-        },
         "Tankard": {
           "overlap": 0,
-          "gapPt": 22.61,
+          "gapPt": 27.97,
           "at": [
-            295,
-            388.5
+            301,
+            389
           ]
         },
         "Ale": {
           "overlap": 0,
-          "gapPt": 30.3,
+          "gapPt": 34.44,
           "at": [
-            300.5,
-            394
+            307,
+            391.5
           ]
         },
         "Surface": {
           "overlap": 0,
-          "gapPt": 29.95,
+          "gapPt": 34.05,
           "at": [
-            301.5,
-            392
+            306,
+            392.5
           ]
         },
         "Head": {
           "overlap": 0,
-          "gapPt": 29.82,
+          "gapPt": 33.99,
           "at": [
-            301,
-            392.5
+            307,
+            390.5
           ]
         },
         "Occlusion": {
           "overlap": 0,
-          "gapPt": 30.37,
+          "gapPt": 34.44,
           "at": [
-            302,
-            392
+            307,
+            391.5
           ]
         },
         "Rings": {
           "overlap": 0,
-          "gapPt": 36.5,
+          "gapPt": 39.39,
           "at": [
-            304,
-            399.5
-          ]
-        },
-        "FoamBreak": {
-          "overlap": 0,
-          "gapPt": 35.92,
-          "at": [
-            306,
-            396
+            309.5,
+            397
           ]
         }
       }
     },
     "raise": {
-      "calls": 17,
-      "triangles": 34620,
+      "calls": 19,
+      "triangles": 32948,
       "offscreenFrames": [
         [
-          94,
-          131
+          95,
+          130
         ],
         [
-          202,
-          239
+          203,
+          238
         ],
         [
-          310,
-          347
+          311,
+          346
         ]
       ],
-      "edgePt": 5.54,
+      "edgePt": 10.35,
       "nearestEdgePart": "Tankard",
       "textures": [
         [
@@ -149,55 +144,55 @@
         ]
       ],
       "poses": 566,
-      "minBlindsContrast": 8.53,
-      "minGapPt": 23.31,
+      "minBlindsContrast": 7.84,
+      "minGapPt": 28.47,
       "details": {
         "Tankard": {
           "overlap": 0,
-          "gapPt": 23.31,
+          "gapPt": 28.47,
           "at": [
-            295.5,
-            389
+            301,
+            390
           ]
         },
         "Ale": {
           "overlap": 0,
-          "gapPt": 34.51,
+          "gapPt": 37.74,
           "at": [
-            303.5,
-            397
+            308.5,
+            395.5
           ]
         },
         "Surface": {
           "overlap": 0,
-          "gapPt": 34.21,
+          "gapPt": 37.47,
           "at": [
-            303.5,
-            396.5
+            308.5,
+            395
           ]
         },
         "Head": {
           "overlap": 0,
-          "gapPt": 34.06,
+          "gapPt": 37.35,
           "at": [
-            302.5,
-            397.5
+            309.5,
+            393
           ]
         },
         "Occlusion": {
           "overlap": 0,
-          "gapPt": 34.51,
+          "gapPt": 37.74,
           "at": [
-            303.5,
-            397
+            308.5,
+            395.5
           ]
         },
         "Rings": {
           "overlap": 0,
-          "gapPt": 36.5,
+          "gapPt": 39.39,
           "at": [
-            304,
-            399.5
+            309.5,
+            397
           ]
         }
       },
@@ -208,31 +203,31 @@
           382,
           744
         ],
-        "coveredSweepPixels": 33370
+        "coveredSweepPixels": 26330
       }
     },
     "watch": {
-      "calls": 17,
-      "triangles": 34620,
+      "calls": 19,
+      "triangles": 32948,
       "offscreenFrames": [
         [
           0,
-          5
+          4
         ],
         [
-          94,
-          131
+          95,
+          130
         ],
         [
-          202,
-          239
+          203,
+          238
         ],
         [
-          310,
-          347
+          311,
+          346
         ]
       ],
-      "edgePt": 6.17,
+      "edgePt": 12.69,
       "nearestEdgePart": "Tankard",
       "textures": [
         [
@@ -245,79 +240,79 @@
         ]
       ],
       "poses": 638,
-      "minBlindsContrast": 8.53,
-      "minGapPt": 9.9,
+      "minBlindsContrast": 7.84,
+      "minGapPt": 13.79,
       "details": {
         "Ring": {
           "overlap": 0,
-          "gapPt": 18.5,
+          "gapPt": 26.5,
           "at": [
-            317.5,
-            454.5
+            319,
+            446.5
           ]
         },
         "Tankard": {
           "overlap": 0,
-          "gapPt": 9.9,
+          "gapPt": 13.79,
           "at": [
-            322,
-            316.5
+            324.5,
+            319.5
           ]
         },
         "Ale": {
           "overlap": 0,
-          "gapPt": 20.84,
+          "gapPt": 23.82,
           "at": [
-            324,
-            329
+            328.5,
+            329.5
           ]
         },
         "Surface": {
           "overlap": 0,
-          "gapPt": 20.41,
+          "gapPt": 23.32,
           "at": [
-            324,
-            328.5
+            325.5,
+            331
           ]
         },
         "Head": {
           "overlap": 0,
-          "gapPt": 19,
+          "gapPt": 22.39,
           "at": [
-            319,
-            454
+            324.5,
+            330.5
           ]
         },
         "Bubbles": {
           "overlap": 0,
-          "gapPt": 27,
+          "gapPt": 32,
           "at": [
-            325,
-            446
+            324,
+            441
           ]
         },
         "Occlusion": {
           "overlap": 0,
-          "gapPt": 20.84,
+          "gapPt": 23.75,
           "at": [
-            324,
+            329,
             329
           ]
         },
         "Rings": {
           "overlap": 0,
-          "gapPt": 20.5,
+          "gapPt": 27.93,
           "at": [
-            319.5,
-            452.5
+            333.5,
+            330.5
           ]
         },
         "FoamBreak": {
           "overlap": 0,
-          "gapPt": 18.79,
+          "gapPt": 26.1,
           "at": [
-            342.5,
-            458
+            339.5,
+            449
           ]
         }
       }
@@ -326,13 +321,24 @@
   "landscape": {
     "huds": 23,
     "opaqueBlindsPixels": 1909,
+    "room": {
+      "calls": 4,
+      "triangles": 7279,
+      "parts": [
+        "Felt",
+        "Rail",
+        "Seats",
+        "Tavern",
+        "Walnut"
+      ]
+    },
     "play": {
-      "calls": 17,
-      "triangles": 34625,
+      "calls": 19,
+      "triangles": 32779,
       "offscreenFrames": [
         [
           0,
-          7
+          6
         ],
         [
           92,
@@ -347,7 +353,7 @@
           349
         ]
       ],
-      "edgePt": 7.59,
+      "edgePt": 12.09,
       "nearestEdgePart": "Tankard",
       "textures": [
         [
@@ -360,78 +366,13 @@
         ]
       ],
       "poses": 738,
-      "minBlindsContrast": 8.64,
-      "minGapPt": 27,
-      "details": {
-        "Ring": {
-          "overlap": 0,
-          "gapPt": 32.5,
-          "at": [
-            78.5,
-            264.5
-          ]
-        },
-        "Tankard": {
-          "overlap": 0,
-          "gapPt": 27,
-          "at": [
-            74,
-            270
-          ]
-        },
-        "Ale": {
-          "overlap": 0,
-          "gapPt": 38.5,
-          "at": [
-            75.5,
-            258.5
-          ]
-        },
-        "Surface": {
-          "overlap": 0,
-          "gapPt": 37,
-          "at": [
-            81,
-            260
-          ]
-        },
-        "Head": {
-          "overlap": 0,
-          "gapPt": 33.5,
-          "at": [
-            80.5,
-            263.5
-          ]
-        },
-        "Occlusion": {
-          "overlap": 0,
-          "gapPt": 37,
-          "at": [
-            78.5,
-            260
-          ]
-        },
-        "Rings": {
-          "overlap": 0,
-          "gapPt": 36,
-          "at": [
-            76.5,
-            261
-          ]
-        },
-        "FoamBreak": {
-          "overlap": 0,
-          "gapPt": 28.16,
-          "at": [
-            115.5,
-            270.5
-          ]
-        }
-      }
+      "minBlindsContrast": 8.03,
+      "minGapPt": 40,
+      "details": {}
     },
     "raise": {
-      "calls": 17,
-      "triangles": 34625,
+      "calls": 19,
+      "triangles": 32779,
       "offscreenFrames": [
         [
           92,
@@ -446,7 +387,7 @@
           349
         ]
       ],
-      "edgePt": 9.23,
+      "edgePt": 12.09,
       "nearestEdgePart": "Tankard",
       "textures": [
         [
@@ -459,66 +400,9 @@
         ]
       ],
       "poses": 566,
-      "minBlindsContrast": 8.64,
-      "minGapPt": 28.5,
-      "details": {
-        "Ring": {
-          "overlap": 0,
-          "gapPt": 32.5,
-          "at": [
-            78.5,
-            264.5
-          ]
-        },
-        "Tankard": {
-          "overlap": 0,
-          "gapPt": 28.5,
-          "at": [
-            78,
-            268.5
-          ]
-        },
-        "Ale": {
-          "overlap": 0,
-          "gapPt": 39,
-          "at": [
-            77,
-            258
-          ]
-        },
-        "Surface": {
-          "overlap": 0,
-          "gapPt": 37,
-          "at": [
-            81,
-            260
-          ]
-        },
-        "Head": {
-          "overlap": 0,
-          "gapPt": 33.5,
-          "at": [
-            80.5,
-            263.5
-          ]
-        },
-        "Occlusion": {
-          "overlap": 0,
-          "gapPt": 37,
-          "at": [
-            78.5,
-            260
-          ]
-        },
-        "Rings": {
-          "overlap": 0,
-          "gapPt": 36,
-          "at": [
-            77,
-            261
-          ]
-        }
-      },
+      "minBlindsContrast": 8.03,
+      "minGapPt": 40,
+      "details": {},
       "wagerOverlay": {
         "boundsPt": [
           721,
@@ -530,12 +414,12 @@
       }
     },
     "watch": {
-      "calls": 17,
-      "triangles": 34625,
+      "calls": 19,
+      "triangles": 32779,
       "offscreenFrames": [
         [
           0,
-          7
+          6
         ],
         [
           92,
@@ -550,7 +434,7 @@
           349
         ]
       ],
-      "edgePt": 9.23,
+      "edgePt": 12.09,
       "nearestEdgePart": "Tankard",
       "textures": [
         [
@@ -563,74 +447,9 @@
         ]
       ],
       "poses": 638,
-      "minBlindsContrast": 8.64,
-      "minGapPt": 27,
-      "details": {
-        "Ring": {
-          "overlap": 0,
-          "gapPt": 32.5,
-          "at": [
-            78.5,
-            264.5
-          ]
-        },
-        "Tankard": {
-          "overlap": 0,
-          "gapPt": 27,
-          "at": [
-            74,
-            270
-          ]
-        },
-        "Ale": {
-          "overlap": 0,
-          "gapPt": 38.5,
-          "at": [
-            75.5,
-            258.5
-          ]
-        },
-        "Surface": {
-          "overlap": 0,
-          "gapPt": 37,
-          "at": [
-            81,
-            260
-          ]
-        },
-        "Head": {
-          "overlap": 0,
-          "gapPt": 33.5,
-          "at": [
-            80.5,
-            263.5
-          ]
-        },
-        "Occlusion": {
-          "overlap": 0,
-          "gapPt": 37,
-          "at": [
-            78.5,
-            260
-          ]
-        },
-        "Rings": {
-          "overlap": 0,
-          "gapPt": 36,
-          "at": [
-            77,
-            261
-          ]
-        },
-        "FoamBreak": {
-          "overlap": 0,
-          "gapPt": 28.46,
-          "at": [
-            115.5,
-            270.5
-          ]
-        }
-      }
+      "minBlindsContrast": 8.03,
+      "minGapPt": 40,
+      "details": {}
     }
   }
 }

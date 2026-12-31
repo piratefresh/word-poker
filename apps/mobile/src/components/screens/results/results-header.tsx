@@ -9,21 +9,11 @@
  */
 
 import type { ReactElement } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Path } from "react-native-svg";
 
-import {
-  border,
-  colors,
-  fonts,
-  fontSize,
-  layout,
-  ledger,
-  opacity,
-  radius,
-  spacing,
-} from "@/constants/theme";
+import { BackChevron, WoodButton } from "@/components/hud/top-bar/wood-button";
+import { fonts, fontSize, ledger, spacing } from "@/constants/theme";
 
 /** The control's diameter — the design's circle, and the spacer that centres the stamp. */
 const CONTROL = 30;
@@ -52,16 +42,14 @@ export function ResultsHeader({
         },
       ]}
     >
-      <Pressable
-        accessibilityLabel="Back to the main menu"
-        accessibilityRole="button"
-        hitSlop={layout.hitSlop}
+      <WoodButton
+        diameter={CONTROL}
+        label="Back to the main menu"
         onPress={onBack}
-        style={({ pressed }) => [styles.back, pressed && styles.backPressed]}
         testID="results-back"
       >
         <BackChevron />
-      </Pressable>
+      </WoodButton>
 
       <Text
         allowFontScaling
@@ -74,20 +62,6 @@ export function ResultsHeader({
   );
 }
 
-/** The chevron, drawn rather than lettered — the design's own 9×13 stroke. */
-function BackChevron(): ReactElement {
-  return (
-    <Svg fill="none" height={13} viewBox="0 0 9 13" width={9}>
-      <Path
-        d="M7 1L2 6.5L7 12"
-        stroke={colors.gold}
-        strokeLinecap="round"
-        strokeWidth={border.thin}
-      />
-    </Svg>
-  );
-}
-
 const styles = StyleSheet.create({
   bar: {
     alignItems: "center",
@@ -97,17 +71,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.gutter,
     gap: spacing.sm,
   },
-  back: {
-    alignItems: "center",
-    backgroundColor: colors.surface,
-    borderColor: colors.borderStrong,
-    borderRadius: radius.pill,
-    borderWidth: border.hairline,
-    height: CONTROL,
-    justifyContent: "center",
-    width: CONTROL,
-  },
-  backPressed: { opacity: opacity.pressed },
   spacer: { width: CONTROL },
   stamp: {
     color: ledger.onFelt,

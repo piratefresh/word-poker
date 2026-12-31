@@ -18,6 +18,7 @@ import ale
 import motion
 import splash
 import tankard
+import tavern
 from mesh import Mesh, fade_disc, shadow
 from walnut import Table
 
@@ -150,7 +151,10 @@ def library():
         indirect,
         print_ring,
     ]
-    return {f.__name__: f() for f in functions}
+    return {f.__name__: f() for f in functions} | {
+        "flames": tavern.flames().finish(),
+        "firelight": tavern.firelight(),
+    }
 
 
 def build(scene, wide, assets):
@@ -228,19 +232,22 @@ def build(scene, wide, assets):
     deck = prop("Deck", stage="Room")
     motion.table_impulse(deck)
     room = prop("Furniture", parent=deck, stage="Room")
+    prop("Tavern", tavern.tavern(t, room, prop, assets), room)
+    prop("Seats", tavern.seats(t), room)
+    prop("Rail", tavern.rail(t), room)
     prop("Walnut", t.boards(), room)
     prop("Felt", t.cloth(), room)
     dark = Mesh(t.name + " • grounding", "Glass")
     t.seam_shadow(dark)
     t.fringe(dark)
+    t.daylight(dark)
     prop("Contact", dark.finish(), room)
 
-    # Put the grip over the outer stitching, away from the portrait seat.
-    # The banner only needs a vertical offset. Never resize for a control.
+    # Keep the optional studio jug clear of the seats and the nearer camera.
     jug = spot(
         "Jug",
-        (85, 228, 1.04) if wide else (320, 478, 0.71),
-        None if wide else (320, 430, 0.71),
+        (85, 228, 0.66) if wide else (320, 478, 0.56),
+        None if wide else (320, 430, 0.56),
     )
     jug.parent = deck
     foot = prop("Arrival", None, jug)
@@ -277,7 +284,8 @@ def build(scene, wide, assets):
     motion.cheer(pool)
     stars = prop("Stars", "glints", toast)
     motion.glint(stars)
-    scene.frame_set(73)
+    # Open in the unoccupied table pose. The optional jug study begins at frame 73.
+    scene.frame_set(1)
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

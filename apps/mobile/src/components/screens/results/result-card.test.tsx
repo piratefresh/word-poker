@@ -81,6 +81,9 @@ describe("<ResultCard />", () => {
     expect(view.getByText("1ST · ALL-IN")).toBeOnTheScreen();
     expect(view.getByText("ALL-IN")).toBeOnTheScreen();
     expect(view.getByText("Can only win the main pot")).toBeOnTheScreen();
+
+    await view.rerender(<ResultCard landscape seat={seat} side="right" />);
+    expect(view.getByText("1ST\nALL-IN")).toHaveProp("numberOfLines", 2);
   });
 
   test("caps the avatar with the seat's place, except where the seat has none", async () => {

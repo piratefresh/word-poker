@@ -6,10 +6,8 @@
  * rather than a live surface — no timers of its own, no sockets, one frozen payload and one
  * entrance sequence (STO-379).
  *
- * It is not a route. The engine lives in `useOfflineGame`, owned by the offline screen, and a
- * pushed route would need the adapter hoisted or bridged — that is STO-277's store. This is a
- * full-screen surface the offline screen presents over the felt, the `SessionOver` pattern,
- * fed by the adapter it already holds. Moving it to a route when the store lands is mechanical.
+ * The table owns the renderer and keeps it parked through the modal. Both modes supply the
+ * settled hand and their own deal action. Switching to the fallback never remounts the modal.
  *
  * The payload is frozen the moment it is handed over: the table can advance behind this
  * surface (a deal, a bot's beat), and nothing rendered here may follow it — a scoreboard that
@@ -17,6 +15,7 @@
  */
 
 import { QUEST_CATALOG } from "@wordpoker/game-rules";
+import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
@@ -30,12 +29,14 @@ import {
   resultsTable,
   spacing,
 } from "@/constants/theme";
+import type { TableSkin } from "@/features/table/table-preferences";
 import { MODAL_ORIENTATIONS } from "@/lib/ui/modal-orientations";
 import { useQuests } from "@/lib/quests/quests-provider";
 import { useResultsEntrance } from "./use-results-entrance";
 
 import { RatingCard } from "./rating-card";
 import { ResultsActions, type NextHandProps } from "./results-actions";
+import { ResultsArt, resultsDeck } from "./results-art";
 import { ResultsHeader } from "./results-header";
 import { ResultsTable } from "./results-table";
 import { RiverReview, type RiverReviewProps } from "./river-review";
@@ -44,6 +45,8 @@ import type { ResultsSnapshot } from "./results-types";
 export interface ResultsScreenProps {
   /** The settled hand, mapped once by `buildResultsSnapshot`. */
   readonly snapshot: ResultsSnapshot;
+  /** Undefined while the renderer is loading, disabled or unavailable. */
+  readonly skin?: TableSkin;
   /** Leaves for the next hand (the engine's own `deal`). */
   readonly replay?: { readonly requested: number; readonly total: number };
   /** River Review (§44), for the seat that holds it: drawn under the scoreboard. */
@@ -57,7 +60,7 @@ export interface ResultsScreenProps {
   readonly onExit: () => void;
 }
 
-export function ResultsScreen({ snapshot, replay, review, nextHand, onShown, onDeal, onExit }: ResultsScreenProps): ReactElement {
+export function ResultsScreen({ snapshot, skin: activeSkin, replay, review, nextHand, onShown, onDeal, onExit }: ResultsScreenProps): ReactElement {
   const shown = useRef(onShown);
   useEffect(() => {
     shown.current?.();
@@ -72,6 +75,16 @@ export function ResultsScreen({ snapshot, replay, review, nextHand, onShown, onD
 
   const heroWon = hand.seats.some((seat) => seat.isYou && seat.takesPot);
   const { clock, fade, ready } = useResultsEntrance({ heroWon });
+  const [artFailed, setArtFailed] = useState(false);
+  const onArtError = () => setArtFailed(true);
+  const skin = artFailed ? undefined : activeSkin;
+  const deck = resultsDeck(skin, landscape, heroWon);
+  // Keep the hand and its artwork together on tablets and desktop.
+  const sheet = skin && { maxWidth: landscape ? 960 : 480 };
+  const sides = {
+    paddingLeft: Math.max(spacing.gutter, insets.left),
+    paddingRight: Math.max(spacing.gutter, insets.right),
+  };
 
   const content = useAnimatedStyle(() => ({ opacity: fade.get() }));
 
@@ -86,61 +99,72 @@ export function ResultsScreen({ snapshot, replay, review, nextHand, onShown, onD
       transparent
       visible
     >
-      <View style={styles.surface}>
-        <ResultsHeader hand={hand.hand} onBack={onExit} />
-        <Animated.View style={[styles.body, content]}>
-          <ScrollView
-            contentContainerStyle={[
-              styles.content,
-              {
-                paddingBottom: insets.bottom + spacing.huge,
-                paddingLeft: Math.max(spacing.gutter, insets.left),
-                paddingRight: Math.max(spacing.gutter, insets.right),
-              },
-            ]}
-            testID="results-scroll">
-            <ResultsTable clock={clock} landscape={landscape} snapshot={hand} />
-
-            <View style={landscape ? styles.footerRow : styles.footer}>
-              <Text style={[styles.summary, landscape && styles.summaryRow]} testID="results-summary">
-                {hand.summary}
-              </Text>
-              <View style={[styles.actions, landscape && styles.actionsRow]}>
-                <ResultsActions
-                  clock={clock}
-                  nextHand={nextHand}
-                  onDeal={onDeal}
-                  onExit={onExit}
-                  ready={ready}
-                  replay={replay}
-                />
-              </View>
+      <View
+        style={[styles.surface, skin && { backgroundColor: deck?.room ?? "transparent" }]}
+        testID="results-surface"
+      >
+        {skin && !deck ? (
+          <LinearGradient
+            colors={["rgba(0,0,0,0.48)", "rgba(0,0,0,0.12)", "rgba(0,0,0,0.24)", "rgba(0,0,0,0.72)"]}
+            locations={[0, 0.22, 0.7, 1]}
+            pointerEvents="none"
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
+        <View style={[styles.sheet, sheet]}>
+          {deck && <ResultsArt deck={deck} section="header" inset={insets.top} onError={onArtError} />}
+          <ResultsHeader hand={hand.hand} onBack={onExit} />
+        </View>
+        <Animated.View style={[styles.sheet, sheet, styles.body, content]}>
+          <ScrollView contentContainerStyle={styles.scroll} testID="results-scroll">
+            <View style={[styles.board, sides]}>
+              {deck && <ResultsArt deck={deck} section="board" onError={onArtError} />}
+              <ResultsTable clock={clock} landscape={landscape} skin={skin} snapshot={hand} />
             </View>
 
-            {review === undefined ? null : <RiverReview {...review} />}
-
-            {/* The quests this hand completed (STO-525); nothing renders when none did, so
-                `.maestro/offline-hand.yaml` sees the same screen it always has. */}
-            {lastCompletions.length > 0 ? (
-              <View style={styles.questChips} testID="quest-completions">
-                {lastCompletions.map((id) => {
-                  const def = QUEST_CATALOG.find((candidate) => candidate.id === id);
-                  if (def === undefined) return null;
-                  return (
-                    <View key={id} style={styles.questChip} testID={`quest-complete-${id}`}>
-                      <Text style={styles.questChipText}>{`★ ${def.title} · +${def.reward}`}</Text>
-                    </View>
-                  );
-                })}
+            <View style={[styles.content, sides, { paddingBottom: insets.bottom + spacing.huge }]}>
+              {deck && <ResultsArt deck={deck} section="footer" onError={onArtError} />}
+              <View style={landscape ? styles.footerRow : styles.footer}>
+                <Text style={[styles.summary, skin && styles.summaryOnArt, landscape && styles.summaryRow]} testID="results-summary">
+                  {hand.summary}
+                </Text>
+                <View style={[styles.actions, landscape && styles.actionsRow]}>
+                  <ResultsActions
+                    clock={clock}
+                    nextHand={nextHand}
+                    onDeal={onDeal}
+                    onExit={onExit}
+                    ready={ready}
+                    replay={replay}
+                  />
+                </View>
               </View>
-            ) : null}
 
-            {/* A rating is only worth its replay: a table that keeps its seed has no card. */}
-            {hand.seed !== null ? (
-              <View style={styles.rating}>
-                <RatingCard handNo={hand.hand} seed={hand.seed} />
-              </View>
-            ) : null}
+              {review === undefined ? null : <RiverReview {...review} />}
+
+              {/* The quests this hand completed (STO-525); nothing renders when none did, so
+                  `.maestro/offline-hand.yaml` sees the same screen it always has. */}
+              {lastCompletions.length > 0 ? (
+                <View style={styles.questChips} testID="quest-completions">
+                  {lastCompletions.map((id) => {
+                    const def = QUEST_CATALOG.find((candidate) => candidate.id === id);
+                    if (def === undefined) return null;
+                    return (
+                      <View key={id} style={styles.questChip} testID={`quest-complete-${id}`}>
+                        <Text style={styles.questChipText}>{`★ ${def.title} · +${def.reward}`}</Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : null}
+
+              {/* A rating is only worth its replay: a table that keeps its seed has no card. */}
+              {hand.seed !== null ? (
+                <View style={[styles.rating, skin && styles.ratingOnArt]}>
+                  <RatingCard handNo={hand.hand} seed={hand.seed} />
+                </View>
+              ) : null}
+            </View>
           </ScrollView>
         </Animated.View>
       </View>
@@ -149,12 +173,15 @@ export function ResultsScreen({ snapshot, replay, review, nextHand, onShown, onD
 }
 
 const styles = StyleSheet.create({
-  // The wooden room the table stands in, opaque: the results are a surface over the live table.
   surface: { backgroundColor: resultsTable.room, flex: 1 },
+  sheet: { alignSelf: "center", width: "100%" },
   body: { flex: 1 },
+  scroll: { flexGrow: 1 },
+  board: { paddingTop: spacing.sm },
   content: {
+    flexGrow: 1,
     gap: spacing.md,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.md,
     width: "100%",
   },
   footer: { flexDirection: "column-reverse", gap: spacing.sm },
@@ -166,10 +193,12 @@ const styles = StyleSheet.create({
     letterSpacing: 1.4,
   },
   summaryRow: { flex: 1 },
+  summaryOnArt: { color: colors.textBright, textAlign: "center" },
   actions: { alignSelf: "stretch" },
   actionsRow: { flex: 1 },
   // The rating is the afterthought of the payoff: under the scoreboard, spaced off it.
   rating: { marginTop: spacing.md },
+  ratingOnArt: { backgroundColor: colors.scrim, borderRadius: radius.lg },
   questChips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, marginTop: spacing.sm },
   questChip: {
     backgroundColor: colors.goldDeep,

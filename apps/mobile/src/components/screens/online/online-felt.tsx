@@ -170,6 +170,7 @@ export function OnlineFelt({
   });
 
   const reconnecting = connection === "reconnecting";
+  const showingResults = waiting === null && results !== null && !celebratingWin && !xp.holding;
   // Between hands (the hero has put the results away), the felt waits on the room's own deal.
   const countdown = countdownLabel(useNextHandCountdown(nextHandAt));
   const betweenHands = nextHandAt !== null;
@@ -243,6 +244,17 @@ export function OnlineFelt({
               reconnecting,
               reconnects,
               won: celebratingWin,
+              renderResults: showingResults ? (skin) => (
+                <ResultsScreen
+                  onDeal={() => room.send(GAME_MESSAGES.resultsSeen)}
+                  onExit={onLeave}
+                  nextHand={{ at: nextHandAt, sitOutNext, onSitOut: setSitOut }}
+                  replay={replay ?? undefined}
+                  review={reviewOf(powers?.review, game)}
+                  skin={skin}
+                  snapshot={results}
+                />
+              ) : undefined,
             }}
             winOverlay={
               xp.hero !== null ? (
@@ -311,23 +323,9 @@ export function OnlineFelt({
       </WordBuilder>
     );
 
-  const showingResults = waiting === null && results !== null && !celebratingWin && !xp.holding;
-
   return (
     <View style={styles.root}>
       <CoachProvider tour={help.tour}>{body}</CoachProvider>
-      {showingResults ? (
-        <ResultsScreen
-          onDeal={() => {
-            room.send(GAME_MESSAGES.resultsSeen);
-          }}
-          onExit={onLeave}
-          nextHand={{ at: nextHandAt, sitOutNext, onSitOut: setSitOut }}
-          replay={replay ?? undefined}
-          review={reviewOf(powers?.review, game)}
-          snapshot={results}
-        />
-      ) : null}
       <SaveProgressSheet
         onClose={() => setSaveDismissed(true)}
         visible={!saveDismissed && showingResults && !!session?.user.isAnonymous}

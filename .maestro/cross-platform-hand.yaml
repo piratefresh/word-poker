@@ -84,7 +84,7 @@ tags: [web, online, cross-platform]
     id: "action-check-call"
 - extendedWaitUntil:
     visible:
-      id: "xp-result-continue|simple-win-continue|Back to the main menu"
+      id: "xp-result-continue|simple-win-continue|results-back"
     timeout: 60000
 - runFlow:
     when:
@@ -112,4 +112,4 @@ tags: [web, online, cross-platform]
 - assertNotVisible: "The window closed"
 - takeScreenshot: cross-platform-web-results
 - tapOn:
-    id: "Back to the main menu"
+    id: "results-back"

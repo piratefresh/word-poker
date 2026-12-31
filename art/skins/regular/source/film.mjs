@@ -3,9 +3,24 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import { join } from "node:path";
-import { bare, launch, open, preview, review, screens, work, json } from "./studio.mjs";
+import { bare, launch, open, preview, review, root, screens, work, json } from "./studio.mjs";
 import { cues, hammer, length, sample, station, landing, sipStarts } from "./hand.mjs";
 import { contact, knock, offsets, rate, drink, drinkLead } from "./knock.mjs";
+
+// The app covers GPU startup with the same camera. Its picker reuses the wide view.
+async function tableStill(browser, screen) {
+  const page = await bare(browser, screen);
+  const image = await page.evaluate((index) => {
+    const view = table.views[index];
+    const jug = view.scene.getObjectByName((index ? "Wide" : "Tall") + "Jug");
+    jug.visible = false;
+    table.draw(0, 0, 0, 0);
+    return table.gl.domElement.toDataURL("image/webp", 0.92);
+  }, screen.index);
+  const file = screen.index ? "regular-table.webp" : "regular-table-portrait.webp";
+  writeFileSync(join(root, "apps/mobile/assets/images/table-skins", file), Buffer.from(image.split(",")[1], "base64"));
+  await page.close();
+}
 
 async function stills(browser, screen) {
   const page = await open(browser, screen);
@@ -365,6 +380,7 @@ const requested = process.argv.slice(2);
 const browser = await launch();
 try {
   for (const screen of screens) {
+    if (requested.includes("--table")) await tableStill(browser, screen);
     if (!requested.length || requested.includes("--stills")) await stills(browser, screen);
     // Only captures of the running game should write the two gameplay movies.
     if (requested.includes("--live") || requested.includes("--" + screen.name))

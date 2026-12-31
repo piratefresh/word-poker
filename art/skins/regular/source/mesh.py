@@ -2,13 +2,13 @@
 
 from contextlib import contextmanager
 from functools import lru_cache
-from math import cos, pi, radians, sin, tau
+from math import cos, pi, radians, sin, sqrt, tau
 
 import bpy
 from mathutils import Euler, Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 WHITE = (1.0, 1.0, 1.0)
-BLANK = (1550, 1800)
 KEY = Vector((-0.55, -0.22, 0.85)).normalized()
 EYE = Vector((0, -0.645, 0.764)).normalized()
 HALF = (KEY + EYE).normalized()
@@ -63,6 +63,8 @@ def lit(col, n, spec=0, hardness=22):
 class Mesh:
     def __init__(self, name, surface="Enamel"):
         self.name, self.surface = name, surface
+        # Plain faces sample a white swatch on the same sheet as their neighbours.
+        self.blank = (1760, 192) if surface == "Walnut" else (1550, 1800)
         self.points, self.faces, self.uv, self.colors = [], [], [], []
         self.matrix = Matrix.Identity(4)
 
@@ -75,7 +77,9 @@ class Mesh:
         finally:
             self.matrix = before
 
-    def vert(self, point, color=WHITE, uv=BLANK, alpha=1):
+    def vert(self, point, color=WHITE, uv=None, alpha=1):
+        if uv is None:
+            uv = self.blank
         self.points.append(tuple((self.matrix @ Vector(point)) * 0.01))
         self.colors.append((*rgb(color), alpha))
         self.uv.append((uv[0] / 2048, 1 - uv[1] / 2048))
@@ -128,7 +132,7 @@ class Mesh:
                 x, y = cos(a), sin(a)
                 n = self.normal(x * (bz - az), y * (bz - az), ar - br)
                 c = color(a) if callable(color) else lit(color, n, spec)
-                uv = map_uv(rect, u, 1 - j / (len(rings) - 1)) if rect else BLANK
+                uv = map_uv(rect, u, 1 - j / (len(rings) - 1)) if rect else None
                 row.append(self.vert((r * x, r * y, z), c, uv, *other))
             if prev is not None:
                 self.join(prev, row, not rect)
@@ -140,7 +144,7 @@ class Mesh:
         for i in range(count):
             a = tau * i / count + pi / 2
             x, y = cos(a), sin(a)
-            uv = map_uv(rect, 0.5 + x * 0.5, 0.5 - y * 0.5) if rect else BLANK
+            uv = map_uv(rect, 0.5 + x * 0.5, 0.5 - y * 0.5) if rect else None
             row.append(self.vert((x * r, y * r, z), color, uv, alpha))
         self.fan(row, down=down)
 
@@ -164,6 +168,36 @@ class Mesh:
                 self.join(prev, row)
             prev = row
         self.fan(prev, self.vert((x, y, z + rz), color, alpha=alpha))
+
+
+def occlude(mesh, samples=48, radius=0.15):
+    """Short visibility rays tint recesses but leave the bright edges intact."""
+    mesh.calc_loop_triangles()
+    bvh = BVHTree.FromPolygons(
+        [v.co for v in mesh.vertices], [t.vertices[:] for t in mesh.loop_triangles], all_triangles=True
+    )
+    dirs = []
+    for i in range(samples):
+        x = 1 - 2 * (i + 0.5) / samples
+        a = i * pi * (3 - sqrt(5))
+        dirs.append(Vector((sqrt(1 - x * x) * cos(a), sqrt(1 - x * x) * sin(a), x)))
+    light = mesh.color_attributes["Light"].data
+    for vertex in mesh.vertices:
+        n = vertex.normal
+        start = vertex.co + n * 0.003
+        total = 0.0
+        vis = 0.0
+        for d in dirs:
+            k = d.dot(n)
+            if k < 0.02:
+                continue
+            total += k
+            dist = bvh.ray_cast(start, d, radius)[3]
+            vis += k * (1 if dist is None else min(1, dist / radius) ** 0.65)
+        strength = 1 - vis / total if total else 0
+        c = light[vertex.index].color
+        for j, t in enumerate((0.75, 0.88, 0.86)):
+            c[j] *= 1 - strength * t
 
 
 def fade_disc(m, x, y, rx, ry, z, stops, steps=28):

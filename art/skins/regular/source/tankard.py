@@ -1,18 +1,19 @@
 """Coopered tankard. One shared model for both orientations, including the inside."""
 
-from math import cos, pi, sin, sqrt, tau
+from math import cos, pi, sin, tau
 from random import Random
 
 from mathutils import Vector
-from mathutils.bvhtree import BVHTree
-from mesh import WHITE, Mesh, lit, map_uv, mix, shade
+from mesh import WHITE, Mesh, lit, map_uv, mix, occlude, shade
 
 # In design points. The liquid and the foam can actually travel to the floor.
 FLOOR = 9
 INNER = 38
 FULL = 91
 STAVES = 16
-SIDES = STAVES * 5
+# Three segments per stave keep the optional jug round at its game size and
+# leave the bulk of the visible detail budget for the room.
+SIDES = STAVES * 3
 OAK = (1029, 1028, 1014, 502)
 IRON = (3, 772, 2042, 248)
 
@@ -299,36 +300,6 @@ def grip(m):
                 20,
                 0.59,
             )
-
-
-def occlude(mesh, samples=48):
-    """Short visibility rays tint recesses but leave the baked enamel highlights intact."""
-    mesh.calc_loop_triangles()
-    bvh = BVHTree.FromPolygons(
-        [v.co for v in mesh.vertices], [t.vertices[:] for t in mesh.loop_triangles], all_triangles=True
-    )
-    dirs = []
-    for i in range(samples):
-        x = 1 - 2 * (i + 0.5) / samples
-        a = i * pi * (3 - sqrt(5))
-        dirs.append(Vector((sqrt(1 - x * x) * cos(a), sqrt(1 - x * x) * sin(a), x)))
-    light = mesh.color_attributes["Light"].data
-    for vertex in mesh.vertices:
-        n = vertex.normal
-        start = vertex.co + n * 0.003
-        total = 0.0
-        vis = 0.0
-        for d in dirs:
-            k = d.dot(n)
-            if k < 0.02:
-                continue
-            total += k
-            dist = bvh.ray_cast(start, d, 0.165)[3]
-            vis += k * (1 if dist is None else min(1, dist / 0.15) ** 0.65)
-        strength = 1 - vis / total if total else 0
-        c = light[vertex.index].color
-        for j, t in enumerate((0.75, 0.88, 0.86)):
-            c[j] *= 1 - strength * t
 
 
 def body():

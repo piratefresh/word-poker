@@ -16,8 +16,10 @@ const RESIZE = { offsetSize: true } as const;
 export function SceneCanvas({ width, height, opaque, ...props }: SceneCanvasProps) {
   return (
     <View style={{ height, width }}>
-      {/* Fiber's wrapper sets `pointer-events: auto`, which would undo the scene's `none`. */}
+      {/* WebKit can stop presenting a resized WebGL surface. Give the table's two named
+          cameras their own canvas on rotation. A resize within the same view reuses it. */}
       <Canvas
+        key={props.camera?.name}
         gl={opaque ? { alpha: false } : undefined}
         dpr={[1, 2]}
         resize={RESIZE}

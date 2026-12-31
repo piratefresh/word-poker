@@ -114,6 +114,36 @@ function masks({ name, width, height }) {
   return { ...info, ui: layers, glyphs: new Map(glyphs) };
 }
 
+// Exercise the shipping view separately from the optional jug sweep. The
+// hearth moves across a hand but the camera, seats and table stay anchored.
+function playingRoom(index) {
+  const { scene, camera } = table.views[index];
+  const part = (name) => scene.getObjectByName((index ? "Wide" : "Tall") + name);
+  const jug = part("Jug");
+  jug.visible = false;
+  try {
+    const { calls, triangles } = table.draw(0, 0, 0, 0);
+    const room = part("Room");
+    const lens = camera.matrixWorld.clone(), deck = room.matrixWorld.clone();
+    const flame = part("Fire"), glow = part("Firelight");
+    const first = flame.morphTargetInfluences.slice();
+    const size = glow.scale.x;
+    let moving = false, lit = false;
+    for (const [i, street] of [0, 1.2, 3, 4.8, 6.6].entries()) {
+      table.draw(i * 0.23, 0, 0, street);
+      if (!deck.equals(room.matrixWorld) || !lens.equals(camera.matrixWorld)) {
+        throw new Error("The room moved between streets");
+      }
+      moving ||= first.some((v, j) => Math.abs(v - flame.morphTargetInfluences[j]) > 0.1);
+      lit ||= Math.abs(glow.scale.x / size - 1) > 0.04;
+    }
+    if (!moving || !lit) throw new Error("The hearth or its light is still");
+    return { calls, triangles, parts: Object.keys(room.userData.parts) };
+  } finally {
+    jug.visible = true;
+  }
+}
+
 function sweep({ index, width, height, mode }) {
   const screen = table.views[index];
   const { scene, camera, mixer, idle, hand, win, layout } = screen;
@@ -129,7 +159,7 @@ function sweep({ index, width, height, mode }) {
     if (!ob.isMesh) return;
     if (ob.material.map) textures.add(ob.material.map.image);
     const key = ob.name.slice(4);
-    if (["Contact", "Shadow", "Umbra", "Room"].includes(key)) return;
+    if (["Contact", "Shadow", "Umbra", "Room", "Fire", "Firelight"].includes(key)) return;
     const geo = ob.geometry;
     const regions = ob.userData.parts || { [key]: [0, geo.index.count / 3] };
     for (const [name, [from, size]] of Object.entries(regions)) {
@@ -265,7 +295,10 @@ function clearance(pixels, ui, w, h) {
 async function measure(browser, screen) {
   const { ui, glyphs, total, w, h, panel } = masks(screen);
   const page = await bare(browser, screen);
-  const result = { huds: total, opaqueBlindsPixels: glyphs.size };
+  const room = await page.evaluate(playingRoom, screen.index);
+  assert.ok(room.calls <= 4 && room.triangles <= 8000);
+  assert.deepEqual(room.parts.sort(), ["Felt", "Rail", "Seats", "Tavern", "Walnut"]);
+  const result = { huds: total, opaqueBlindsPixels: glyphs.size, room };
   for (const [mode, full] of ui.entries()) {
     const mask = Buffer.from(full);
     // Inside the wager card keep checking the underlying gameplay HUD.

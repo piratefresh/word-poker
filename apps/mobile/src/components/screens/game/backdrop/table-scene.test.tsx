@@ -1,6 +1,6 @@
 import { act, render } from "@testing-library/react-native";
 import type { ComponentProps } from "react";
-import { View } from "react-native";
+import { Text, View } from "react-native";
 
 import type TableCanvas from "./table-canvas";
 import { TableScene } from "./table-scene";
@@ -58,9 +58,9 @@ beforeEach(() => {
 
 test("covers loading, pauses for a restored snapshot and holds the local win only once", async () => {
   const view = await render(scene());
-  expect(view.getByTestId("original-table", hidden)).toBeOnTheScreen();
+  expect(view.getByTestId("regular-table-still", hidden)).toBeOnTheScreen();
   await act(async () => mockCanvas!.onReady());
-  expect(view.queryByTestId("original-table", hidden)).toBeNull();
+  expect(view.queryByTestId("regular-table-still", hidden)).toBeNull();
   await view.rerender(scene({ reconnecting: true }));
   expect(mockCanvas?.animate).toBe(false);
   await view.rerender(scene({
@@ -77,14 +77,22 @@ test("covers loading, pauses for a restored snapshot and holds the local win onl
   expect(view.getByTestId("results")).toBeOnTheScreen();
 });
 
-test("hidden jug keeps the 3D table, skips audio and never delays Regular results", async () => {
+test("the hearth respects motion settings without jug audio or a delay at payout", async () => {
   mockJug = false;
   const view = await render(scene());
   await act(async () => mockCanvas!.onReady());
   expect(view.queryByTestId("original-table", hidden)).toBeNull();
-  expect(mockCanvas).toMatchObject({ skin: "regular", animate: false, sound: false });
+  expect(mockCanvas).toMatchObject({ skin: "regular", animate: true, sound: false });
+  await view.rerender(scene({ reconnecting: true }));
+  expect(mockCanvas?.animate).toBe(false);
+  mockReduced = true;
+  await view.rerender(scene());
+  expect(mockCanvas?.animate).toBe(false);
+  mockReduced = false;
+  await view.rerender(scene());
+  expect(mockCanvas?.animate).toBe(true);
   await view.rerender(scene(payout));
-  expect(mockCanvas?.toast).toBe(false);
+  expect(mockCanvas).toMatchObject({ animate: false, toast: false });
   expect(view.getByTestId("results")).toBeOnTheScreen();
   mockReduced = true;
   await view.rerender(scene(payout));
@@ -96,6 +104,7 @@ test("hidden jug keeps the 3D table, skips audio and never delays Regular result
 
 test("a practice skin follows Raise and sitting out without loading jug audio", async () => {
   const view = await render(scene({ skin: "hologram-table" }));
+  expect(view.getByTestId("original-table", hidden)).toBeOnTheScreen();
   await act(async () => mockCanvas!.onReady());
   expect(mockCanvas).toMatchObject({ skin: "hologram-table", sound: false, raiseOpen: false });
   await view.rerender(scene({ skin: "hologram-table", raiseOpen: true }));
@@ -104,12 +113,41 @@ test("a practice skin follows Raise and sitting out without loading jug audio", 
   expect(mockCanvas).toMatchObject({ sittingOut: true, raiseOpen: false });
 });
 
-test("GPU loss during a win restores the 2D table and lets the player continue", async () => {
+test("Results keeps one settled scene, falls back on GPU loss and never waits for a toast", async () => {
+  const renderResults = (skin?: string) => <Text testID="scoreboard">{skin ?? "flat"}</Text>;
+  const view = await render(scene({ skin: "pirate-ship" }));
+  await act(async () => mockCanvas!.onReady());
+  const result = { ...payout, skin: "pirate-ship", renderResults } as const;
+  await view.rerender(scene(result));
+  expect(view.getByTestId("scoreboard")).toHaveTextContent("pirate-ship");
+  expect(view.queryByTestId("results")).toBeNull();
+  expect(mockCanvas).toMatchObject({ animate: false, results: true, toast: false, stage: "payout" });
+  await view.rerender(scene({ ...result, width: 844, height: 390 }));
+  expect(mockCanvas).toMatchObject({ animate: false, width: 844, skin: "pirate-ship" });
+  await act(async () => mockCanvas!.onFail());
+  expect(view.getByTestId("scoreboard")).toHaveTextContent("flat");
+});
+
+test("Regular Results waits for a ready backdrop, then the next deal resumes only the hearth", async () => {
+  mockJug = false;
+  const renderResults = (skin?: string) => <Text testID="scoreboard">{skin ?? "flat"}</Text>;
+  const view = await render(scene({ game: payout.game, renderResults }));
+  expect(view.getByTestId("scoreboard")).toHaveTextContent("flat");
+  expect(view.queryByTestId("regular-table-still", hidden)).toBeNull();
+  await act(async () => mockCanvas!.onReady());
+  expect(view.getByTestId("scoreboard")).toHaveTextContent("regular");
+  expect(mockCanvas).toMatchObject({ animate: false, results: true, sound: false, toast: false });
+  await view.rerender(scene({ game: { handId: "two", phase: "preflop" } }));
+  expect(view.queryByTestId("scoreboard")).toBeNull();
+  expect(mockCanvas).toMatchObject({ results: false, animate: true, stage: "preflop", sound: false, toast: false });
+});
+
+test("GPU loss during a win restores the Regular still and lets the player continue", async () => {
   const view = await render(scene());
   await act(async () => mockCanvas!.onReady());
   await view.rerender(scene(payout));
   await act(async () => mockCanvas!.onFail());
-  expect(view.getByTestId("original-table", hidden)).toBeOnTheScreen();
+  expect(view.getByTestId("regular-table-still", hidden)).toBeOnTheScreen();
   expect(view.getByTestId("results")).toBeOnTheScreen();
 });
 

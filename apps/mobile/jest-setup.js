@@ -26,7 +26,7 @@ jest.mock("expo-audio", () => {
 jest.mock("@/components/screens/game/backdrop/table-backdrop", () => ({ TableBackdrop: () => null }));
 // No GPU in Jest. Keep the real hand-end modal in the screen suites.
 jest.mock("@/components/screens/game/backdrop/table-scene", () => ({
-  TableScene: ({ winOverlay }) => winOverlay ?? null,
+  TableScene: ({ renderResults, winOverlay }) => renderResults?.() ?? winOverlay ?? null,
 }));
 
 // The 3D street behind Home is WebGL decoration, which a test renderer has no context for.

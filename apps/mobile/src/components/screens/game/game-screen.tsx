@@ -314,7 +314,10 @@ function GameScreenBody({
   // name and no clock to drain.
   const actingSeat =
     game.players.find((player) => player?.status === "thinking") ?? null;
+  // Keep the controls mounted so Android doesn't decode the Rive wager button on every deal.
+  const hiddenForResults = tableScene?.renderResults && styles.hidden;
   const heroActing =
+    !hiddenForResults &&
     !waiting &&
     game.players.find((player) => player?.isHero)?.status === "your-turn";
   const rowIsHeros = heroActing || game.betting.primary === "confirm";
@@ -523,6 +526,7 @@ function GameScreenBody({
           pointerEvents="box-none"
           style={[
             styles.content,
+            hiddenForResults,
             {
               maxWidth: landscape ? undefined : stageWidth,
               // paddingBottom: bottomInset,
@@ -733,7 +737,7 @@ function GameScreenBody({
             lesson?.stamp ??
             (game.wordSubmission ? "FINAL STAGE" : undefined)
           }
-          style={{ top: insets.top, elevation: 2, zIndex: 2 }}
+          style={[{ top: insets.top, elevation: 2, zIndex: 2 }, hiddenForResults]}
           turn={waiting || lesson || game.untimed ? null : view}
           turnPhrase={
             game.wordSubmission
@@ -742,7 +746,7 @@ function GameScreenBody({
           }
           testID="game-hud"
         />
-        {modal ? (
+        {!hiddenForResults && modal ? (
           <View
             pointerEvents="box-none"
             style={styles.modalLayer}
@@ -934,6 +938,7 @@ const styles = StyleSheet.create({
     right: 0,
   },
   screen: { flex: 1 },
+  hidden: { display: "none" },
   modalLayer: { ...StyleSheet.absoluteFill, elevation: 40, zIndex: 40 },
   content: { alignSelf: "center", flex: 1, width: "100%", zIndex: 1 },
   turnGlow: { bottom: 0, left: 0, position: "absolute", right: 0 },

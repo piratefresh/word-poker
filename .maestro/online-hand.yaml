@@ -114,5 +114,5 @@ tags:
 - assertNotVisible:
     text: "The window closed"
 - tapOn:
-    id: "Back to the main menu"
+    id: "results-back"
 - waitForAnimationToEnd

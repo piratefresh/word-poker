@@ -24,6 +24,7 @@ import { useState, type ReactElement } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
+import { GameButton } from "@/components/ui/game-button";
 import {
   border,
   colors,
@@ -31,7 +32,6 @@ import {
   fontSize,
   gradients,
   layout,
-  opacity,
   radius,
   spacing,
 } from "@/constants/theme";
@@ -251,33 +251,26 @@ export function RatingCard({ handNo, seed }: RatingCardProps): ReactElement {
         </View>
       ) : null}
 
-      <View style={styles.footer}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !canSend }}
-          disabled={!canSend}
-          onPress={() => void submit()}
-          style={[styles.send, !canSend && styles.sendOff]}
-          testID="rating-send"
-        >
-          <LinearGradient
-            {...gradients.goldButton}
-            style={StyleSheet.absoluteFill}
+      <GameButton
+        accessibilityLabel="Send"
+        compact
+        disabled={!canSend}
+        label="SEND"
+        onPress={() => void submit()}
+        style={styles.send}
+        testID="rating-send"
+        variant="gold"
+      >
+        <Svg fill="none" height={14} viewBox="0 0 24 24" width={14}>
+          <Path
+            d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"
+            stroke={colors.onGold}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
           />
-          <Svg fill="none" height={14} viewBox="0 0 24 24" width={14}>
-            <Path
-              d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"
-              stroke={colors.onGold}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-            />
-          </Svg>
-          <Text allowFontScaling style={styles.sendLabel}>
-            Send
-          </Text>
-        </Pressable>
-      </View>
+        </Svg>
+      </GameButton>
 
       {refusal !== null ? (
         <Text allowFontScaling style={styles.refusal} testID="rating-error">
@@ -426,26 +419,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     marginTop: spacing.sm,
   },
-  footer: {
-    alignItems: "flex-end",
-    marginTop: spacing.lg,
-  },
   send: {
-    alignItems: "center",
-    borderRadius: radius.md,
-    flexDirection: "row",
-    gap: spacing.sm,
-    overflow: "hidden",
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  sendOff: {
-    opacity: opacity.disabled,
-  },
-  sendLabel: {
-    color: colors.onGold,
-    fontFamily: fonts.sansBold,
-    fontSize: fontSize.small,
+    alignSelf: "flex-end",
+    marginTop: spacing.lg,
   },
   refusal: {
     color: colors.warning,

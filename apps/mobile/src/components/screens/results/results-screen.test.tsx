@@ -1,4 +1,5 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
+import { Dimensions } from "react-native";
 import { useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 
 import { resultsEntrance } from "@/constants/theme";
@@ -62,6 +63,57 @@ async function renderResults(snapshot = snapshotFixture()) {
 }
 
 describe("<ResultsScreen />", () => {
+  test("keeps the frozen outcome through rotation and a fallback without restarting the hand", async () => {
+    const original = Dimensions.get("window");
+    const portrait = { ...original, width: 390, height: 844 };
+    const landscape = { ...original, width: 844, height: 390 };
+    const onShown = jest.fn();
+    const loss = snapshotFixture();
+    const win = snapshotFixture({
+      hand: 19,
+      seats: loss.seats.map((seat) => ({ ...seat, takesPot: seat.isYou })),
+    });
+    const common = { onDeal: jest.fn(), onExit: jest.fn(), onShown };
+    Dimensions.set({ window: portrait, screen: portrait });
+    try {
+      const view = await render(<ResultsScreen {...common} skin="pirate-ship" snapshot={loss} />);
+      const hidden = { includeHiddenElements: true };
+      expect(view.getByTestId("results-art-pirate-ship-portrait-loss", hidden)).toBeOnTheScreen();
+      expect(view.queryByTestId("results-felt", hidden)).toBeNull();
+      await view.rerender(<ResultsScreen {...common} skin="pirate-ship" snapshot={win} />);
+      await act(() => Dimensions.set({ window: landscape, screen: landscape }));
+      expect(view.getByTestId("results-art-pirate-ship-landscape-loss", hidden)).toBeOnTheScreen();
+      await view.rerender(<ResultsScreen {...common} snapshot={win} />);
+      expect(view.getByTestId("results-felt", hidden)).toBeOnTheScreen();
+      expect(view.getByText("HAND #18 · RESULTS")).toBeOnTheScreen();
+      expect(onShown).toHaveBeenCalledTimes(1);
+    } finally {
+      await act(() => Dimensions.set({ window: original, screen: original }));
+    }
+  });
+
+  test.each(["regular", "soup-of-the-day"] as const)("%s shows the settled scene behind the scores", async (skin) => {
+    const view = await render(
+      <ResultsScreen onDeal={jest.fn()} onExit={jest.fn()} skin={skin} snapshot={snapshotFixture()} />,
+    );
+    expect(view.queryByTestId("results-felt", { includeHiddenElements: true })).toBeNull();
+    expect(view.getByTestId("results-surface")).toHaveStyle({ backgroundColor: "transparent" });
+    expect(view.getByTestId("results-deal")).toBeOnTheScreen();
+  });
+
+  test.each(["hologram-table", "winter-pop-up-book", "under-the-sofa"] as const)(
+    "chooses %s win art when the local player takes a pot",
+    async (skin) => {
+      const hand = snapshotFixture();
+      const snapshot = { ...hand, seats: hand.seats.map((seat) => ({ ...seat, takesPot: seat.isYou })) };
+      const view = await render(
+        <ResultsScreen onDeal={jest.fn()} onExit={jest.fn()} skin={skin} snapshot={snapshot} />,
+      );
+      const art = new RegExp(`^results-art-${skin}-(portrait|landscape)-win$`);
+      expect(view.getByTestId(art, { includeHiddenElements: true })).toBeOnTheScreen();
+    },
+  );
+
   test("freezes the hand it was opened on", async () => {
     const { view } = await renderResults();
 
@@ -78,6 +130,20 @@ describe("<ResultsScreen />", () => {
     expect(view.getAllByText("$80", { includeHiddenElements: true }).length).toBeGreaterThan(0);
     expect(view.queryByText("HAND #19 · RESULTS")).toBeNull();
     expect(view.queryByText("$240", { includeHiddenElements: true })).toBeNull();
+  });
+
+  test("missing Results art restores the stitched felt without opening a second Results screen", async () => {
+    const onShown = jest.fn();
+    const view = await render(
+      <ResultsScreen onDeal={jest.fn()} onExit={jest.fn()} onShown={onShown} skin="winter-pop-up-book" snapshot={snapshotFixture()} />,
+    );
+    const hidden = { includeHiddenElements: true };
+    await fireEvent(view.getByTestId(/^results-art-winter-pop-up-book-/, hidden), "error", {
+      nativeEvent: { error: "Missing image" },
+    });
+    expect(view.getByTestId("results-felt", hidden)).toBeOnTheScreen();
+    expect(view.getByTestId("results-deal")).toBeOnTheScreen();
+    expect(onShown).toHaveBeenCalledTimes(1);
   });
 
   test("seats every player at the table, however few were dealt in", async () => {
@@ -124,7 +190,9 @@ describe("<ResultsScreen />", () => {
   test("leaves the table from Main menu, and from Android's back", async () => {
     const { view, onExit } = await renderResults();
 
-    await fireEvent.press(view.getByTestId("results-main-menu"));
+    const menu = view.getByRole("button", { name: "Main menu" });
+    expect(menu).toBe(view.getByTestId("results-main-menu"));
+    await fireEvent.press(menu);
     expect(onExit).toHaveBeenCalledTimes(1);
 
     // The Modal's own close request is what the platform's back gesture reaches: the same exit,
@@ -162,6 +230,36 @@ describe("<ResultsScreen />", () => {
 });
 
 describe("<ResultsActions />", () => {
+  test("keeps Sit Out separate from the deal button as the countdown starts", async () => {
+    jest.useFakeTimers();
+    try {
+      reduced.mockReturnValue(true);
+      const onDeal = jest.fn();
+      const onSitOut = jest.fn();
+      const view = await render(
+        <ResultsScreen
+          nextHand={{ at: Date.now() + 4_000, sitOutNext: false, onSitOut }}
+          onDeal={onDeal}
+          onExit={jest.fn()}
+          snapshot={snapshotFixture()}
+        />,
+      );
+      const deal = view.getByRole("button", { name: "Deal another hand" });
+      expect(deal).toHaveTextContent("DEAL ANOTHER");
+      await act(() => { jest.advanceTimersByTime(1_000); });
+      expect(deal).toHaveTextContent("NEXT HAND IN 3");
+      expect(deal).toHaveAccessibleName("NEXT HAND IN 3. Deal now");
+      await fireEvent.press(view.getByTestId("action-sit-out"));
+      expect(onSitOut).toHaveBeenCalledWith(true);
+      expect(onDeal).not.toHaveBeenCalled();
+      await fireEvent.press(deal);
+      expect(onDeal).toHaveBeenCalledTimes(1);
+      await view.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test("updates the replay count while keeping the scoreboard frozen", async () => {
     const snapshot = snapshotFixture({ pot: 80 });
     const onDeal = jest.fn();

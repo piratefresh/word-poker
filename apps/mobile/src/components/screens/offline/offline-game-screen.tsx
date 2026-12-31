@@ -190,6 +190,7 @@ function OfflineTable({
     wildTable: powerUps === "choose3",
     heroUsedPower: powers?.held?.used === true,
   });
+  const showingResults = payout && results !== null && !celebratingWin && !xp.holding;
   const restart = useCallback(() => {
     setSession((current) => current + 1);
     newGame();
@@ -238,7 +239,23 @@ function OfflineTable({
           // Free play (ADR 0002): the offline table's chips are local, so no Wallet is read.
           balance={FREE_PLAY}
           game={game}
-          tableScene={{ skin, sittingOut: sittingOut || sitOutNext, won: celebratingWin }}
+          tableScene={{
+            skin,
+            sittingOut: sittingOut || sitOutNext,
+            won: celebratingWin,
+            renderResults: showingResults ? (activeSkin) => (
+              <ResultsScreen
+                // A session's last hand deals a fresh stack and seed (ADR 0002).
+                onDeal={sessionOver ? restart : deal}
+                onExit={leaveTable}
+                nextHand={sessionOver ? undefined : { at: nextHandAt, sitOutNext, onSitOut: setSitOut }}
+                onShown={armNextHand}
+                review={reviewOf(powers?.review, game)}
+                skin={activeSkin}
+                snapshot={results}
+              />
+            ) : undefined,
+          }}
           communityPickAim={power.tableAim}
           onPickCommunityTile={power.tablePick}
           heroSideAccessory={
@@ -307,23 +324,7 @@ function OfflineTable({
           }
         />
       </CoachProvider>
-      {/*
-        The hand's payoff, presented over the felt: every hand that pays out ends here, and
-        from here the results' own primary is the only deal on the table (STO-379 decision 4).
-        The session's last hand ends the same way — a busted hero included — and its deal just
-        starts a new session, fresh stacks and a fresh seed (ADR 0002): that is the free refill.
-      */}
-      {payout && results !== null && !celebratingWin && !xp.holding ? (
-        <ResultsScreen
-          onDeal={sessionOver ? restart : deal}
-          onExit={leaveTable}
-          // Continuous play (STO-1110): the next hand deals on its own; a session that is over waits.
-          nextHand={sessionOver ? undefined : { at: nextHandAt, sitOutNext, onSitOut: setSitOut }}
-          onShown={armNextHand}
-          review={reviewOf(powers?.review, game)}
-          snapshot={results}
-        />
-      ) : (
+      {showingResults ? null : (
         <SitOutBanner onSitOut={setSitOut} sitOutNext={sitOutNext} sittingOut={sittingOut} />
       )}
       {historyError ? (

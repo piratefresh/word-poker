@@ -176,16 +176,6 @@ function control(view: RenderResult, id: string) {
 }
 
 /**
- * `@expo/ui` buttons render as native adapter views: no text node, no button role, just
- * the props the native control receives, so the round's control is located by its label.
- */
-function roundButton(view: RenderResult, label: string): NonNullable<RenderResult["root"]> {
-  const [node] = view.root!.queryAll((candidate) => candidate.props?.label === label);
-  if (!node) throw new Error(`No round button labelled ${label}`);
-  return node;
-}
-
-/**
  * The board's progress is reported by the community row on the felt.
  * The HUD carried a second counter there until it was removed, so this is the only
  * report on screen and a regression in either direction shows up here.
@@ -416,8 +406,13 @@ describe("<OfflineGameScreen />", () => {
     });
     expect(view.getByTestId("simple-win-overlay")).toBeOnTheScreen();
     expect(view.queryByText("HAND #1 · RESULTS")).toBeNull();
+    const hidden = { includeHiddenElements: true };
+    const controls = view.getByTestId("game-controls", hidden);
     await fireEvent.press(view.getByTestId("simple-win-continue"));
-    expect(view.getAllByText("WINNER")).toHaveLength(1);
+    // Preserve the loaded controls without showing them through the transparent scoreboard.
+    expect(view.getByTestId("game-hud", hidden)).not.toBeVisible();
+    expect(view.getByTestId("game-rack", hidden)).not.toBeVisible();
+    expect(view.getByTestId("game-controls", hidden)).toBe(controls);
 
     // The payoff of the hand is the results, over the felt: the table's own Deal is gone, and
     // the surface's primary is the only one left (STO-379 decisions 2 and 4).
@@ -450,6 +445,8 @@ describe("<OfflineGameScreen />", () => {
     await fireEvent.press(view.getByTestId("results-deal"));
 
     expect(view.getByText("PREFLOP")).toBeOnTheScreen();
+    expect(view.getByTestId("game-controls", hidden)).toBe(controls);
+    expect(controls).toBeVisible();
     expectBoard(view, 0);
     // Nothing of the results is left on screen — or reachable to a second tap.
     expect(view.queryByTestId("results-deal")).toBeNull();
@@ -551,7 +548,7 @@ describe("<OfflineGameScreen />", () => {
     const deal = jest.fn();
     jest.mocked(useOfflineGame).mockReturnValue(sessionOverGame(0, newGame, deal));
 
-    const view = await renderTable();
+    const view = await render(<OfflineGameScreen />);
 
     await act(async () => {
       jest.advanceTimersByTime(2_000);
@@ -573,7 +570,7 @@ describe("<OfflineGameScreen />", () => {
     const deal = jest.fn();
     jest.mocked(useOfflineGame).mockReturnValue(sessionOverGame(3_920, newGame, deal));
 
-    const view = await renderTable();
+    const view = await render(<OfflineGameScreen />);
 
     await act(async () => {
       jest.advanceTimersByTime(2_000);
