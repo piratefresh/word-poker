@@ -135,8 +135,7 @@ def layout(model, scene, ids, cache):
     actors = {}
     batch = {"Room": []}
 
-    # Batch the textured tabletop separately from the vertex-lit tavern. Deck
-    # carries the impulse and also supports the moving jug.
+    # The static furniture, masonry, wood and cloth share one atlas and one draw.
     deck = scene.objects[p + "Deck"]
 
     def movable(ob):

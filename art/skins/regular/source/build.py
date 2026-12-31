@@ -18,9 +18,9 @@ import ale
 import motion
 import splash
 import tankard
+import tavern
 from mesh import Mesh, fade_disc, shadow
 from walnut import Table
-from tavern import tavern
 
 
 def material(name, sheet=None, quality=2):
@@ -151,7 +151,10 @@ def library():
         indirect,
         print_ring,
     ]
-    return {f.__name__: f() for f in functions}
+    return {f.__name__: f() for f in functions} | {
+        "flames": tavern.flames().finish(),
+        "firelight": tavern.firelight(),
+    }
 
 
 def build(scene, wide, assets):
@@ -229,7 +232,9 @@ def build(scene, wide, assets):
     deck = prop("Deck", stage="Room")
     motion.table_impulse(deck)
     room = prop("Furniture", parent=deck, stage="Room")
-    prop("Tavern", tavern(t), room)
+    prop("Tavern", tavern.tavern(t, room, prop, assets), room)
+    prop("Seats", tavern.seats(t), room)
+    prop("Rail", tavern.rail(t), room)
     prop("Walnut", t.boards(), room)
     prop("Felt", t.cloth(), room)
     dark = Mesh(t.name + " • grounding", "Glass")
@@ -279,7 +284,8 @@ def build(scene, wide, assets):
     motion.cheer(pool)
     stars = prop("Stars", "glints", toast)
     motion.glint(stars)
-    scene.frame_set(73)
+    # Open in the unoccupied table pose. The optional jug study begins at frame 73.
+    scene.frame_set(1)
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

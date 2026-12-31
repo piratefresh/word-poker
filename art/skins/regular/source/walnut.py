@@ -35,7 +35,7 @@ class Table:
         scene.render.resolution_percentage = 100
         self.half = self.unit * (8.2 if wide else 2.95)
         self.edge = self.unit * (4.35 if wide else 4.85)
-        w, d, radius, centre = (13.4, 8.2, 0.55, -0.2) if wide else (4.3, 8.3, 0.5, 0.25)
+        w, d, radius, centre = (13.4, 8.2, 0.55, -0.2) if wide else (3.96, 8.3, 0.5, 0.25)
         self.mat = tuple(self.unit * v for v in (-w / 2, centre + d / 2, w, d, radius))
 
     def point(self, x, y, z=0):
@@ -50,16 +50,20 @@ class Table:
         for i in range(count):
             v0 = 128 * (4 + i % 4)
             prev = None
-            for v, z, light in [(0, -2, 0.28), (0.04, 0, 1), (0.96, 0, 0.86), (1, -2, 0.18)]:
+            for v, z, light in [(0, -2, 0.13), (0.045, 0, 1.06), (0.94, 0, 0.84), (1, -2, 0.12)]:
                 row = []
                 for col in range(13):
                     u = col / 12
                     x = (2 * u - 1) * self.half
-                    y = self.edge - (i + v) * step + sin(x * 0.021 + i) * 0.68
-                    side = exp(-((u - 0.94) * 8) ** 2 - ((i - 4) / 3) ** 2)
-                    value = 0.26 + 0.52 * side + 0.06 * sin(i * 3.2 + u * 7)
+                    y = self.edge - (i + v) * step + sin(x * 0.021 + i + v) * 1.6
+                    side = exp(-((u - 0.92) * 8) ** 2 - ((i + v - 4) / 2.5) ** 2)
+                    warm = exp(-((u - 0.15) * 6) ** 2 - ((i + v - 2) / 3.5) ** 2)
+                    value = 0.35 + 0.08 * sin(i * 3.2 + u * 7)
+                    colour = (value + 0.71 * side + 0.34 * warm,
+                              0.82 * value + 0.94 * side + 0.19 * warm,
+                              1.35 * value + 0.29 * side)
                     uv = (6 + 2036 * (u if i % 2 else 1 - u), v0 + 5 + v * 118)
-                    row.append(m.vert((x, y, z), shade((value, value, 0.32), light), uv))
+                    row.append(m.vert((x, y, z), shade(colour, light), uv))
                 if prev:
                     m.join(prev, row, False)
                 prev = row
@@ -86,7 +90,8 @@ class Table:
 
     def mat_point(self, u, v, z=0):
         x, y, _, _, _ = self.mat
-        return x + u, y - v, z
+        # A cut cloth edge, with the seam and loose fibres following each other.
+        return x + u + 0.68 * sin(v * 0.085), y - v + 0.59 * cos(u * 0.126), z
 
     def cloth(self):
         m = Mesh(self.name + " • baize", "Walnut")
@@ -96,8 +101,9 @@ class Table:
             tu, tv = u / w, v / h
             uv = map_uv((3, 1027, 2042, 1018), tu, tv)
             # A little violet in the shadows under the seats, warm near the window.
-            light = 0.71 + 0.28 * tu - 0.31 * exp(-((tv / 0.11) ** 2))
-            return m.vert(self.mat_point(u, v, z), tint(k, (light, light, 0.69)), uv)
+            light = 0.77 + 0.22 * tu - 0.33 * exp(-((tv / 0.14) ** 2))
+            nap = 0.08 * sin(12 * tu + 2 * tv) * cos(9 * tv - 3 * tu)
+            return m.vert(self.mat_point(u, v, z), tint(k, (light + nap, light + nap, 0.84)), uv)
 
         prev = None
         # The torn edge is painted. The hem below it stays dark and thin.
@@ -122,28 +128,37 @@ class Table:
         return m.finish()
 
     def daylight(self, m):
-        """One shaft of window light, with soft edges. Keep it below any game pieces."""
+        """Raking light across the nap. Cool timbers cast broad, soft shadows."""
         def band(rows):
             prev = None
             for left, right, alpha in rows:
                 row = [
-                    m.vert(self.point(x, y, 6.1), "080712", alpha=alpha)
+                    m.vert(self.point(x, y, 6.1), "0b081b", alpha=alpha)
                     for x, y in [(0, left), (self.w, right)]
                 ]
                 if prev:
                     m.join(row, prev, False)
                 prev = row
 
-        # Left and right screen heights of each shadow, with an eight-point penumbra.
+        # Edges land on the felt in world space, with a softer falloff further away.
         if self.wide:
-            band([(526, 248, 0), (534, 256, 0.32), (540, 540, 0.32)])
+            band([(71, 71, 0.25), (196, 76, 0.25), (219, 89, 0)])
+            band([(501, 210, 0), (524, 224, 0.34), (535, 535, 0.34)])
         else:
-            band([(176, 176, 0.32), (368, 193, 0.32), (376, 201, 0)])
-            band([(644, 498, 0), (652, 506, 0.32), (self.h, self.h, 0.32)])
+            band([(176, 176, 0.32), (368, 187, 0.32), (392, 202, 0)])
+            band([(654, 452, 0), (673, 463, 0.32), (self.h, self.h, 0.32)])
         x, y = (656, 219) if self.wide else (321, 469)
         centre = self.point(x, y, 6.2)
-        fade_disc(m, *centre[:2], 172, 184, 6.2,
-                  [(0, "c8aa45", 0.16), (0.45, "c8aa45", 0.09), (1, "c8aa45", 0)])
+        fade_disc(m, *centre[:2], 208, 198, 6.2,
+                  [(0, "edd66e", 0.22), (0.45, "c8aa45", 0.105), (1, "c8aa45", 0)])
+        centre = self.point(self.w * 0.14, self.h * 0.31, 6.2)
+        fade_disc(m, *centre[:2], 161, 144, 6.2,
+                  [(0, "ff862b", 0.104), (0.5, "ff8d2f", 0.052), (1, "fc5f23", 0)], 16)
+        for side in (-1, 0, 1):
+            x = self.w * (0.5 + (0.21 if self.wide else 0.308) * side)
+            seat = self.point(x, self.h * (0.182 if self.wide else 0.21))
+            fade_disc(m, *seat[:2], 60, 51, 6.4,
+                      [(0, "130411", 0.45), (0.56, "170712", 0.24), (1, "180514", 0)], 12)
 
     def fringe(self, m):
         """Loose fibres past the hem. They share the contact shadow's draw call."""

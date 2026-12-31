@@ -1,5 +1,18 @@
 import { TableMotion, TOAST_SECONDS, type JugSound } from "./table-motion";
 
+test("Regular can run just the fire through every street without a shake or jug cue", () => {
+  const motion = new TableMotion();
+  const play = jest.fn();
+  for (const stage of ["preflop", "flop", "turn", "river", "final"] as const) {
+    motion.sync("one", stage, false, false);
+    const { hand, idle } = motion;
+    motion.advance(1 / 15, play);
+    expect(motion.idle).toBeGreaterThan(idle);
+    expect(motion).toMatchObject({ hand, waitingForFlop: false, animating: false, win: 0 });
+  }
+  expect(play).not.toHaveBeenCalled();
+});
+
 test("the first drop waits for the flop, each sip lands at its own fill and the toast plays once", () => {
   const motion = new TableMotion();
   const sounds: JugSound[] = [];

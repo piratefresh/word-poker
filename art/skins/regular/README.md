@@ -4,9 +4,13 @@
 
 Practice and online hands use [this scene](regular.glb) by default. The angled cameras frame the worn felt, far rail and wooden chairs. The [portrait](../../../apps/mobile/assets/images/table-skins/regular-table-portrait.webp) and [landscape](../../../apps/mobile/assets/images/table-skins/regular-table.webp) stills cover loading and GPU loss. The picker uses the landscape view. Turning off **3D table** in Account keeps the original 2D layout.
 
-The app hides the entire jug group, including its shadow and ring. `SHOW_REGULAR_JUG` also keeps the sound switch, effects and win delay off. The packaged inspection pages and recordings below document the earlier jug study. They have their own embedded scene.
+[Open the Blender file](regular.blend) at frame 1 to inspect either camera. The [woodwork and masonry](source/tavern.py) share the table's walnut sheet. The [material painter](source/paint.mjs) uses the first four unused plank rows for the carvings, stone, sky and firebox, leaving the baize and remaining planks intact. The generator bakes short-range shadows into the furniture and masonry.
+
+The five flames and their light loop on the eight-second `Idle` clip. The app requests 15 frames per second during play and stops the fire for reduced motion, reconnects, backgrounding and payout. The camera, table and seats stay still. The app hides the entire jug group, including its shadow and ring. `SHOW_REGULAR_JUG` also keeps the sound switch, impact, sip and win delay off.
 
 ## Archived jug study
+
+The packaged inspection pages and recordings below document the earlier jug study. They have their own embedded scene.
 
 [Play a practice hand](practice.html) · [Watch Raise over the jug](review/wager.mp4) · [Portrait slam and sip](review/portrait-slam.mp4) · [Landscape slam and sip](review/gameplay-slam.mp4) · [Inspect the 3D skin](index.html) · [Fixed-camera sip sequence](review/offscreen.mp4) · [Storyboard](review/storyboard.png) · [First hit in detail](review/first-hit.png) · [First slam at 1× and ¼×](review/hammer.mp4) · [Game views](review/overview.png) · [2D and 3D](review/comparison.png) · [Jug sequence](review/jug.png) · [Watch the close-up](review/tankard.mp4) · [Blender](regular.blend) · [GLB](regular.glb)
 
@@ -48,7 +52,7 @@ The two full hands in the table above and the three short preview excerpts were 
 
 ## Animation and placement
 
-The Blender file opens at the served pose with separate Portrait and Landscape scenes. Load the corresponding GLB scene and camera. Play only its `Tall` or `Wide` clips. The GLB starts at preflop. The jug is full size and beyond the camera edge. A soft shadow reaches the wood before the jug touches down.
+For the optional jug study, seek to frame 73 in either Blender scene for the served pose. Load the corresponding GLB scene and camera. Play only its `Tall` or `Wide` clips. The GLB starts at preflop. The jug is full size and beyond the camera edge. A soft shadow reaches the wood before the jug touches down.
 
 | Event | Blender frame at rest | Hand clip, seconds | Table contact, Blender frame | Fill |
 | --- | ---: | ---: | ---: | --- |
@@ -71,14 +75,14 @@ Advance `Hand` from the previous stop to the next when a street starts, then hol
 
 ## Validation
 
-The GLB contains two packed 2048 × 2048 atlases. With the jug hidden, the game draws the room in three calls per view. Portrait uses 4,234 triangles and landscape uses 4,075. The clearance checks below include the optional jug in the authoring rig.
+The GLB contains two packed 2048 × 2048 atlases. With the jug hidden, the game draws the room in four calls per view. Portrait uses 7,748 triangles and landscape uses 7,579. The [scene checks](source/check.mjs) verify the furniture, moving flames and light, and fixed camera and table at all five stops. The clearance checks below include the optional jug in the authoring rig.
 
 | View | Closest UI during play | Raise, excluding the overlay | Sitting out | Lowest Blinds contrast |
 | --- | ---: | ---: | ---: | ---: |
-| Portrait | 27.95 pt | 28.47 pt | 13.79 pt | 8.18 to 1 |
-| Landscape | ≥40 pt | ≥40 pt | ≥40 pt | 8.34 to 1 |
+| Portrait | 27.97 pt | 28.47 pt | 13.79 pt | 7.84 to 1 |
+| Landscape | ≥40 pt | ≥40 pt | ≥40 pt | 8.03 to 1 |
 
-[Geometry checks](review/measurements.json) compare the projected meshes against 23 game captures per view, including two Classic hands, Wild, Raise, a winning hand, the next deal and sitting out. The sweep samples the hand and win at 60 Hz and the idle at 30 Hz. The foreground masks omit the turn glow and alpha below 96/255. The geometry sweep excludes the tavern, table, mat and contact shadows. The smallest screen-edge margin with the jug over its footprint was 10.12 pt in portrait and 12.04 pt in landscape. The lift and return deliberately cross the edge of the frame. The UI clearance test runs through those crossings too. Inside the wager panel it checks the underlying gameplay mask, records the pixels intentionally covered by the panel and verifies the overlap occurs only in portrait. Contrast uses the opaque Blinds glyphs. These measurements apply to the tested screens.
+[Geometry checks](review/measurements.json) compare the projected meshes against 23 game captures per view, including two Classic hands, Wild, Raise, a winning hand, the next deal and sitting out. The sweep samples the hand and win at 60 Hz and the idle at 30 Hz. The foreground masks omit the turn glow and alpha below 96/255. The geometry sweep excludes the tavern, table, mat and contact shadows. The smallest screen-edge margin with the jug over its footprint was 10.12 pt in portrait and 12.09 pt in landscape. The lift and return deliberately cross the edge of the frame. The UI clearance test runs through those crossings too. Inside the wager panel it checks the underlying gameplay mask, records the pixels intentionally covered by the panel and verifies the overlap occurs only in portrait. Contrast uses the opaque Blinds glyphs. These measurements apply to the tested screens.
 
 The [previous viewer report](review/viewer-tests.json) predates the worn felt. On the new felt, repeated draws of an identical landscape frame differed by up to 2 out of 255 per channel. The viewer test allows 1. The [offline viewer checks](source/viewer-test.mjs) exercise desktop Chromium, Firefox and WebKit at six viewport sizes. They cover the right-facing grip, the empty deal, fill levels, vertical landings, complete offscreen travel in both game and inspection views, contact frames, the timing of the opening splash, playback speed, scrubbing, interrupted lifts and returns, controls, rotation, comparison and reduced motion. Chromium also tests WebGL failure and context loss. The Windows WebKit runner lacks Web Audio. [Practice checks](review/practice.json) compare HUD bounds with the skin enabled and hidden on the same frame. [Playable game checks](review/play-tests.json) play through the payout and next deal in both orientations in Chromium. The tests drag the slider over the stationary jug, select the half-pot preset and dismiss the panel. Additional checks cover reduced motion, software rendering and restarts in Firefox and WebKit. No physical phone was used. Video frame rate describes the encode.
 
@@ -96,14 +100,14 @@ $src = "$skin/source"
 node "$src/paint.mjs"
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P "$src/build.py"
 
-# Export the current Blender scene and rebuild the offline viewer.
+# Export the current Blender scene, regenerate the app stills and check both views.
 blender -b --factory-startup --disable-autoexec "$skin/regular.blend" --python-exit-code 1 -P "$src/export.py"
 node "$src/film.mjs" --table
+node "$src/check.mjs"
 
 # Optional jug study and review material.
 node "$src/pack.mjs"
 node "$src/play.mjs"
-node "$src/check.mjs"
 node "$src/viewer-test.mjs"
 node "$src/play-test.mjs"
 node "$src/film.mjs" --stills --tankard --hammer --offscreen

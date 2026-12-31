@@ -167,6 +167,7 @@ function Table({
   // Layout poses clear Raise (1) and spectators (2). Regular also lifts its jug on compact phones.
   const highSpot = sittingOut || (skin === "regular" && isCompactWindow({ width, height }));
   const mode = highSpot ? 2 : raiseOpen && skin !== "regular" ? 1 : 0;
+  const hearthOnly = skin === "regular" && !SHOW_REGULAR_JUG;
   const [motion] = useState(() => new TableMotion(skin));
   const play = useJugSound(animate && sound);
   const invalidate = useThree((state) => state.invalidate);
@@ -180,7 +181,8 @@ function Table({
   }, [canvas, onFail]);
 
   useLayoutEffect(() => {
-    motion.sync(handId, stage, animate, toast);
+    // Seek directly past the hidden jug's drop, table shake and sound cues.
+    motion.sync(handId, stage, animate && !hearthOnly, toast);
     first.current = true;
     invalidate();
     // No frames are needed under the three tile reveals. Rotation doesn't restart the wait.
@@ -191,7 +193,7 @@ function Table({
       invalidate();
     }, FLOP_SETTLED_MS);
     return () => clearTimeout(timer);
-  }, [motion, handId, stage, animate, toast, invalidate]);
+  }, [motion, handId, stage, animate, hearthOnly, toast, invalidate]);
 
   useLayoutEffect(() => {
     view.fit?.(width, height);
@@ -200,13 +202,14 @@ function Table({
   }, [motion, view, width, height, mode, invalidate]);
 
   useEffect(() => {
-    const bubbles = skin === "regular" && (stage === "flop" || stage === "turn" || stage === "river");
-    if (!animate || (!bubbles && skin !== "pirate-ship")) return;
+    if (!animate || (skin !== "regular" && skin !== "pirate-ship")) return;
+    // The little flame is authored at 15 fps. Avoid redrawing the full table in between.
+    const fps = hearthOnly ? 15 : IDLE_FPS;
     const timer = setInterval(() => {
       if (!motion.waitingForFlop && !motion.animating) invalidate();
-    }, 1000 / IDLE_FPS);
+    }, 1000 / fps);
     return () => clearInterval(timer);
-  }, [animate, skin, stage, motion, invalidate]);
+  }, [animate, skin, hearthOnly, motion, invalidate]);
 
   useFrame((state, delta) => {
     if (state.camera !== view.camera) return;

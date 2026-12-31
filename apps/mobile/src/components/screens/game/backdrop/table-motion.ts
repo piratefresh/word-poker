@@ -90,8 +90,6 @@ export class TableMotion {
       this.win = Math.min(this.winSeconds, before + seconds);
       if (this.skin === "regular" && before < 0.7 && this.win >= 0.7) play("toast");
     }
-    if (this.skin === "pirate-ship" || (this.skin === "regular" && this.hand > 0 && this.hand < REST.final)) {
-      this.idle += seconds;
-    }
+    if (this.skin === "pirate-ship" || this.skin === "regular") this.idle += seconds;
   }
 }

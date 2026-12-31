@@ -45,9 +45,9 @@ export function TableScene({
   const awake = useLoopsEnabled();
   const reduced = useReduceMotion();
   const live = enabled && status === "ready";
-  // The jug is Regular's only moving prop. No hidden sips or wait for a victory toast.
-  const effects = skin !== "regular" || SHOW_REGULAR_JUG;
-  const animate = effects && live && awake && !reduced && !reconnecting;
+  // The hearth can burn independently. Only a visible win animation can hold results.
+  const canToast = skin !== "regular" || SHOW_REGULAR_JUG;
+  const animate = live && awake && !reduced && !reconnecting && (canToast || game.phase !== "payout");
   const stage = game.wordSubmission ? "final" : game.phase;
   // A restored hand starts at its live pose, even if the socket skipped a whole street.
   const playbackId = `${game.handId}:${reconnects}`;
@@ -56,8 +56,8 @@ export function TableScene({
   // a lost context or a player who has already seen this toast goes straight to Continue.
   const [armed, setArmed] = useState<string | null>(null);
   const onToastEnd = useCallback(() => setArmed(null), []);
-  if (!animate && armed !== null) setArmed(null);
-  if (animate && stage !== "payout" && stage !== "preflop" && armed !== playbackId) {
+  if ((!animate || !canToast) && armed !== null) setArmed(null);
+  if (canToast && animate && stage !== "payout" && stage !== "preflop" && armed !== playbackId) {
     setArmed(playbackId);
   }
   const toast = animate && won && stage === "payout" && armed === playbackId;
@@ -92,7 +92,7 @@ export function TableScene({
                 skin={skin}
                 sound={skin === "regular" && SHOW_REGULAR_JUG && sound}
                 stage={stage}
-                toast={toast || (effects && reduced && won && stage === "payout")}
+                toast={toast || (canToast && reduced && won && stage === "payout")}
                 width={width}
               />
             </Suspense>

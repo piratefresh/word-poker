@@ -301,9 +301,128 @@ function studio() {
     }
   }
 
+  // The planks use rows 4–7. Reuse the four unused rows for the masonry,
+  // carved furniture and the view through the window. Paint after the baize
+  // so its seeded wear pattern and stitches stay identical.
+  function masonry(w, h, brick) {
+    paint(w, h, (x, y) => {
+      const grit = noise(x / 3, y / 3) * 0.5 + noise(x / 11, y / 12);
+      const wash = noise(x / 84, y / 81) + noise(x / 29, y / 31) * 0.5;
+      const chisel = grit * 2 + wash * 4;
+      const v = y + chisel, row = floor(v / 64);
+      const u = x + 67 * row + 3 * noise(y / 29, x / 77) + chisel;
+      const dx = 65 - Math.abs(u - 136 * Math.round(u / 136));
+      const dy = v - row * 64 - 32;
+      const bevel = min(dx, 30 - Math.abs(dy));
+      const flat = 12 * grit + 14 * wash + between(-5, 5);
+      const facet = noise(floor((u + 68) / 136) * 2, row) * 23;
+      const edge = (dy < 0 ? 42 : -23) * bell((bevel - 3) / 2) - 16 * bell(bevel / 3);
+      const t = flat + (brick ? facet + edge : noise(x / 10, y / 76) * 9);
+      const k = brick ? 0.38 + 0.62 * smooth(-3, 1.5, bevel) : 1;
+      return [(165 + t) * k, (131 + 0.9 * t) * k, (115 + 0.9 * t) * k];
+    });
+    flecks(w, h, 530, ["#160b1f33", "#ffe6ab40", "#39213836"], 1.6);
+  }
+
+  function evening(w, h) {
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, "#1b2252");
+    sky.addColorStop(0.42, "#4b6ba6");
+    sky.addColorStop(0.69, "#86b5ce");
+    sky.addColorStop(1, "#e59976");
+    rect(sky, 0, 0, w, h);
+    for (let i = 0; i < 66; i++) {
+      circle(rand() * w, rand() * 250, between(0.65, 2.1), "#e5fcffb8");
+    }
+    const halo = ctx.createRadialGradient(210, 104, 16, 210, 104, 102);
+    halo.addColorStop(0, "#a5f7ff8e");
+    halo.addColorStop(1, "#95d6ff00");
+    rect(halo, 0, 0, w, h);
+    path("#fff4c5", null, 0, "M226 63A42 42 0 1 0 249 123Q190 138 226 63");
+    for (let i = 0; i < 17; i++) {
+      const x = rand() * w, y = between(136, 295);
+      oval(x, y, between(18, 90), between(2, 7), "#d3ecfa2c", -0.09);
+    }
+    path("#526795", null, 0, "M0 329L92 241 141 276 211 214 320 300V512H0Z");
+    path("#354169", null, 0, "M0 317L49 285 103 327 189 255 229 299 320 262V512H0Z");
+    for (let i = 0; i < 9; i++) {
+      const x = i * 42, y = 334 + 30 * sin(i * 3.4 + 1);
+      rect("#202447", x - 21, y, 43, h);
+      path("#272c50", null, 0, `M${x - 30} ${y}l30 -43 31 43Z`);
+      if (i % 2) rect("#282542", x + 8, y - 42, 7, 42);
+      for (let j = 0; j < 4; j++) {
+        if (rand() < 0.62) rect("#ffc87e", x - 12 + (j % 2) * 15, y + 7 + 23 * floor(j / 2), 8, 12, 2);
+      }
+    }
+    path("#15182b", null, 0, "M0 423L51 399 117 447 232 361 320 402V512H0Z");
+  }
+
+  function crest(w, h) {
+    ctx.drawImage(canvas, 253, 646, 633, 115, 0, 0, w, h);
+    rect("#380f1b75", 0, 0, w, h);
+    rect("#4a1c17bf", 12, 15, w - 24, h - 31, 42);
+    // Paired acanthus leaves, chased into the wood around a brass lozenge.
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+      ctx.scale(side, 1);
+      for (const [offset, light] of [[7, "#210f1a"], [0, "#d48441"], [-3, "#ffd381"]]) {
+        ctx.save();
+        ctx.translate(0, offset);
+        path(null, light, offset < 0 ? 2 : 7, "M45 12Q88 -39 151 -8Q189 11 200 -11Q211 -37 180 -34Q162 -30 178 -18");
+        path(light, null, 0, "M59 6Q90 -12 140 11Q109 42 59 6 M85 -28Q99 -52 152 -42Q148 -23 85 -28");
+        path(null, light, 4, "M35 38H179Q215 38 219 6 M32 -55H184");
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    path("#2d1317", "#d48847", 7, "M256 27L304 95 256 164 208 95Z");
+    path("#f7bd67", null, 0, "M256 51L284 95 256 142 228 95Z");
+    path("#9f4118", null, 0, "M228 95H284L256 142Z");
+  }
+
+  function joinery() {
+    area(0, 0, 640, 512, (w, h) => masonry(w, h, true));
+    area(640, 0, 320, 512, evening);
+    area(960, 0, 512, 192, crest);
+    area(960, 192, 512, 320, (w, h) => {
+      masonry(w, h, true);
+      const glow = ctx.createRadialGradient(w / 2, h, 8, w / 2, h, 328);
+      for (const [t, color] of [[0, "#ff8a25"], [0.36, "#c84910ed"], [0.75, "#520f0ceb"], [1, "#0e0712fa"]]) {
+        glow.addColorStop(t, color);
+      }
+      rect(glow, 0, 0, w, h);
+      for (let i = 0; i < 110; i++) {
+        const x = between(30, w - 30), y = h - rand() ** 3 * 85;
+        oval(x, y, between(2, 16), between(2, 6), rand() < 0.4 ? "#ffac34" : "#60201a");
+      }
+    });
+    area(1472, 0, 576, 136, (w, h) => {
+      ctx.drawImage(canvas, 814, 778, 910, 106, 0, 0, w, h);
+      rect("#390e11a1", 0, 0, w, h);
+      for (const y of [27, h - 29]) {
+        rect("#240811", 0, y, w, 12);
+        rect("#cf8548", 0, y + 3, w, 4);
+      }
+      for (const x of [54, w - 54]) {
+        circle(x + 2, 72, 21, "#210d11");
+        circle(x, 68, 17, "#bc622a");
+        circle(x - 2, 64, 11, "#f2a652");
+        oval(x - 6, 60, 7, 3, "#ffe8a9", -0.62);
+      }
+      path("#582315", "#d39355", 5, "M204 68L288 43 372 68 288 94Z");
+      path("#ffcd76", null, 0, "M262 68L288 53 314 68 288 83Z");
+    });
+    rect("#fff", 1472, 136, 576, 120);
+    area(1472, 256, 576, 256, (w, h) => masonry(w, h, false));
+  }
+
   rect("#583023", 0, 0, N, N);
   area(0, 0, 2048, 1024, walnut);
   area(0, 1024, 2048, 1024, felt);
+  const propsSeed = seed;
+  joinery();
+  seed = propsSeed;
   const room = canvas.toDataURL("image/png").split(",")[1];
   rect("#361c25", 0, 0, N, N);
   return {

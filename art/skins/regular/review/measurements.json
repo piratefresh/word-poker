@@ -1,8 +1,8 @@
 {
   "asset": {
-    "bytes": 2665368,
-    "uniqueTriangles": 37117,
-    "sha256": "fc0eb548e964c5f7ca0963a4b34af54c89c0400683a9a47e94889b99ab116526",
+    "bytes": 2739744,
+    "uniqueTriangles": 39975,
+    "sha256": "62533f5c0c754045b42a1c5d808c938493730244c25766631e486e9c0bd5e6b1",
     "clips": [
       "TallIdle",
       "TallHand",
@@ -16,9 +16,20 @@
   "portrait": {
     "huds": 23,
     "opaqueBlindsPixels": 1727,
+    "room": {
+      "calls": 4,
+      "triangles": 7748,
+      "parts": [
+        "Felt",
+        "Rail",
+        "Seats",
+        "Tavern",
+        "Walnut"
+      ]
+    },
     "play": {
-      "calls": 18,
-      "triangles": 33542,
+      "calls": 19,
+      "triangles": 33248,
       "offscreenFrames": [
         [
           0,
@@ -50,15 +61,15 @@
         ]
       ],
       "poses": 738,
-      "minBlindsContrast": 8.18,
-      "minGapPt": 27.95,
+      "minBlindsContrast": 7.84,
+      "minGapPt": 27.97,
       "details": {
         "Tankard": {
           "overlap": 0,
-          "gapPt": 27.95,
+          "gapPt": 27.97,
           "at": [
-            301.5,
-            388
+            301,
+            389
           ]
         },
         "Ale": {
@@ -104,8 +115,8 @@
       }
     },
     "raise": {
-      "calls": 18,
-      "triangles": 33542,
+      "calls": 19,
+      "triangles": 33248,
       "offscreenFrames": [
         [
           95,
@@ -133,7 +144,7 @@
         ]
       ],
       "poses": 566,
-      "minBlindsContrast": 8.18,
+      "minBlindsContrast": 7.84,
       "minGapPt": 28.47,
       "details": {
         "Tankard": {
@@ -154,10 +165,10 @@
         },
         "Surface": {
           "overlap": 0,
-          "gapPt": 37.4,
+          "gapPt": 37.47,
           "at": [
-            309,
-            394
+            308.5,
+            395
           ]
         },
         "Head": {
@@ -192,12 +203,12 @@
           382,
           744
         ],
-        "coveredSweepPixels": 26332
+        "coveredSweepPixels": 26330
       }
     },
     "watch": {
-      "calls": 18,
-      "triangles": 33542,
+      "calls": 19,
+      "triangles": 33248,
       "offscreenFrames": [
         [
           0,
@@ -229,7 +240,7 @@
         ]
       ],
       "poses": 638,
-      "minBlindsContrast": 8.18,
+      "minBlindsContrast": 7.84,
       "minGapPt": 13.79,
       "details": {
         "Ring": {
@@ -258,10 +269,10 @@
         },
         "Surface": {
           "overlap": 0,
-          "gapPt": 23.26,
+          "gapPt": 23.32,
           "at": [
-            324.5,
-            331.5
+            325.5,
+            331
           ]
         },
         "Head": {
@@ -282,10 +293,10 @@
         },
         "Occlusion": {
           "overlap": 0,
-          "gapPt": 23.71,
+          "gapPt": 23.75,
           "at": [
-            324.5,
-            332
+            329,
+            329
           ]
         },
         "Rings": {
@@ -310,9 +321,20 @@
   "landscape": {
     "huds": 23,
     "opaqueBlindsPixels": 1909,
+    "room": {
+      "calls": 4,
+      "triangles": 7579,
+      "parts": [
+        "Felt",
+        "Rail",
+        "Seats",
+        "Tavern",
+        "Walnut"
+      ]
+    },
     "play": {
-      "calls": 18,
-      "triangles": 33383,
+      "calls": 19,
+      "triangles": 33079,
       "offscreenFrames": [
         [
           0,
@@ -331,7 +353,7 @@
           349
         ]
       ],
-      "edgePt": 12.04,
+      "edgePt": 12.09,
       "nearestEdgePart": "Tankard",
       "textures": [
         [
@@ -344,13 +366,13 @@
         ]
       ],
       "poses": 738,
-      "minBlindsContrast": 8.34,
+      "minBlindsContrast": 8.03,
       "minGapPt": 40,
       "details": {}
     },
     "raise": {
-      "calls": 18,
-      "triangles": 33383,
+      "calls": 19,
+      "triangles": 33079,
       "offscreenFrames": [
         [
           92,
@@ -365,7 +387,7 @@
           349
         ]
       ],
-      "edgePt": 12.04,
+      "edgePt": 12.09,
       "nearestEdgePart": "Tankard",
       "textures": [
         [
@@ -378,7 +400,7 @@
         ]
       ],
       "poses": 566,
-      "minBlindsContrast": 8.34,
+      "minBlindsContrast": 8.03,
       "minGapPt": 40,
       "details": {},
       "wagerOverlay": {
@@ -392,8 +414,8 @@
       }
     },
     "watch": {
-      "calls": 18,
-      "triangles": 33383,
+      "calls": 19,
+      "triangles": 33079,
       "offscreenFrames": [
         [
           0,
@@ -412,7 +434,7 @@
           349
         ]
       ],
-      "edgePt": 12.04,
+      "edgePt": 12.09,
       "nearestEdgePart": "Tankard",
       "textures": [
         [
@@ -425,7 +447,7 @@
         ]
       ],
       "poses": 638,
-      "minBlindsContrast": 8.34,
+      "minBlindsContrast": 8.03,
       "minGapPt": 40,
       "details": {}
     }

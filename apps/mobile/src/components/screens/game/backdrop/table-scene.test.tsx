@@ -77,14 +77,22 @@ test("covers loading, pauses for a restored snapshot and holds the local win onl
   expect(view.getByTestId("results")).toBeOnTheScreen();
 });
 
-test("hidden jug keeps the 3D table, skips audio and never delays Regular results", async () => {
+test("the hearth respects motion settings without jug audio or a delay at payout", async () => {
   mockJug = false;
   const view = await render(scene());
   await act(async () => mockCanvas!.onReady());
   expect(view.queryByTestId("original-table", hidden)).toBeNull();
-  expect(mockCanvas).toMatchObject({ skin: "regular", animate: false, sound: false });
+  expect(mockCanvas).toMatchObject({ skin: "regular", animate: true, sound: false });
+  await view.rerender(scene({ reconnecting: true }));
+  expect(mockCanvas?.animate).toBe(false);
+  mockReduced = true;
+  await view.rerender(scene());
+  expect(mockCanvas?.animate).toBe(false);
+  mockReduced = false;
+  await view.rerender(scene());
+  expect(mockCanvas?.animate).toBe(true);
   await view.rerender(scene(payout));
-  expect(mockCanvas?.toast).toBe(false);
+  expect(mockCanvas).toMatchObject({ animate: false, toast: false });
   expect(view.getByTestId("results")).toBeOnTheScreen();
   mockReduced = true;
   await view.rerender(scene(payout));
