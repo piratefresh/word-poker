@@ -158,8 +158,8 @@ class Table:
             xy = (tu, tv) if self.wide else (tv, 1 - tu)
             uv = map_uv((3, 1027, 2042, 1018), *xy)
             light = (
-                0.87
-                - 0.57 * exp(-((tu - 0.525) ** 2 / 0.071 + (tv - 0.482) ** 2 / 0.082))
+                0.9
+                - 0.2 * exp(-((tu - 0.525) ** 2 / 0.071 + (tv - 0.482) ** 2 / 0.082))
                 - 0.19 * max(0, 0.49 - tv)
             )
             light += 0.108 * exp(-((tu - 0.74) ** 2 / 0.122 + (tv - 0.23) ** 2 / 0.065))
@@ -167,13 +167,11 @@ class Table:
             return m.vert(self.mat_point(u, v, z), shade(k, min(1, light)), uv)
 
         prev = None
+        # The torn edge is painted. The hem below it stays dark and thin.
         for d, z, col in [
             (0, 0.45, (0.14, 0.09, 0.12)),
-            (0, 2.8, (0.32, 0.23, 0.26)),
-            (0.7, 3.28, (0.8, 0.68, 0.51)),
-            (1.3, 4.1, (0.69, 0.64, 0.49)),
-            (2.3, 4.9, (0.36, 0.46, 0.53)),
-            (4, 5.7, WHITE),
+            (0, 3.6, (0.42, 0.36, 0.38)),
+            (1.6, 5.5, (0.86, 0.84, 0.8)),
             (6, 6, WHITE),
         ]:
             row = [vertex(u, v, z, col) for u, v in self.contour(d)]
@@ -189,6 +187,33 @@ class Table:
             prev = row
         m.fan(prev, vertex(w / 2, h / 2, 6, WHITE), down=True)
         return m.finish()
+
+    def fringe(self, m):
+        """Loose fibres past the hem. They share the contact shadow's draw call."""
+        _, _, w, h, _ = self.mat
+        rng = Random(411)
+        line = self.contour(3)
+        for i, (u, v) in enumerate(line):
+            uu, vv = line[(i + 1) % len(line)]
+            length = hypot(uu - u, vv - v)
+            tx, ty = (uu - u) / length, (vv - v) / length
+            # Even spacing. The contour itself bunches its points in the corners.
+            for _ in range(int(length / 13 + rng.random())):
+                k = rng.random() * length
+                a, b = u + tx * k, v + ty * k
+                reach = rng.uniform(5, 8) if rng.random() < 0.8 else rng.uniform(10, 15)
+                lean = rng.uniform(-0.8, 0.8) * reach
+                color = rng.choice(["4b6b45", "6d8653", "8f9a62", "35543f"])
+                alpha = rng.uniform(0.6, 0.95)
+                m.face(
+                    m.vert(self.mat_point(a + tx * 0.45, b + ty * 0.45, 6.05), color, alpha=alpha),
+                    m.vert(
+                        self.mat_point(a + ty * reach + tx * lean, b - tx * reach + ty * lean, 3),
+                        color,
+                        alpha=alpha * 0.55,
+                    ),
+                    m.vert(self.mat_point(a - tx * 0.45, b - ty * 0.45, 6.05), color, alpha=alpha),
+                )
 
     def seam_shadow(self, m):
         prev = None

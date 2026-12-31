@@ -210,86 +210,94 @@ function studio() {
     flecks(w, h, 4200, ["#3a0c201a", "#ffd19920", "#46162130"], 3, 0.65);
   }
 
+  // Old baize. Moss-coloured wear spreads in from the sides, the stitching has
+  // gaps and a few threads have come loose. The middle stays dark for the labels.
   function felt(w, h) {
+    const wear = (x, y) => {
+      const u = x / w - 0.5,
+        v = y / h - 0.5;
+      const broad = noise(x / 190 + 9, y / 165 + 31) * 0.62 + noise(x / 82 + 50, y / 74) * 0.36;
+      const nap = noise(x / 31, y / 28 + 70) * 0.1 + noise(x / 5, y / 5 + 12) * 0.1;
+      const quiet = 1 - 0.95 * bell(hypot(u * 2.7, v * 3.1)) - 0.45 * bell(v * 6.5);
+      return smooth(-0.04, 0.94, broad + nap + 0.08) * clamp(quiet + 0.12);
+    };
     paint(w, h, (x, y) => {
       const u = x / w - 0.5,
-        v = y / h - 0.5,
-        dist = hypot(u * 1.45, v * 1.68);
-      const raised = bell((u + v * 0.32 - 0.04) * 6) * 0.37 + bell((u + v * 0.87 - 0.42) * 8) * 0.25;
-      const rub =
-        bell((hypot((x - 333) / 106, (y - 171) / 102) - 1) * 24) *
-        smooth(-1, 0.36, noise(x / 56, y / 47));
+        v = y / h - 0.5;
       const clouds =
-        noise(x / 285, y / 240) * 4 + noise(x / 120, y / 84) * 2.6 + noise(x / 40, y / 39) * 1.2;
-      const weave = noise((x + y) / 1.8, (x - y) / 2.5) * 3 + between(-3.7, 3.7);
-      const pool = 1 - smooth(0.15, 1.15, dist);
-      const t = clouds + weave + rub * 8 + raised * 15;
-      const a = u * 0.73 + v;
-      const scuff =
-        noise(x / 86, y / 66) * 0.49 + noise(x / 35, y / 72) * 0.39 + noise(x / 15, y / 51) * 0.22;
-      const spill = bell((a - 0.17) * 3.7) * smooth(-0.94, 0.73, scuff) * 6;
-      const patina = bell((v - 0.3 + sin(x / 120) * 0.04) * 16) * bell((u - 0.49) * 9) * 11;
-      return [
-        5 + pool * 7 + t * 0.79 + spill + patina,
-        68 + pool * 69 + t + spill + patina,
-        50 + pool * 32 + t * 0.84 + spill,
+        noise(x / 285, y / 240) * 7 + noise(x / 120, y / 84) * 5 + noise(x / 40, y / 39) * 2.4;
+      const weave = noise((x + y) / 1.8, (x - y) / 2.5) * 3.4 + between(-4.6, 4.6);
+      const qx = Math.abs(x - w / 2) - w / 2 + 84,
+        qy = Math.abs(y - h / 2) - h / 2 + 84;
+      const rim = 84 - hypot(max(qx, 0), max(qy, 0)) - min(max(qx, qy), 0);
+      // The cloth stops short of the mesh in ragged bites. Shadow shows through.
+      const bite =
+        6 + noise(x / 58 + 20, y / 58) * 4.5 + noise(x / 15, y / 15 + 90) * 4 + noise(x / 4, y / 4) * 3.5;
+      const cloth = smooth(-1, 1.4, rim - max(bite, 0));
+      // Fibres rub pale where the cloth folds over the edge.
+      const rubbed =
+        (1 - smooth(6, 34, rim + noise(x / 17, y / 17) * 13)) * smooth(-0.5, 0.7, noise(x / 46, y / 46));
+      const pool = 1 - smooth(0.1, 1.1, hypot(u * 1.45, v * 1.68));
+      const t = clouds + weave;
+      const m = wear(x, y);
+      const baize = [
+        lerp(26 + pool * 5 + t * 0.7, 124 + t * 1.5, m * 0.8) + rubbed * 62,
+        lerp(66 + pool * 11 + t, 147 + t * 1.5, m * 0.8) + rubbed * 60,
+        lerp(48 + pool * 5 + t * 0.8, 84 + t, m * 0.8) + rubbed * 45,
       ];
+      return baize.map((c, j) => lerp([27, 13, 20][j], c, cloth));
     });
     for (let i = 0; i < 16000; i++) {
       const x = rand() * w,
         y = rand() * h,
         a = between(-0.7, 0.7);
-      oval(x, y, between(0.5, 2.7), 0.44, rand() < 0.6 ? "#ffdfad12" : "#042e2a28", a);
+      oval(x, y, between(0.5, 2.7), 0.44, rand() < 0.6 ? "#e8efb01c" : "#04231d38", a);
     }
-    // A blind-pressed diamond and four leaves. Keep the centre quiet under the labels.
+    // One faded row of hand stitching. Threads are missing along worn stretches.
     ctx.save();
-    ctx.translate(w * 0.5, h * 0.5);
-    for (const dy of [2, 0]) {
-      ctx.save();
-      ctx.translate(0, dy);
-      const ink = dy ? "#afe19d0f" : "#001b231a";
-      circle(0, 0, 161, null, ink, 5);
-      circle(0, 0, 151, null, ink, 1.8);
-      for (let k = 0; k < 4; k++) {
-        ctx.rotate(PI / 2);
-        path(ink, null, 0, "M0 -131 Q77 -82 37 -45 Q13 -32 0 -66 Q-17 -31 -39 -47 Q-74 -77 0 -131Z");
-        path(ink, null, 0, "M-86 -86 L-59 -77 L-77 -59Z");
-      }
-      path(ink, null, 0, star(0, 0, 46, 19, 4));
-      ctx.restore();
-    }
+    ctx.lineCap = "butt";
+    const d = 37,
+      line = new Path2D();
+    line.roundRect(d, d, w - 2 * d, h - 2 * d, 88 - d);
+    ctx.strokeStyle = "#04201a30";
+    ctx.lineWidth = 7;
+    ctx.stroke(line);
     ctx.restore();
-    // Slim stitched border. The outer edge is rolled in geometry.
-    for (const [d, width, ink, dash] of [
-      [14, 10, "#00141050"],
-      [17, 2.6, "#c1f7a34a"],
-      [19, 2.5, "#06281fc4"],
-      [34, 6, "#00120ecd", [17, 11]],
-      [33, 4.4, "#d9ac59b2", [17, 11]],
-      [32, 1.6, "#ffe3a898", [13, 15]],
-      [45, 1.2, "#d9b36938"],
-    ]) {
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = width;
-      ctx.setLineDash(dash || []);
-      ctx.beginPath();
-      ctx.roundRect(d, d, w - 2 * d, h - 2 * d, 88 - d);
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    for (let i = 0; i < 4; i++) {
+    const stitch = (x, y, a) => {
+      const keep = noise(x / 88 + 4, y / 88 + 60) + noise(x / 13, y / 13) * 0.35;
+      if (keep < -0.3) return;
       ctx.save();
-      ctx.translate(i % 2 ? w : 0, i > 1 ? h : 0);
-      ctx.scale(i % 2 ? -1 : 1, i > 1 ? -1 : 1);
-      path(
-        null,
-        "#e4b76189",
-        3,
-        "M59 155 Q57 108 76 110 C94 114 77 129 74 115 M59 155 L59 91 Q61 61 91 59 L155 59 Q108 57 110 76 C114 94 129 77 115 74",
-      );
-      path("#e7bd718f", null, 0, star(86, 86, 19, 7, 4));
-      circle(103, 103, 3, "#e7bd71af");
+      ctx.translate(x, y);
+      ctx.rotate(a + noise(x / 7, y / 7) * 0.09);
+      ctx.globalAlpha = 0.4 + 0.42 * smooth(-0.3, 0.6, keep);
+      rect("#03150fb0", -10, 0, 20, 4, 2);
+      rect("#b5a566", -9, -2, 18, 3.8, 2);
       ctx.restore();
+    };
+    for (let x = 100; x < w - 92; x += 30) for (const y of [d, h - d]) stitch(x, y, 0);
+    for (let y = 100; y < h - 92; y += 30) for (const x of [d, w - d]) stitch(x, y, PI / 2);
+    for (let i = 0; i < 4; i++)
+      for (const a of [0.25, 0.79, 1.32]) {
+        const r = 88 - d,
+          sx = i % 2 ? 1 : -1,
+          sy = i > 1 ? 1 : -1;
+        const cx = sx < 0 ? 88 : w - 88,
+          cy = sy < 0 ? 88 : h - 88;
+        stitch(cx + sx * r * cos(a), cy + sy * r * sin(a), sx * sy * (a + PI / 2));
+      }
+    // Loose threads, away from the tiles, pot and labels in both orientations.
+    for (const p of [
+      "M1190 905 C1238 934 1290 890 1338 842",
+      "M1402 236 C1424 212 1410 176 1416 132",
+      "M330 852 C352 812 398 884 436 846 C452 828 440 808 424 818",
+      "M1786 712 C1800 742 1846 738 1858 776",
+    ]) {
+      ctx.save();
+      ctx.translate(2, 4);
+      path(null, "#03150f7a", 4.5, p);
+      ctx.restore();
+      path(null, "#a8ab6c9c", 2.6, p);
+      path(null, "#dcd79a50", 1, p);
     }
   }
 
