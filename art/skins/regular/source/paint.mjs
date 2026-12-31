@@ -302,7 +302,7 @@ function studio() {
   }
 
   // The planks use rows 4–7. Reuse the four unused rows for the masonry,
-  // carved furniture and the view through the window. Paint after the baize
+  // rail trim and the view through the window. Paint after the baize
   // so its seeded wear pattern and stitches stay identical.
   function masonry(w, h, brick) {
     paint(w, h, (x, y) => {
@@ -325,24 +325,30 @@ function studio() {
   }
 
   function evening(w, h) {
+    // Both lenses cut through the arch. Keep the village and moon in the lower panes.
     const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, "#1b2252");
-    sky.addColorStop(0.42, "#4b6ba6");
-    sky.addColorStop(0.69, "#86b5ce");
+    sky.addColorStop(0, "#121331");
+    sky.addColorStop(0.56, "#1b2252");
+    sky.addColorStop(0.76, "#4b6ba6");
+    sky.addColorStop(0.89, "#86b5ce");
     sky.addColorStop(1, "#e59976");
     rect(sky, 0, 0, w, h);
     for (let i = 0; i < 66; i++) {
-      circle(rand() * w, rand() * 250, between(0.65, 2.1), "#e5fcffb8");
+      circle(rand() * w, rand() * 408, between(0.65, 2.1), "#e5fcffb8");
     }
-    const halo = ctx.createRadialGradient(210, 104, 16, 210, 104, 102);
+    // The outer right pane clears the clock even on phones with a tall status bar.
+    const halo = ctx.createRadialGradient(283, 338, 8, 283, 338, 82);
     halo.addColorStop(0, "#a5f7ff8e");
     halo.addColorStop(1, "#95d6ff00");
     rect(halo, 0, 0, w, h);
-    path("#fff4c5", null, 0, "M226 63A42 42 0 1 0 249 123Q190 138 226 63");
+    path("#fff4c5", null, 0, "M290 310A20 29 0 1 0 301 352Q273 362 290 310");
     for (let i = 0; i < 17; i++) {
-      const x = rand() * w, y = between(136, 295);
-      oval(x, y, between(18, 90), between(2, 7), "#d3ecfa2c", -0.09);
+      const x = rand() * w, y = between(366, 428);
+      oval(x, y, between(12, 65), between(1, 3), "#d3ecfa2c", -0.04);
     }
+    ctx.save();
+    ctx.translate(0, 312);
+    ctx.scale(1, 200 / h);
     path("#526795", null, 0, "M0 329L92 241 141 276 211 214 320 300V512H0Z");
     path("#354169", null, 0, "M0 317L49 285 103 327 189 255 229 299 320 262V512H0Z");
     for (let i = 0; i < 9; i++) {
@@ -355,36 +361,12 @@ function studio() {
       }
     }
     path("#15182b", null, 0, "M0 423L51 399 117 447 232 361 320 402V512H0Z");
-  }
-
-  function crest(w, h) {
-    ctx.drawImage(canvas, 253, 646, 633, 115, 0, 0, w, h);
-    rect("#380f1b75", 0, 0, w, h);
-    rect("#4a1c17bf", 12, 15, w - 24, h - 31, 42);
-    // Paired acanthus leaves, chased into the wood around a brass lozenge.
-    for (const side of [-1, 1]) {
-      ctx.save();
-      ctx.translate(w / 2, h / 2);
-      ctx.scale(side, 1);
-      for (const [offset, light] of [[7, "#210f1a"], [0, "#d48441"], [-3, "#ffd381"]]) {
-        ctx.save();
-        ctx.translate(0, offset);
-        path(null, light, offset < 0 ? 2 : 7, "M45 12Q88 -39 151 -8Q189 11 200 -11Q211 -37 180 -34Q162 -30 178 -18");
-        path(light, null, 0, "M59 6Q90 -12 140 11Q109 42 59 6 M85 -28Q99 -52 152 -42Q148 -23 85 -28");
-        path(null, light, 4, "M35 38H179Q215 38 219 6 M32 -55H184");
-        ctx.restore();
-      }
-      ctx.restore();
-    }
-    path("#2d1317", "#d48847", 7, "M256 27L304 95 256 164 208 95Z");
-    path("#f7bd67", null, 0, "M256 51L284 95 256 142 228 95Z");
-    path("#9f4118", null, 0, "M228 95H284L256 142Z");
+    ctx.restore();
   }
 
   function joinery() {
     area(0, 0, 640, 512, (w, h) => masonry(w, h, true));
     area(640, 0, 320, 512, evening);
-    area(960, 0, 512, 192, crest);
     area(960, 192, 512, 320, (w, h) => {
       masonry(w, h, true);
       const glow = ctx.createRadialGradient(w / 2, h, 8, w / 2, h, 328);

@@ -1,8 +1,8 @@
 {
   "asset": {
-    "bytes": 2739744,
-    "uniqueTriangles": 39975,
-    "sha256": "62533f5c0c754045b42a1c5d808c938493730244c25766631e486e9c0bd5e6b1",
+    "bytes": 2711264,
+    "uniqueTriangles": 39375,
+    "sha256": "ce3510d9b2002de3ae4c47db0c543779011760d1f5a5a4e6b1e77ede374955e1",
     "clips": [
       "TallIdle",
       "TallHand",
@@ -18,7 +18,7 @@
     "opaqueBlindsPixels": 1727,
     "room": {
       "calls": 4,
-      "triangles": 7748,
+      "triangles": 7448,
       "parts": [
         "Felt",
         "Rail",
@@ -29,7 +29,7 @@
     },
     "play": {
       "calls": 19,
-      "triangles": 33248,
+      "triangles": 32948,
       "offscreenFrames": [
         [
           0,
@@ -116,7 +116,7 @@
     },
     "raise": {
       "calls": 19,
-      "triangles": 33248,
+      "triangles": 32948,
       "offscreenFrames": [
         [
           95,
@@ -208,7 +208,7 @@
     },
     "watch": {
       "calls": 19,
-      "triangles": 33248,
+      "triangles": 32948,
       "offscreenFrames": [
         [
           0,
@@ -323,7 +323,7 @@
     "opaqueBlindsPixels": 1909,
     "room": {
       "calls": 4,
-      "triangles": 7579,
+      "triangles": 7279,
       "parts": [
         "Felt",
         "Rail",
@@ -334,7 +334,7 @@
     },
     "play": {
       "calls": 19,
-      "triangles": 33079,
+      "triangles": 32779,
       "offscreenFrames": [
         [
           0,
@@ -372,7 +372,7 @@
     },
     "raise": {
       "calls": 19,
-      "triangles": 33079,
+      "triangles": 32779,
       "offscreenFrames": [
         [
           92,
@@ -415,7 +415,7 @@
     },
     "watch": {
       "calls": 19,
-      "triangles": 33079,
+      "triangles": 32779,
       "offscreenFrames": [
         [
           0,

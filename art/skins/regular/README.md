@@ -6,9 +6,9 @@
 
 [Portrait Results](review/tavern-results-portrait.png) · [Landscape Results](review/tavern-results-landscape.png) · With practice seed 262, WIND wins both pots. The same table stays behind the scorecards through rotation and resumes on the next deal.
 
-Practice and online hands use [this scene](regular.glb) by default. The angled cameras frame the worn felt, far rail and wooden chairs. The [portrait](../../../apps/mobile/assets/images/table-skins/regular-table-portrait.webp) and [landscape](../../../apps/mobile/assets/images/table-skins/regular-table.webp) stills cover loading and GPU loss. The picker uses the landscape view. Turning off **3D table** in Account keeps the original 2D layout.
+Practice and online hands use [this scene](regular.glb) by default. The angled cameras frame the worn felt, far rail and wooden chairs. The hearth sits behind the rail. The taller window extends above the frame, with the moon and village visible through its lower panes. The [portrait](../../../apps/mobile/assets/images/table-skins/regular-table-portrait.webp) and [landscape](../../../apps/mobile/assets/images/table-skins/regular-table.webp) stills cover loading and GPU loss. The picker uses the landscape view. Turning off **3D table** in Account keeps the original 2D layout.
 
-[Open the Blender file](regular.blend) at frame 1 to inspect either camera. The [woodwork and masonry](source/tavern.py) share the table's walnut sheet. The [material painter](source/paint.mjs) uses the first four unused plank rows for the carvings, stone, sky and firebox, leaving the baize and remaining planks intact. The generator bakes short-range shadows into the furniture and masonry.
+[Open the Blender file](regular.blend) at frame 1 to inspect either camera. Each curved [chair back](source/tavern.py) uses a different section of the same wood grain. The [material painter](source/paint.mjs) uses the first four unused plank rows for the rail trim, stone, sky and firebox, leaving the baize and remaining planks intact. The generator bakes short-range shadows into the furniture and masonry.
 
 The five flames and their light loop on the eight-second `Idle` clip. The app requests 15 frames per second during play and stops the fire for reduced motion, reconnects, backgrounding and payout. The camera, table and seats stay still. The app hides the entire jug group, including its shadow and ring. `SHOW_REGULAR_JUG` also keeps the sound switch, impact, sip and win delay off.
 
@@ -79,7 +79,7 @@ Advance `Hand` from the previous stop to the next when a street starts, then hol
 
 ## Validation
 
-The GLB contains two packed 2048 × 2048 atlases. With the jug hidden, the game draws the room in four calls per view. Portrait uses 7,748 triangles and landscape uses 7,579. The [scene checks](source/check.mjs) verify the furniture, moving flames and light, and fixed camera and table at all five stops. The clearance checks below include the optional jug in the authoring rig.
+The GLB contains two packed 2048 × 2048 atlases. With the jug hidden, the game draws the room in four calls per view. Portrait uses 7,448 triangles and landscape uses 7,279. The [scene checks](source/check.mjs) verify the furniture, moving flames and light, and fixed camera and table at all five stops. The clearance checks below include the optional jug in the authoring rig.
 
 | View | Closest UI during play | Raise, excluding the overlay | Sitting out | Lowest Blinds contrast |
 | --- | ---: | ---: | ---: | ---: |

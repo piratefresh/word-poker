@@ -11,7 +11,6 @@ from mesh import WHITE, Mesh, fade_disc, map_uv, mix, occlude, shade, tint
 # Swatches in the upper quarter of the walnut sheet, with room for mipmaps.
 MASONRY = (8, 8, 624, 496)
 SKY = (645, 6, 310, 500)
-CREST = (965, 5, 502, 182)
 COALS = (967, 198, 498, 306)
 TRIM = (1475, 4, 570, 128)
 STONE = (1481, 266, 558, 237)
@@ -39,34 +38,33 @@ def beam(m, x, y, z, width, depth, height, light, atlas=OAK):
 
 
 def chair(m, span, seat):
-    # Turned posts with a brass ferrule and acorn finial. The hearth catches
-    # opposite edges of the two seats nearest to it.
+    # Firelight catches the rounded wooden posts closest to the hearth.
     for side in (-1, 1):
         warm = (seat == -1 and side == 1) or (seat == 0 and side == -1)
-        key = "ff9c42" if warm else "e7b068"
+        key = "df813b" if warm else "b86d3c"
         with m.local((side * span / 2, 0, 0)):
             top = m.lathe([
                 (0.086, -1.35, "29101b"), (0.095, 0.24, "542119"),
-                (0.074, 0.68, "8b381c"), (0.096, 0.98, "4f1714"),
-                (0.12, 1, "a86329"), (0.12, 1.04, key), (0.072, 1.065, "652415"),
-                (0.128, 1.145, "733013"), (0.106, 1.22, "ae5121"),
-                (0.054, 1.274, key), (0.02, 1.29, "ffe9a6"),
-            ], 8, 0.25)
+                (0.074, 0.68, "8b381c"), (0.089, 1.04, "612313"),
+                (0.115, 1.14, "84371a"), (0.103, 1.22, "99421f"),
+                (0.054, 1.274, key), (0.02, 1.29, "dc9559"),
+            ], 8, 0.09)
             m.fan(top)
-    # Bow the crest backwards and roll the front lip over the carved panel.
+    # Each curved back uses a different third of the same wood grain.
     prev = None
     for j in range(11):
         u = j / 10
+        grain = (seat + 1 + u) / 3
         a = (u - 0.5) * 2
         x, y = a * span / 2, 0.09 * (1 - a * a)
-        z = 1.03 + 0.093 * cos(a * pi) + 0.019 * cos(2 * pi * a)
+        z = 1.12 - 0.16 * a * a
         light = 0.76 - 0.51 * a**4
         row = [
-            m.vert((x, y + v, z + h), shade(colour, light), map_uv(CREST, u, t) if t is not None else None)
+            m.vert((x, y + v, z + h), shade(colour, light), map_uv(OAK, grain, t) if t is not None else None)
             for v, h, colour, t in [
-                (0.09, -0.014, "743418", None), (-0.045, 0.025, "eda357", None),
-                (-0.08, 0.007, "98501e", None), (-0.08, 0.007, WHITE, 0),
-                (-0.088, -0.305, "c39372", 1), (-0.088, -0.305, "40121a", None),
+                (0.09, -0.014, "743418", None), (-0.045, 0.025, "c6743b", None),
+                (-0.08, 0.007, "914521", None), (-0.08, 0.007, "d5b6a1", 0),
+                (-0.088, -0.305, "936757", 1), (-0.088, -0.305, "40121a", None),
                 (-0.055, -0.34, "40121a", None),
             ]
         ]
@@ -84,7 +82,7 @@ def chair(m, span, seat):
 
 
 def seats(t):
-    m = Mesh(t.name + " • carved chairs", "Walnut")
+    m = Mesh(t.name + " • wooden chairs", "Walnut")
     for side in (-1, 0, 1):
         x = side * (0.21 if t.wide else 0.308) * t.w
         y = t.edge + t.unit
@@ -182,26 +180,26 @@ def surround(m, radius, top, base, thick, hearth=False):
 
 
 def window(m):
-    arch(m, 1.09, 0.08, 0.44, -1.52, SKY, "dbecff")
-    surround(m, 1.06, 0.44, -1.55, 0.29)
-    beam(m, 0, -0.29, -1.61, 3.16, 0.68, 0.23, "997eaa")
+    arch(m, 1.09, 0.08, 0.44, -1.02, SKY, "dbecff")
+    surround(m, 1.06, 0.44, -1.05, 0.29)
+    beam(m, 0, -0.25, -1.09, 2.86, 0.56, 0.19, "997eaa")
     beam(m, 0, -0.08, 0.34, 2.16, 0.13, 0.082, "62516c")
-    with m.local((0, -0.1, 0), (0, -90, 0)):
-        beam(m, 0, 0, 0, 3.07, 0.14, 0.10, "59587d")
+    with m.local((0, -0.1, 0.25), (0, -90, 0)):
+        beam(m, 0, 0, 0, 2.57, 0.14, 0.10, "59587d")
     # Pale blue light along the sill and on the two slender leaded bars.
-    for x in (-0.71, 0.71):
-        with m.local((x, -0.055, -0.18), (0, -90, 0)):
-            beam(m, 0, 0, 0, 2.74, 0.06, 0.038, "524662")
-    beam(m, 0, -0.07, -0.82, 2.16, 0.08, 0.05, "504455")
-    beam(m, 0, -0.325, -1.47, 2.82, 0.43, 0.045, "87a1eb", STONE)
+    for x in (-0.58, 0.58):
+        with m.local((x, -0.055, 0.16), (0, -90, 0)):
+            beam(m, 0, 0, 0, 2.42, 0.06, 0.038, "524662")
+    beam(m, 0, -0.32, -0.97, 2.74, 0.37, 0.045, "87a1eb", STONE)
 
 
 def hearth(m):
-    arch(m, 1.09, 0.10, -0.15, -1.37, COALS, WHITE)
-    surround(m, 1.04, -0.15, -1.34, 0.53, True)
-    beam(m, 0, -0.22, -1.47, 3.65, 1.07, 0.32, "ed967a", STONE)
-    beam(m, 0, -0.26, 1.46, 3.79, 0.93, 0.24, "dc9863")
-    beam(m, 0, -0.21, 1.69, 3.97, 0.97, 0.18, "af7447", TRIM)
+    # Let the stone footing disappear behind the rail, below the level of the grate.
+    arch(m, 1.09, 0.10, -0.15, -1.61, COALS, WHITE)
+    surround(m, 1.04, -0.15, -1.58, 0.53, True)
+    beam(m, 0, -0.22, -1.71, 3.65, 1.07, 0.32, "b56c55", STONE)
+    beam(m, 0, -0.36, 1.46, 3.28, 0.93, 0.24, "bd774d")
+    beam(m, 0, -0.40, 1.69, 3.44, 0.97, 0.18, "af7447", TRIM)
     for x in (-1.44, 1.44):
         beam(m, x, -0.26, 1.12, 0.32, 0.54, 0.63, "ba7457")
     for x, a in [(-0.29, 12), (0.33, -21)]:
@@ -209,7 +207,7 @@ def hearth(m):
             beam(m, 0, 0, 0, 1.18, 0.31, 0.21, "b0431b")
             beam(m, 0, -0.14, 0.09, 1.04, 0.04, 0.04, "ff9c23", STONE)
     for x in (-0.82, -0.63, 0.63, 0.82):
-        beam(m, x, -0.54, -1.11, 0.073, 0.09, 0.55, "833019", STONE)
+        beam(m, x, -0.54, -1.23, 0.073, 0.09, 0.79, "833019", STONE)
 
 
 def flames(turn=0):
@@ -300,13 +298,14 @@ def tavern(t, parent, prop, assets):
         ray = t.point(u * t.w, v * t.h) - t.eye
         return (t.eye + ray * ((9.85 * t.unit - t.eye.y) / ray.y)) / t.unit
 
-    fire = on_wall(0.395 if t.wide else 0.345, 0.068 if t.wide else 0.113)
-    sky = on_wall(0.605 if t.wide else 0.655, 0.072 if t.wide else 0.126)
-    hearth_size = 0.56 if t.wide else 0.46
-    sky_size = 0.62 if t.wide else 0.51
+    fire = on_wall(0.395 if t.wide else 0.345, 0.066 if t.wide else 0.115)
+    # The top of the arch continues past the frame. Leave wall below its sill.
+    sky = on_wall(0.604 if t.wide else 0.653, 0.014 if t.wide else 0.066)
+    hearth_size = 0.79 if t.wide else 0.64
+    sky_size = 1.0 if t.wide else 0.76
     with m.local(size=t.unit):
         # Braced bays. Cooler light pools around the window, warm by the fire.
-        bay = sky.x * 2
+        bay = -fire.x * 2
         for i in range(-3, 3):
             left = i * bay
             prev = None
@@ -315,7 +314,7 @@ def tavern(t, parent, prop, assets):
                 for j in range(7):
                     u, x = j / 6, left + j * bay / 6
                     d = exp(-((x - fire.x) / 1.47) ** 2 - ((z + 0.21) / 1.15) ** 2)
-                    moon = exp(-((x - sky.x) / 1.6) ** 2 - (z / 1.1) ** 2)
+                    moon = exp(-((x - sky.x) / 1.6) ** 2 - ((fire.z + z - sky.z) / 1.1) ** 2)
                     colour = mix(mix("362336", "d75721", d), "536ba6", moon)
                     if abs(i + 0.5) > 1:
                         colour = mix(colour, "824424", sin(u * pi)**2 * exp(-z * z * 0.86))
@@ -326,17 +325,19 @@ def tavern(t, parent, prop, assets):
                     m.join(prev, row, False)
                 prev = row
         beams = len(m.colors)
+        lintel = 2.88
         for side in (-1, 1):
             for i in (1, 2):
-                with m.local((bay * i * side, fire.y - 0.1, fire.z), (0, 90, 0)):
+                with m.local((bay * i * side, fire.y, fire.z), (0, 90, 0)):
                     beam(m, 0, 0, 0, 9, 0.55, 0.32, "9b7179")
             with m.local((bay * 1.5 * side, fire.y - 0.14, fire.z), size=bay / 3.85):
                 alcove(m, side)
-            with m.local((side * (bay - 0.41), fire.y - 0.14, fire.z + 0.87), (0, side * 44, 0)):
+            with m.local((side * (bay + 0.41), fire.y - 0.14, fire.z + lintel - 0.39), (0, -side * 44, 0)):
                 beam(m, 0, 0, 0, 1.1, 0.38, 0.21, "876381")
-        with m.local((0, fire.y - 0.08, fire.z), (0, 90, 0)):
-            beam(m, 0, 0, 0, 10, 0.55, 0.39, "986a6c")
-        for z in (-1.35, 1.22):
+        # Recess the centre stud behind the two stone surrounds.
+        with m.local((0, fire.y + 0.04, fire.z), (0, 90, 0)):
+            beam(m, 0, 0, 0, 10, 0.32, 0.28, "986a6c")
+        for z in (-1.65, lintel):
             beam(m, 0, fire.y - 0.08, fire.z + z, bay * 6, 0.51, 0.18, "845776")
         for i in range(beams, len(m.colors)):
             p = Vector(m.points[i]) * (100 / t.unit)
