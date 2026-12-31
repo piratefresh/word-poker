@@ -22,6 +22,11 @@ jest.mock("@/auth/client/session-coordinator", () => ({
   setAutoRestore: jest.fn(async () => {}),
 }));
 
+const mockPrepareDictionary = jest.fn(async () => {});
+jest.mock("@/features/table/use-dictionary", () => ({
+  prepareDictionary: () => mockPrepareDictionary(),
+}));
+
 let mockReduced = false;
 jest.mock("@/components/hud/use-reduce-motion", () => ({ useReduceMotion: () => mockReduced }));
 
@@ -253,7 +258,7 @@ test("opens Offline's choices, and Wild Power starts a wild table", async () => 
 
   expect(router.push).toHaveBeenCalledWith({
     pathname: "/offline",
-    params: { seed: expect.any(Number), powers: "wild", chips: 1_000 },
+    params: { opening: expect.any(Number), powers: "wild", chips: 1_000 },
   });
 });
 
@@ -271,6 +276,42 @@ describe("Play Solo with the live club", () => {
     for (let i = 0; i < n; i++) clock.advance(1 / 60);
     await act(async () => onPhase(clock.phase));
   }
+
+  test("the speaker reflects the live club without changing the saved preference", async () => {
+    const view = await render(<HomeScreen />);
+    await press(view, "home-slab-solo");
+    const speaker = () => view.getByTestId("solo-sound");
+    expect(speaker()).toBeDisabled();
+    expect(speaker()).not.toBeChecked();
+    await act(async () => mockScene.onReady());
+    expect(speaker()).toBeEnabled();
+    expect(speaker()).toBeChecked();
+    await act(async () => mockScene.onFail());
+    expect(speaker()).toBeDisabled();
+    expect(speaker()).not.toBeChecked();
+    expect(mockDisk.has("solo-sounds")).toBe(false);
+  });
+
+  test.each([true, false])("holds the landed tile until the dictionary or timeout (ready: %s)", async (ready) => {
+    fakeTimers();
+    let resolve!: () => void;
+    const dictionary = new Promise<void>((done) => { resolve = done; });
+    mockPrepareDictionary.mockReturnValueOnce(dictionary);
+    const view = await enter();
+    await press(view, "home-slab-offline");
+    await frames(170);
+    await press(view, "offline-deal");
+    await frames(170);
+    expect(mockScene.phase).toBe("landed");
+    await act(async () => jest.advanceTimersByTime(1_999));
+    expect(router.push).not.toHaveBeenCalled();
+    if (ready) await act(async () => resolve());
+    else await act(async () => jest.advanceTimersByTime(1));
+    expect(router.push).toHaveBeenCalledTimes(1);
+    await act(async () => resolve());
+    await act(async () => jest.advanceTimersByTime(1));
+    expect(router.push).toHaveBeenCalledTimes(1);
+  });
 
   test.each([
     ["visor", 1.9],
@@ -337,7 +378,7 @@ describe("Play Solo with the live club", () => {
     expect(router.push).toHaveBeenCalledTimes(1);
     expect(router.push).toHaveBeenCalledWith({
       pathname: "/offline",
-      params: { chips: 1000, powers: "wild", seed: expect.any(Number) },
+      params: { chips: 1000, powers: "wild", opening: expect.any(Number) },
     });
   });
 
@@ -515,7 +556,7 @@ test("DEAL defaults to the normal offline route on 1,000 practice chips, and say
   expect(view.getByTestId("offline-deal-note")).toHaveTextContent("Everyone gets 1,000 practice chips every hand. Your coins stay in your wallet.");
   await fireEvent.press(view.getByTestId("offline-deal"));
   await act(async () => jest.runAllTimers());
-  expect(router.push).toHaveBeenCalledWith({ pathname: "/offline", params: { seed: expect.any(Number), chips: 1_000 } });
+  expect(router.push).toHaveBeenCalledWith({ pathname: "/offline", params: { opening: expect.any(Number), chips: 1_000 } });
 });
 
 test("STARTING CHIPS deals the picked stack and remembers it", async () => {
@@ -534,7 +575,7 @@ test("STARTING CHIPS deals the picked stack and remembers it", async () => {
   expect(view.getByTestId("offline-chips-2500").props.accessibilityState.checked).toBe(true);
   await fireEvent.press(view.getByTestId("offline-deal"));
   await act(async () => jest.runAllTimers());
-  expect(router.push).toHaveBeenCalledWith({ pathname: "/offline", params: { seed: expect.any(Number), chips: 2_500 } });
+  expect(router.push).toHaveBeenCalledWith({ pathname: "/offline", params: { opening: expect.any(Number), chips: 2_500 } });
 });
 
 test("KEEP CHIPS deals a table whose stacks carry, and remembers it", async () => {
@@ -550,7 +591,7 @@ test("KEEP CHIPS deals a table whose stacks carry, and remembers it", async () =
 
   await fireEvent.press(view.getByTestId("offline-deal"));
   await act(async () => jest.runAllTimers());
-  expect(router.push).toHaveBeenCalledWith({ pathname: "/offline", params: { seed: expect.any(Number), chips: 1_000, carry: "1" } });
+  expect(router.push).toHaveBeenCalledWith({ pathname: "/offline", params: { opening: expect.any(Number), chips: 1_000, carry: "1" } });
 });
 
 test("a stored pick the picker no longer offers falls back to 1,000", async () => {

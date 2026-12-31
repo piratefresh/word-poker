@@ -1,5 +1,6 @@
 import { act, fireEvent, render, within, type RenderResult } from "@testing-library/react-native";
 
+import { router } from "expo-router";
 import type { Tile } from "@wordpoker/contracts";
 import { dealHand, type Dictionary } from "@wordpoker/game-rules";
 
@@ -50,8 +51,8 @@ jest.mock("react-native-safe-area-context", () =>
 // the HUD's leave handler, and the table's seed from the route's params — the URL is the one
 // thing that can pin the hand it plays.
 jest.mock("expo-router", () => ({
-  router: { back: jest.fn(), canGoBack: jest.fn(() => false), replace: jest.fn() },
-  useLocalSearchParams: () => ({ seed: mockSeedParam, powers: mockPowerParam }),
+  router: { back: jest.fn(), canGoBack: jest.fn(() => false), replace: jest.fn(), setParams: jest.fn() },
+  useLocalSearchParams: () => ({ seed: mockSeedParam, opening: mockOpeningParam, powers: mockPowerParam }),
   // The HUD's loop gate reads this to learn whether its screen is on top, and a suite stands
   // in for a screen that is: with nothing to run, the gate keeps its focused default.
   useFocusEffect: () => undefined,
@@ -94,6 +95,7 @@ const DRAWN_TILES: readonly Tile[] =
 
 /** What the route's params say, when they say anything: an absent seed is what a draw is for. */
 let mockSeedParam: string | undefined = String(SEED);
+let mockOpeningParam: string | undefined;
 let mockPowerParam: string | undefined;
 
 jest.mock("@/auth/client/auth-client", () => ({
@@ -243,6 +245,8 @@ describe("<OfflineGameScreen />", () => {
     jest.useFakeTimers();
     mockDictionary = testDictionary([HERO_WORD]);
     mockSeedParam = String(SEED);
+    mockOpeningParam = undefined;
+    jest.mocked(router.setParams).mockClear();
     mockPowerParam = undefined;
     mockReportHand.mockReset();
   });
@@ -317,6 +321,18 @@ describe("<OfflineGameScreen />", () => {
     expect(live().powers?.used.some((notice) => notice.mine)).toBe(false);
     expect(flip()?.revealed).toBe(true);
     expect(view.queryByTestId("power-used")).toBeNull();
+  });
+
+  test("consumes Solo's opening once and draws a fresh hand on refresh", async () => {
+    mockSeedParam = undefined;
+    mockOpeningParam = String(SEED);
+    const view = await renderTable();
+    expect(router.setParams).toHaveBeenCalledWith({ opening: undefined });
+    mockOpeningParam = undefined;
+    await view.rerender(<OfflineGameScreen />);
+    expect(stripTiles(view)).toEqual(HERO_TILES.map((tile) => tile.id));
+    await view.unmount();
+    expect(stripTiles(await renderTable())).toEqual(DRAWN_TILES.map((tile) => tile.id));
   });
 
   test("deals its own drawn hand for a table the URL does not pin", async () => {

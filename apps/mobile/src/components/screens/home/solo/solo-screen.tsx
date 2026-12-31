@@ -24,6 +24,8 @@ import { SoloClock, type SoloPhase } from "./solo-clock";
 import { soloLayout } from "./solo-layout";
 import { useSoloNavigation } from "./use-solo-navigation";
 
+const DICTIONARY_WAIT_MS = 2_000;
+
 const MODES: Record<SoloBoard, { label: string; href?: Href }> = {
   story: { label: "Story", href: "/story" },
   offline: { label: "Offline" },
@@ -67,6 +69,7 @@ export function SoloScreen({
   );
   const [enabled, setEnabled] = useTablePreference("table-3d");
   const [sound, setSound] = useTablePreference("solo-sounds");
+  const [dictionarySettled, setDictionarySettled] = useState(false);
   const [opening] = useState(() => offlineOpening());
   const [clock] = useState(() => {
     const next = new SoloClock();
@@ -84,6 +87,7 @@ export function SoloScreen({
   const onFail = useCallback(() => setStatus("failed"), []);
   const awake = useLoopsEnabled() && active;
   const live = enabled && !reduced && status === "ready";
+  const soundOn = live && sound;
   // The state seen by the controls is always a destination if there is no live renderer.
   if ((reduced || !enabled) && status === "ready") setStatus("loading");
   if (!live) {
@@ -125,15 +129,24 @@ export function SoloScreen({
   }, [menu]);
 
   useEffect(() => {
-    if (!awake || phase !== "landed" || !pending.current) return;
+    // Keep the landed tile visible while the list warms up. The table handles a slow load.
+    if (phase !== "landed" || dictionarySettled) return;
+    const timer = setTimeout(() => setDictionarySettled(true), DICTIONARY_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [phase, dictionarySettled]);
+
+  useEffect(() => {
+    if (!awake || phase !== "landed" || !dictionarySettled || !pending.current) return;
     const params = pending.current;
     pending.current = null;
-    playOffline({ pathname: "/offline", params: { ...params, seed: opening.seed } });
-  }, [awake, phase, opening, playOffline]);
+    playOffline({ pathname: "/offline", params: { ...params, opening: opening.seed } });
+  }, [awake, phase, opening, playOffline, dictionarySettled]);
 
   useEffect(() => {
     // Preparing the dictionary is CPU work. Keep it out of the gesture and chair movement.
-    if (phase === "seated") void prepareDictionary().catch(() => {});
+    if (phase !== "seated") return;
+    const finish = () => setDictionarySettled(true);
+    void prepareDictionary().then(finish, finish);
   }, [phase]);
 
   function choose(key: SoloBoard) {
@@ -252,8 +265,9 @@ export function SoloScreen({
             sound={
               <Pressable
                 accessibilityRole="switch"
-                accessibilityState={{ checked: sound }}
-                aria-checked={sound}
+                disabled={!live}
+                accessibilityState={{ checked: soundOn, disabled: !live }}
+                aria-checked={soundOn}
                 accessibilityLabel="Solo sound"
                 onPress={() => setSound(!sound)}
                 style={styles.sound}
@@ -262,12 +276,12 @@ export function SoloScreen({
               >
                 <SymbolView
                   name={
-                    sound
+                    soundOn
                       ? { ios: "speaker.wave.2.fill", android: "volume_up", web: "volume_up" }
                       : { ios: "speaker.slash.fill", android: "volume_off", web: "volume_off" }
                   }
                   size={21}
-                  tintColor="#fff3cf"
+                  tintColor={live ? "#fff3cf" : "#fff3cf66"}
                 />
               </Pressable>
             }
