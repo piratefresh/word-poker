@@ -1,7 +1,11 @@
 import { fireEvent, render } from "@testing-library/react-native";
-import type { ReactNode } from "react";
+import { GAME_MESSAGES } from "@wordpoker/contracts";
+import type { ComponentProps, ReactNode } from "react";
 
 import type { BalanceView } from "@/components/hud";
+import type { GameScreen } from "@/components/screens/game/game-screen";
+import { snapshotFixture } from "@/components/screens/results/results-fixtures";
+import type { ResultsScreen } from "@/components/screens/results/results-screen";
 import type { OnlineGame } from "@/features/online/use-online-game";
 
 import { OnlineFelt } from "./online-felt";
@@ -12,8 +16,9 @@ let mockBalance: BalanceView;
 // The felt, the rack and the results are their own suites'; this one is when the felt says a seat
 // is out of chips, so the screen stands in as its rack or waiting row.
 jest.mock("@/components/screens/game/game-screen", () => ({
-  GameScreen: ({ rack, waiting, onHelp }: { rack?: ReactNode; waiting?: { controls: ReactNode }; onHelp?: () => void }) => {
+  GameScreen: ({ rack, waiting, onHelp, tableScene }: ComponentProps<typeof GameScreen>) => {
     const { Pressable } = jest.requireActual<typeof import("react-native")>("react-native");
+    if (tableScene?.renderResults) return tableScene.renderResults(tableScene.skin ?? "regular");
     return <>{waiting?.controls ?? rack}<Pressable onPress={onHelp} testID="hud-help-button" /></>;
   },
 }));
@@ -26,7 +31,10 @@ jest.mock("@/components/powers", () => ({
   usePowerTargeting: () => ({ discarded: null, targeting: { stage: "idle" } }),
 }));
 jest.mock("@/components/screens/results/results-screen", () => ({
-  ResultsScreen: () => null,
+  ResultsScreen: ({ skin, onDeal, snapshot }: ComponentProps<typeof ResultsScreen>) => {
+    const { Pressable, Text } = jest.requireActual<typeof import("react-native")>("react-native");
+    return <Pressable onPress={onDeal} testID="results-deal"><Text>{skin} · {snapshot.hand}</Text></Pressable>;
+  },
 }));
 jest.mock("@/components/screens/results/river-review", () => ({ reviewOf: () => undefined }));
 jest.mock("@/components/screens/results/simple-win-result-overlay", () => ({ SimpleWinResultOverlay: () => null }));
@@ -65,6 +73,18 @@ function online(over: Partial<OnlineGame>): Partial<OnlineGame> {
 }
 
 const felt = () => render(<OnlineFelt dictionary={{} as never} onLeave={jest.fn()} room={{} as never} />);
+
+test("online Results uses the active table and acknowledges the hand through the room", async () => {
+  mockBalance = { state: "ready", amount: 100 };
+  mockGame = online({ results: snapshotFixture({ seed: null }) });
+  const send = jest.fn();
+  const view = await render(<OnlineFelt dictionary={{} as never} onLeave={jest.fn()} room={{ send } as never} />);
+  expect(view.getByText("regular · 18")).toBeOnTheScreen();
+  expect(send).not.toHaveBeenCalled();
+  await fireEvent.press(view.getByTestId("results-deal"));
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledWith(GAME_MESSAGES.resultsSeen);
+});
 
 test.each([
   ["in a hand", {}],

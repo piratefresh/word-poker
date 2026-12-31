@@ -222,7 +222,7 @@ tags:
 # next hand is dealt and nothing of the results is left behind.
 - waitForAnimationToEnd
 - tapOn:
-    text: "DEAL ANOTHER"
+    id: "results-deal"
 - assertVisible:
     text: "PREFLOP( [1-5]/5)?"
 - assertVisible:

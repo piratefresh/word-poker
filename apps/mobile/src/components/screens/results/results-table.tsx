@@ -11,22 +11,34 @@
 
 import { LinearGradient } from "expo-linear-gradient";
 import type { ReactElement, ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, type ViewStyle } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 
 import { resultsEntrance, resultsTable, spacing } from "@/constants/theme";
+import type { TableSkin } from "@/features/table/table-preferences";
 
 import { ResultCard, type ResultCardSide } from "./result-card";
 import { ResultsHeadlineView } from "./results-headline";
 import type { ResultsSeat, ResultsSnapshot } from "./results-types";
 
+// The gold winner ring and gain/loss colours stay the same across tables.
+const PLATES = {
+  regular: undefined,
+  "soup-of-the-day": undefined,
+  "pirate-ship": { backgroundColor: "#081b36", borderColor: "#5e7084" },
+  "winter-pop-up-book": { backgroundColor: "#0a2034", borderColor: "#55788a" },
+  "hologram-table": { backgroundColor: "#260819", borderColor: "#b63b38" },
+  "under-the-sofa": { backgroundColor: "#220d35", borderColor: "#805096" },
+} satisfies Record<TableSkin, ViewStyle | undefined>;
+
 export interface ResultsTableProps {
   readonly snapshot: ResultsSnapshot;
   readonly clock: SharedValue<number>;
   readonly landscape: boolean;
+  readonly skin?: TableSkin;
 }
 
-export function ResultsTable({ snapshot, clock, landscape }: ResultsTableProps): ReactElement {
+export function ResultsTable({ snapshot, clock, landscape, skin }: ResultsTableProps): ReactElement {
   const others = snapshot.seats
     .filter((seat) => seat.seatIndex !== 0)
     .sort((a, b) => a.seatIndex - b.seatIndex);
@@ -56,23 +68,27 @@ export function ResultsTable({ snapshot, clock, landscape }: ResultsTableProps):
               : resultsEntrance.cards + (index - 1) * resultsEntrance.cardStagger,
           winner: seat.takesPot,
         }}
+        plateStyle={skin && PLATES[skin]}
         seat={seat}
         side={side}
       />
     );
   };
 
-  const headline = <ResultsHeadlineView clock={clock} snapshot={snapshot} />;
+  const headline = <ResultsHeadlineView clock={clock} onArt={!!skin} snapshot={snapshot} />;
 
   return (
-    <LinearGradient
-      colors={resultsTable.felt}
-      end={{ x: 0.5, y: 1 }}
-      start={{ x: 0.5, y: 0 }}
-      style={styles.felt}
-      testID="results-table"
-    >
-      <View pointerEvents="none" style={styles.stitch} />
+    <View style={[styles.table, skin && (landscape ? styles.wide : styles.tall)]} testID="results-table">
+      {!skin ? (
+        <LinearGradient
+          colors={resultsTable.felt}
+          pointerEvents="none"
+          style={styles.felt}
+          testID="results-felt"
+        >
+          <View style={styles.stitch} />
+        </LinearGradient>
+      ) : null}
       <View style={styles.row}>{place(top, "top")}</View>
       {landscape ? (
         <View style={styles.middle}>
@@ -90,17 +106,18 @@ export function ResultsTable({ snapshot, clock, landscape }: ResultsTableProps):
         </>
       )}
       <View style={styles.row}>{place(you, "bottom")}</View>
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  felt: {
-    borderRadius: 28,
+  table: {
     gap: spacing.sm,
-    overflow: "hidden",
     padding: spacing.md,
   },
+  wide: { gap: spacing.xs, minHeight: 316, justifyContent: "space-around", paddingTop: spacing.xs, paddingBottom: spacing.lg },
+  tall: { minHeight: 520, justifyContent: "space-around" },
+  felt: { ...StyleSheet.absoluteFill, borderRadius: 28, overflow: "hidden" },
   // The design's stitched edge, an inset dashed line round the whole felt.
   stitch: {
     borderColor: resultsTable.stitch,
@@ -122,5 +139,5 @@ const styles = StyleSheet.create({
   },
   side: { flex: 1, minWidth: 0 },
   sideEnd: { alignItems: "flex-end" },
-  centre: { flexShrink: 0, paddingHorizontal: spacing.xs },
+  centre: { flexShrink: 0, maxWidth: "36%", paddingHorizontal: spacing.xs },
 });

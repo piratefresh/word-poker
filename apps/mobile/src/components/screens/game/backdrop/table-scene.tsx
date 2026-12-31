@@ -20,6 +20,8 @@ export interface TableAppearance {
   reconnecting?: boolean;
   reconnects?: number;
   won: boolean;
+  /** After Continue, only a ready table can show through the scoreboard. */
+  renderResults?: (skin: TableSkin | undefined) => ReactNode;
 }
 
 interface TableSceneProps extends TableAppearance {
@@ -34,7 +36,7 @@ interface TableSceneProps extends TableAppearance {
 /** Keep Regular's camera in place during loading or GPU loss. Explicit 2D mode keeps its own mat. */
 export function TableScene({
   game, width, height, skin = "regular", raiseOpen = false, sittingOut, reconnecting,
-  reconnects = 0, won, fallback, winOverlay,
+  reconnects = 0, won, fallback, winOverlay, renderResults,
 }: TableSceneProps) {
   const [enabled] = useTablePreference("table-3d");
   const [sound] = useTablePreference("jug-sounds");
@@ -47,7 +49,7 @@ export function TableScene({
   const live = enabled && status === "ready";
   // The hearth can burn independently. Only a visible win animation can hold results.
   const canToast = skin !== "regular" || SHOW_REGULAR_JUG;
-  const animate = live && awake && !reduced && !reconnecting && (canToast || game.phase !== "payout");
+  const animate = live && awake && !reduced && !reconnecting && !renderResults && (canToast || game.phase !== "payout");
   const stage = game.wordSubmission ? "final" : game.phase;
   // A restored hand starts at its live pose, even if the socket skipped a whole street.
   const playbackId = `${game.handId}:${reconnects}`;
@@ -88,6 +90,7 @@ export function TableScene({
                 onReady={onReady}
                 onToastEnd={onToastEnd}
                 raiseOpen={raiseOpen}
+                results={!!renderResults}
                 sittingOut={sittingOut}
                 skin={skin}
                 sound={skin === "regular" && SHOW_REGULAR_JUG && sound}
@@ -98,7 +101,7 @@ export function TableScene({
             </Suspense>
           </SceneBoundary>
         ) : null}
-        {!live && (enabled && skin === "regular" ? (
+        {!live && !renderResults && (enabled && skin === "regular" ? (
           <Image
             contentFit="fill"
             source={width > height
@@ -111,7 +114,7 @@ export function TableScene({
           <View style={StyleSheet.absoluteFill}>{fallback}</View>
         ))}
       </View>
-      {toast ? null : winOverlay}
+      {renderResults ? renderResults(live ? skin : undefined) : toast ? null : winOverlay}
     </>
   );
 }

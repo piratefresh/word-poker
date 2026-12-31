@@ -1,10 +1,8 @@
 /**
  * gold-button.tsx — the design's gold primary: a pill of brass on the felt.
  *
- * It is a `Pressable` over a `LinearGradient` rather than a themed button, for the reason
- * `results-actions` rolls its own primary: a native button cannot carry the gradient the design
- * draws. The inset highlight is a one-pixel view across the top of the gradient, which is what
- * gives the pill its struck-metal edge, and the drop is the theme's own elevation.
+ * A one-pixel highlight gives the gradient its struck-metal edge. The shadow uses the theme's
+ * card elevation.
  *
  * The label, the icon and the press are the whole surface. Whether the button does anything is the
  * caller's: a disabled primary is drawn flat, keeps its label, and swallows no taps.

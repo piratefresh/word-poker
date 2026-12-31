@@ -1,6 +1,6 @@
 /* eslint-disable react/no-unknown-property -- React Three Fiber elements */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AnimationMixer, LoopOnce, Mesh, MeshBasicMaterial, PerspectiveCamera } from "three";
+import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AnimationMixer, Group, LoopOnce, Mesh, MeshBasicMaterial, PerspectiveCamera } from "three";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 import { SHOW_REGULAR_JUG, type TableSkin } from "@/features/table/table-preferences";
@@ -30,6 +30,7 @@ const MODELS = {
 interface TableCanvasProps {
   skin: TableSkin;
   raiseOpen: boolean;
+  results: boolean;
   width: number;
   height: number;
   handId: string;
@@ -103,20 +104,27 @@ function tableView(model: GLTF, wide: boolean, skin: TableSkin) {
   const win = clip("Win");
   const layout = wide ? null : clip("Layout");
   const jug = root.getObjectByName(root.name + "Jug");
-  if (!jug) throw new Error("Missing Regular jug");
+  if (!jug?.parent) throw new Error("Missing Regular jug");
   // The ring, shadow, foam and glow all belong to the same group in both cameras.
   jug.visible = SHOW_REGULAR_JUG;
   const scale = jug.scale.x;
+  // Offset the whole jug, including its shadow, without writing over the portrait layout clip.
+  const spot = new Group();
+  jug.parent.add(spot);
+  spot.add(jug);
 
   return {
     scene,
     camera,
-    fit(width: number, height: number) {
+    fit(width: number, height: number, results: boolean) {
+      // Park above the scorecards in each camera's table coordinates.
+      spot.position.y = results ? (wide ? 1.22 : 3.9) : 0;
       // The tabletop stretches to the screen. Keep the jug, its damp ring and shadow
       // proportional about their shared contact point, even on a nearly square tablet.
       const ratio = width / height / camera.aspect;
-      const depth = scale * Math.min(1, ratio);
-      jug.scale.set(scale / Math.max(1, ratio), depth, depth);
+      const size = results ? scale * (wide ? 0.72 : 0.83) : scale;
+      const depth = size * Math.min(1, ratio);
+      jug.scale.set(size / Math.max(1, ratio), depth, depth);
     },
     pose(motion: TableMotion, mode: number) {
       hand.time = motion.hand;
@@ -129,17 +137,35 @@ function tableView(model: GLTF, wide: boolean, skin: TableSkin) {
 }
 
 export default function TableCanvas(props: TableCanvasProps) {
-  const { width, height, skin, onFail } = props;
+  const { width, height, skin, handId, stage, animate, toast, sound, onFail } = props;
   const model = useModel(MODELS[skin]);
   const wide = width > height;
   const view = useMemo(() => model && tableView(model, wide, skin), [model, wide, skin]);
+  // A camera change can replace the web canvas. Keep hand timing and audio on this side of it.
+  const [motion] = useState(() => new TableMotion(skin));
+  const play = useJugSound(animate && sound);
+  const wake = useRef<() => void>(null);
+  const hearthOnly = skin === "regular" && !SHOW_REGULAR_JUG;
+  // The fire is authored at 15 fps. Only the jug and the tide use the faster idle clock.
+  const idleFps = hearthOnly ? 15 : skin === "regular" || skin === "pirate-ship" ? IDLE_FPS : 0;
+  useLayoutEffect(() => {
+    // Seek past the hidden jug's drop, table shake and sound cues while the fire runs.
+    motion.sync(handId, stage, animate && !hearthOnly, toast);
+    wake.current?.();
+    if (!motion.waitingForFlop) return;
+    const timer = setTimeout(() => {
+      motion.waitingForFlop = false;
+      wake.current?.();
+    }, FLOP_SETTLED_MS);
+    return () => clearTimeout(timer);
+  }, [motion, handId, stage, animate, hearthOnly, toast]);
+
   useEffect(() => {
     if (!model) {
       onFail();
       return;
     }
-    // The two cameras share both atlases and most geometry. Retire the renderer's resources
-    // when leaving the table, keeping them resident through a change of orientation.
+    // The two cameras share both atlases and most geometry. Dispose only on leaving the table.
     return () => {
       for (const scene of model.scenes) {
         scene.traverse((part) => {
@@ -156,20 +182,23 @@ export default function TableCanvas(props: TableCanvasProps) {
   if (!view) return null;
   return (
     <SceneCanvas camera={view.camera} flat frameloop="demand" height={height} width={width}>
-      <Table {...props} view={view} />
+      <Table {...props} ref={wake} idleFps={idleFps} motion={motion} play={play} view={view} />
     </SceneCanvas>
   );
 }
 
 function Table({
-  view, width, height, handId, skin, stage, sittingOut, raiseOpen, animate, sound, toast, onReady, onFail, onToastEnd,
-}: TableCanvasProps & { view: ReturnType<typeof tableView> }) {
+  ref, idleFps, motion, play, view, width, height, skin, sittingOut, raiseOpen, results, animate, onReady, onFail, onToastEnd,
+}: TableCanvasProps & {
+  ref: Ref<() => void>;
+  idleFps: number;
+  motion: TableMotion;
+  play: ReturnType<typeof useJugSound>;
+  view: ReturnType<typeof tableView>;
+}) {
   // Layout poses clear Raise (1) and spectators (2). Regular also lifts its jug on compact phones.
   const highSpot = sittingOut || (skin === "regular" && isCompactWindow({ width, height }));
-  const mode = highSpot ? 2 : raiseOpen && skin !== "regular" ? 1 : 0;
-  const hearthOnly = skin === "regular" && !SHOW_REGULAR_JUG;
-  const [motion] = useState(() => new TableMotion(skin));
-  const play = useJugSound(animate && sound);
+  const mode = results ? 0 : highSpot ? 2 : raiseOpen && skin !== "regular" ? 1 : 0;
   const invalidate = useThree((state) => state.invalidate);
   const canvas = useThree((state) => state.gl.domElement);
   const frames = useRef(0);
@@ -180,36 +209,24 @@ function Table({
     return () => canvas.removeEventListener("webglcontextlost", onFail);
   }, [canvas, onFail]);
 
-  useLayoutEffect(() => {
-    // Seek directly past the hidden jug's drop, table shake and sound cues.
-    motion.sync(handId, stage, animate && !hearthOnly, toast);
+  useImperativeHandle(ref, () => () => {
     first.current = true;
     invalidate();
-    // No frames are needed under the three tile reveals. Rotation doesn't restart the wait.
-    if (!motion.waitingForFlop) return;
-    const timer = setTimeout(() => {
-      motion.waitingForFlop = false;
-      first.current = true;
-      invalidate();
-    }, FLOP_SETTLED_MS);
-    return () => clearTimeout(timer);
-  }, [motion, handId, stage, animate, hearthOnly, toast, invalidate]);
+  }, [invalidate]);
 
   useLayoutEffect(() => {
-    view.fit?.(width, height);
+    view.fit?.(width, height, results);
     view.pose(motion, mode);
     invalidate();
-  }, [motion, view, width, height, mode, invalidate]);
+  }, [motion, view, width, height, mode, results, invalidate]);
 
   useEffect(() => {
-    if (!animate || (skin !== "regular" && skin !== "pirate-ship")) return;
-    // The little flame is authored at 15 fps. Avoid redrawing the full table in between.
-    const fps = hearthOnly ? 15 : IDLE_FPS;
+    if (!animate || !idleFps) return;
     const timer = setInterval(() => {
       if (!motion.waitingForFlop && !motion.animating) invalidate();
-    }, 1000 / fps);
+    }, 1000 / idleFps);
     return () => clearInterval(timer);
-  }, [animate, skin, hearthOnly, motion, invalidate]);
+  }, [animate, idleFps, motion, invalidate]);
 
   useFrame((state, delta) => {
     if (state.camera !== view.camera) return;

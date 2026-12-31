@@ -63,7 +63,7 @@ export function SceneCanvas({ width, height, children, opaque, ...props }: Scene
     fiber.render(
       <SceneBoundary onError={(error) => setFailure({ error })}>
         <Suspense fallback={null}>
-          <Present context={context} onError={(error) => setFailure({ error })}>
+          <Present context={context} sceneCamera={props.camera} onError={(error) => setFailure({ error })}>
             {children}
           </Present>
         </Suspense>
@@ -93,7 +93,12 @@ export const SceneRenderer = createContext<{
 } | null>(null);
 
 /** Draws each frame and puts it on screen, which React Native leaves to us. */
-function Present({ context, onError, children }: { context: RNCanvasContext; onError: OnError; children: ReactNode }) {
+function Present({ context, sceneCamera, onError, children }: {
+  context: RNCanvasContext;
+  sceneCamera: SceneCanvasProps["camera"];
+  onError: OnError;
+  children: ReactNode;
+}) {
   const gl = useThree((state) => state.gl) as unknown as WebGPURenderer;
   // Blends see-through parts after the colours are encoded, as WebGL does. The usual pipeline
   // blends before, and light painted for the one is wrong in the other.
@@ -114,7 +119,9 @@ function Present({ context, onError, children }: { context: RNCanvasContext; onE
   }), [pipeline, context]);
   // A priority above 0 takes the drawing over from fiber.
   useFrame(({ scene, camera }) => {
-    if (manual.current) return;
+    // On rotation Fiber can switch cameras before committing the matching scene.
+    // Keep the last frame until the two agree, even when Results has paused the clock.
+    if (manual.current || (sceneCamera?.isCamera && camera !== sceneCamera)) return;
     try {
       renderer.draw(scene, camera);
     } catch (error) {

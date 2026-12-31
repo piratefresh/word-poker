@@ -9,7 +9,7 @@ name: Four-seat - results
 ---
 - extendedWaitUntil:
     visible:
-      id: "xp-result-continue|simple-win-continue|Back to the main menu"
+      id: "xp-result-continue|simple-win-continue|results-back"
     timeout: 300000
 - runFlow: ../_show-results.yaml
 - extendedWaitUntil:

@@ -36,6 +36,7 @@ import type { ResultsSnapshot } from "./results-types";
 export interface ResultsHeadlineProps {
   /** The settled hand: its headline pieces, and the pot the count settles on. */
   readonly snapshot: ResultsSnapshot;
+  readonly onArt?: boolean;
   /** The entrance's shared clock: the sentence and the pot each read a beat of it. */
   readonly clock: SharedValue<number>;
 }
@@ -43,6 +44,7 @@ export interface ResultsHeadlineProps {
 export function ResultsHeadlineView({
   snapshot,
   clock,
+  onArt,
 }: ResultsHeadlineProps): ReactElement {
   const { emphasis, lead, subline } = snapshot.headline;
   const pots = snapshot.pots
@@ -81,7 +83,7 @@ export function ResultsHeadlineView({
         style={styles.content}
       >
         <Animated.View style={enter}>
-          <Text allowFontScaling style={styles.sentence}>
+          <Text allowFontScaling style={[styles.sentence, onArt && styles.onArt]}>
             {`${lead} ${emphasis}`}
           </Text>
         </Animated.View>
@@ -99,7 +101,7 @@ export function ResultsHeadlineView({
         </View>
 
         {subline === "" ? null : (
-          <Text allowFontScaling style={styles.subline}>
+          <Text allowFontScaling style={[styles.subline, onArt && styles.onArt]}>
             {subline}
           </Text>
         )}
@@ -110,8 +112,14 @@ export function ResultsHeadlineView({
 
 const styles = StyleSheet.create({
   block: { alignItems: "center" },
-  content: { alignItems: "center", gap: spacing.xs },
-  plates: { flexDirection: "row", gap: spacing.sm },
+  onArt: {
+    color: palette.cream100,
+    textShadowColor: "rgba(0,0,0,0.85)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
+  content: { alignItems: "center", gap: spacing.xs, maxWidth: "100%" },
+  plates: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, justifyContent: "center", maxWidth: "100%" },
   sentence: {
     color: palette.cream100,
     fontFamily: fonts.arcade,

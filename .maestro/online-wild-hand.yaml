@@ -159,5 +159,5 @@ tags:
 - assertVisible:
     id: "result-card-.*-tile-.*-powered"
 - tapOn:
-    id: "Back to the main menu"
+    id: "results-back"
 - waitForAnimationToEnd

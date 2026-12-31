@@ -17,7 +17,7 @@
  */
 
 import type { ReactElement } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, type ViewStyle } from "react-native";
 import Animated, {
   interpolate,
   useAnimatedStyle,
@@ -84,12 +84,14 @@ export function ResultCard({
   motion,
   side = "bottom",
   landscape = false,
+  plateStyle,
 }: {
   seat: ResultsSeat;
   /** The card's beat of the screen's entrance, or absent for a card that is simply there. */
   motion?: ResultCardMotion;
   side?: ResultCardSide;
   landscape?: boolean;
+  plateStyle?: ViewStyle;
 }): ReactElement {
   const winner = seat.takesPot;
 
@@ -123,7 +125,7 @@ export function ResultCard({
     ? "OUT"
     : seat.folded
     ? "FOLD"
-    : [placed, seat.allIn ? "ALL-IN" : null].filter((part) => part !== null).join(" · ");
+    : [placed, seat.allIn ? "ALL-IN" : null].filter((part) => part !== null).join(landscape ? "\n" : " · ");
 
   const stats = seat.folded
     ? `IN ${formatAmount(seat.committed)}`
@@ -158,8 +160,8 @@ export function ResultCard({
         </Text>
       </View>
       {cap === "" ? null : (
-        <View style={styles.cap}>
-          <Text allowFontScaling numberOfLines={1} style={styles.capText}>
+        <View style={[styles.cap, landscape && seat.allIn && styles.allInCap]}>
+          <Text allowFontScaling numberOfLines={landscape ? 2 : 1} style={styles.capText}>
             {cap}
           </Text>
         </View>
@@ -193,7 +195,7 @@ export function ResultCard({
     );
 
   const plate = (
-    <View style={[styles.plate, winner && styles.plateWinner]}>
+    <View style={[styles.plate, landscape && styles.landscapePlate, plateStyle, winner && styles.plateWinner]}>
       {motion !== undefined && motion.winner ? (
         <Animated.View pointerEvents="none" style={[styles.ring, ring]} />
       ) : null}
@@ -356,8 +358,8 @@ const AVATAR = layout.minTouch;
 
 const styles = StyleSheet.create({
   // The gap clears the place cap that hangs off the avatar's bottom edge.
-  stacked: { alignItems: "center", gap: spacing.md },
-  beside: { alignItems: "center", flexDirection: "row", gap: spacing.sm },
+  stacked: { alignItems: "center", gap: spacing.md, maxWidth: "100%" },
+  beside: { alignItems: "center", flexDirection: "row", gap: spacing.sm, maxWidth: "100%" },
   besideReversed: { flexDirection: "row-reverse" },
 
   avatarSlot: { alignItems: "center" },
@@ -376,22 +378,27 @@ const styles = StyleSheet.create({
     fontFamily: fonts.arcade,
     fontSize: fontSize.bodyLg,
   },
-  // The cap sits on the avatar's bottom edge and runs wider than it, so it is out of the flow.
+  // Android measures the badge against the avatar. Leave room for the whole FOLD label.
   cap: {
+    alignItems: "center",
     backgroundColor: palette.felt800,
     borderColor: palette.cream100,
     borderRadius: radius.pill,
     borderWidth: border.hairline,
     bottom: -spacing.sm,
-    paddingHorizontal: spacing.sm,
+    minWidth: AVATAR - spacing.xs,
+    paddingHorizontal: spacing.xs,
     paddingVertical: 1,
     position: "absolute",
   },
+  // In a landscape row the two lines measure their own width beside the word.
+  allInCap: { position: "relative", bottom: 0, marginTop: -spacing.sm },
   capText: {
     color: palette.cream100,
     fontFamily: fonts.ui,
     fontSize: fontSize.caption,
     letterSpacing: 0.6,
+    textAlign: "center",
   },
 
   plate: {
@@ -401,9 +408,12 @@ const styles = StyleSheet.create({
     borderWidth: border.thin,
     flexShrink: 1,
     gap: spacing.xs,
-    minWidth: 132,
+    minWidth: 112,
+    maxWidth: "100%",
     padding: spacing.sm,
   },
+  // Three rows share the short edge with the system bars in landscape.
+  landscapePlate: { paddingVertical: spacing.xs },
   plateWinner: { borderColor: colors.gold },
   // Behind the plate, one line of gold: the winner's pulse.
   ring: {
