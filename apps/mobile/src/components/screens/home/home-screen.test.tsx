@@ -48,7 +48,10 @@ jest.mock("./street-scene", () => ({
   },
 }));
 
-const mockNavigation = { setOptions: jest.fn(), addListener: jest.fn(() => jest.fn()) };
+const mockNavigation = {
+  setOptions: jest.fn(),
+  addListener: jest.fn((_event: string, _callback: (event?: { data: { closing: boolean } }) => void) => jest.fn()),
+};
 let mockRequestedOffline: string | undefined;
 jest.mock("expo-router", () => ({
   router: { push: jest.fn(), setParams: jest.fn() },
@@ -513,13 +516,28 @@ test("restores the selected mode when the picker opens again", async () => {
   expect(mockDisk.get("offline-mode")).toBe("wild");
 });
 
+test("leaving Solo keeps the table rotatable until the street regains focus", async () => {
+  mockNavigation.setOptions.mockClear();
+  mockNavigation.addListener.mockClear();
+  const view = await render(<HomeScreen />);
+  await press(view, "home-slab-solo");
+  const transition = mockNavigation.addListener.mock.calls.find(([event]) => event === "transitionEnd");
+  expect(transition).toBeDefined();
+  await act(async () => transition![1]({ data: { closing: true } }));
+  expect(mockNavigation.setOptions).toHaveBeenLastCalledWith({ orientation: "default" });
+  const focus = mockNavigation.addListener.mock.calls.find(([event]) => event === "focus");
+  expect(focus).toBeDefined();
+  focus![1]();
+  expect(mockNavigation.setOptions).toHaveBeenLastCalledWith({ orientation: "portrait" });
+});
+
 test("Play Solo remembers the offline table without changing the game settings", async () => {
   mockDisk.set("offline-skin", "unknown");
   const view = await render(<HomeScreen />);
   await press(view, "home-slab-solo");
   await press(view, "home-slab-offline");
   expect(view.getByLabelText("Regular").props.accessibilityState.checked).toBe(true);
-  for (const name of ["Pirate Ship", "Hologram", "Winter Pop-Up Book", "Soup of the Day", "Under the Sofa", "Pinball Orbit"]) {
+  for (const name of ["Pirate Ship", "Hologram", "Winter Pop-Up Book", "Soup of the Day", "Under the Sofa", "Pinball Orbit", "Lily Pad Lounge"]) {
     await fireEvent.press(view.getByLabelText(name));
     expect(view.getByLabelText(name).props.accessibilityState.checked).toBe(true);
     expect(view.getByLabelText("Regular").props.accessibilityState.checked).toBe(false);

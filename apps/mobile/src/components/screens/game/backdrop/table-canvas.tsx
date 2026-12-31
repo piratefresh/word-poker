@@ -1,11 +1,14 @@
 /* eslint-disable react/no-unknown-property -- React Three Fiber elements */
+import { createRng } from "@wordpoker/game-rules";
 import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AnimationMixer, Group, LoopOnce, Mesh, MeshBasicMaterial, PerspectiveCamera } from "three";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 import { SHOW_REGULAR_JUG, type TableSkin } from "@/features/table/table-preferences";
 
 import HOLOGRAM from "../../../../../../../art/skins/hologram-table/hologram-table.glb";
+import LILY from "../../../../../../../art/skins/lily-pad-lounge/lily-pad-lounge.glb";
 import PIRATE from "../../../../../../../art/skins/pirate-ship/pirate-ship.glb";
 import PINBALL from "../../../../../../../art/skins/pinball-orbit/pinball-orbit.glb";
 import REGULAR from "../../../../../../../art/skins/regular/regular.glb";
@@ -15,6 +18,7 @@ import WINTER from "../../../../../../../art/skins/winter-pop-up-book/winter-pop
 import { FLOP_SETTLED_MS } from "../primitives/community-reveal";
 import { isCompactWindow } from "../screen-scale";
 import { PinballCanvas, type PinballControls } from "./pinball-canvas";
+import { pondMotion, type PondLayout } from "./pond-motion";
 import { TableMotion, type TableStage } from "./table-motion";
 import { useJugSound } from "./regular-sound";
 import { SceneCanvas, useFrame, useModel, useThree } from "./scene-canvas";
@@ -28,6 +32,7 @@ const MODELS = {
   "winter-pop-up-book": WINTER,
   "soup-of-the-day": SOUP,
   "under-the-sofa": SOFA,
+  "lily-pad-lounge": LILY,
 } satisfies Record<TableSkin, number>;
 
 interface TableCanvasProps {
@@ -41,6 +46,7 @@ interface TableCanvasProps {
   stage: TableStage;
   sittingOut: boolean;
   animate: boolean;
+  reduced: boolean;
   sound: boolean;
   toast: boolean;
   onReady: () => void;
@@ -48,7 +54,7 @@ interface TableCanvasProps {
   onToastEnd: () => void;
 }
 
-function tableView(model: GLTF, wide: boolean, skin: TableSkin) {
+function tableView(model: GLTF, wide: boolean, skin: TableSkin, pondSeed: number, pondLayout: PondLayout) {
   // The loader caches the original. A mounted table gets its own transforms and mixer.
   const scene = model.scenes.find((view) => view.name === (wide ? "Landscape" : "Portrait"))?.clone();
   const root = scene?.children[0];
@@ -74,6 +80,19 @@ function tableView(model: GLTF, wide: boolean, skin: TableSkin) {
     if (material instanceof MeshBasicMaterial && material.map) maps.add(material.map);
   });
   if (maps.size !== 2) throw new Error(`Missing ${skin} texture`);
+
+  if (skin === "lily-pad-lounge") {
+    const swim = pondMotion(root, camera, createRng(pondSeed), pondLayout);
+    const win = clip("Win");
+    return {
+      scene, camera,
+      pose(motion: TableMotion, mode: number, reduced: boolean) {
+        win.time = reduced ? motion.winSeconds : motion.win;
+        mixer.update(0);
+        swim(motion.idle, mode === 1);
+      },
+    };
+  }
 
   if (skin === "pirate-ship") {
     const tide = clip("Tide");
@@ -169,15 +188,27 @@ export default function TableCanvas(props: TableCanvasProps) {
 
 function TablePlayback({ model, ...props }: TableCanvasProps & { model: GLTF }) {
   const { width, height, skin, handId, stage, animate, toast, sound } = props;
+  const { top } = useSafeAreaInsets();
   const wide = width > height;
-  const view = useMemo(() => tableView(model, wide, skin), [model, wide, skin]);
+  // The pond fills the screen. The HUD sits below the status bar, and the Raise panel
+  // occupies 123 points of the 125-point reflection at the 844-point reference width.
+  let pondLayout: PondLayout = "regular";
+  if (skin === "lily-pad-lounge" && wide) {
+    const reflectionWidth = width * 125 / 844;
+    if (reflectionWidth < 123) pondLayout = "narrow";
+    else if (top > 0 || height < 390) pondLayout = "inset";
+  }
+  // Rotation rebuilds the camera. Replay the same two fish streams at the table's current idle time.
+  const [pondSeed] = useState(() => skin === "lily-pad-lounge" ? Math.random() * 2 ** 32 : 0);
+  const view = useMemo(() => tableView(model, wide, skin, pondSeed, pondLayout),
+    [model, wide, skin, pondSeed, pondLayout]);
   // A camera change can replace the web canvas. Keep hand timing and audio on this side of it.
   const [motion] = useState(() => new TableMotion(skin));
   const play = useJugSound(animate && sound);
   const wake = useRef<() => void>(null);
   const hearthOnly = skin === "regular" && !SHOW_REGULAR_JUG;
-  // The fire is authored at 15 fps. Only the jug and the tide use the faster idle clock.
-  const idleFps = hearthOnly ? 15 : skin === "regular" || skin === "pirate-ship" ? IDLE_FPS : 0;
+  // The fire is authored at 15 fps. The jug, tide and pond share the faster idle clock.
+  const idleFps = hearthOnly ? 15 : skin === "regular" || motion.continuousIdle ? IDLE_FPS : 0;
   useLayoutEffect(() => {
     // Seek past the hidden jug's drop, table shake and sound cues while the fire runs.
     motion.sync(handId, stage, animate && !hearthOnly, toast);
@@ -198,7 +229,7 @@ function TablePlayback({ model, ...props }: TableCanvasProps & { model: GLTF }) 
 }
 
 function Table({
-  ref, idleFps, motion, play, view, width, height, skin, sittingOut, raiseOpen, results, animate, onReady, onFail, onToastEnd,
+  ref, idleFps, motion, play, view, width, height, skin, sittingOut, raiseOpen, results, animate, reduced, onReady, onFail, onToastEnd,
 }: TableCanvasProps & {
   ref: Ref<() => void>;
   idleFps: number;
@@ -226,9 +257,9 @@ function Table({
 
   useLayoutEffect(() => {
     view.fit?.(width, height, results);
-    view.pose(motion, mode);
+    view.pose(motion, mode, reduced);
     invalidate();
-  }, [motion, view, width, height, mode, results, invalidate]);
+  }, [motion, view, width, height, mode, results, reduced, invalidate]);
 
   useEffect(() => {
     if (!animate || !idleFps) return;
@@ -244,7 +275,7 @@ function Table({
     const before = motion.win;
     if (animate && !first.current) motion.advance(Math.min(delta, 0.1), play);
     first.current = false;
-    view.pose(motion, mode);
+    view.pose(motion, mode, reduced);
     if (before < motion.winSeconds && motion.win === motion.winSeconds) onToastEnd();
     frames.current++;
     if (frames.current === 1 || (animate && motion.animating)) invalidate();

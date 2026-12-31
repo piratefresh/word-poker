@@ -69,7 +69,9 @@ export function TableScene({
   const cabinet = skin === "pinball-orbit";
   const posters = POSTERS[width > height ? "landscape" : "portrait"];
   const canToast = !cabinet && (skin !== "regular" || SHOW_REGULAR_JUG);
-  const animate = live && awake && !reduced && !reconnecting && !renderResults && (cabinet || canToast || game.phase !== "payout");
+  // The fish swim through Results. The other tables hold their settled pose.
+  const moving = renderResults ? skin === "lily-pad-lounge" : cabinet || canToast || game.phase !== "payout";
+  const animate = live && awake && !reduced && !reconnecting && moving;
   const stage = game.wordSubmission ? "final" : game.phase;
   // A restored hand starts at its live pose, even if the socket skipped a whole street.
   const playbackId = `${game.handId}:${reconnects}`;
@@ -82,7 +84,7 @@ export function TableScene({
   if (canToast && animate && stage !== "payout" && stage !== "preflop" && armed !== playbackId) {
     setArmed(playbackId);
   }
-  const toast = animate && won && stage === "payout" && armed === playbackId;
+  const toast = !renderResults && animate && won && stage === "payout" && armed === playbackId;
   useEffect(() => {
     if (!toast) return;
     // A stalled graphics driver cannot keep the player out of results, even after a quick submit.
@@ -112,6 +114,7 @@ export function TableScene({
                 pinball={pinball}
                 raiseOpen={raiseOpen}
                 results={!!renderResults}
+                reduced={reduced}
                 sittingOut={sittingOut}
                 skin={skin}
                 sound={skin === "regular" && SHOW_REGULAR_JUG && sound}

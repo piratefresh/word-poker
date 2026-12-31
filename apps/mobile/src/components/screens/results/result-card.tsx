@@ -84,6 +84,7 @@ export function ResultCard({
   motion,
   side = "bottom",
   landscape = false,
+  compact = false,
   plateStyle,
 }: {
   seat: ResultsSeat;
@@ -91,9 +92,12 @@ export function ResultCard({
   motion?: ResultCardMotion;
   side?: ResultCardSide;
   landscape?: boolean;
+  /** On short tables keep the name, net and tiles in one row. */
+  compact?: boolean;
   plateStyle?: ViewStyle;
 }): ReactElement {
   const winner = seat.takesPot;
+  const beside = landscape || compact;
 
   const enter = useAnimatedStyle(() => {
     if (motion === undefined) return { opacity: 1, transform: [{ translateY: 0 }] };
@@ -125,7 +129,7 @@ export function ResultCard({
     ? "OUT"
     : seat.folded
     ? "FOLD"
-    : [placed, seat.allIn ? "ALL-IN" : null].filter((part) => part !== null).join(landscape ? "\n" : " · ");
+    : [placed, seat.allIn ? "ALL-IN" : null].filter((part) => part !== null).join(beside ? "\n" : " · ");
 
   const stats = seat.folded
     ? `IN ${formatAmount(seat.committed)}`
@@ -160,8 +164,8 @@ export function ResultCard({
         </Text>
       </View>
       {cap === "" ? null : (
-        <View style={[styles.cap, landscape && seat.allIn && styles.allInCap]}>
-          <Text allowFontScaling numberOfLines={landscape ? 2 : 1} style={styles.capText}>
+        <View style={[styles.cap, beside && seat.allIn && styles.allInCap]}>
+          <Text allowFontScaling numberOfLines={beside ? 2 : 1} style={styles.capText}>
             {cap}
           </Text>
         </View>
@@ -194,25 +198,8 @@ export function ResultCard({
       </View>
     );
 
-  const plate = (
-    <View style={[styles.plate, landscape && styles.landscapePlate, plateStyle, winner && styles.plateWinner]}>
-      {motion !== undefined && motion.winner ? (
-        <Animated.View pointerEvents="none" style={[styles.ring, ring]} />
-      ) : null}
-
-      <View style={styles.head}>
-        {/* A long name gives up its tail; the net never moves off the card for it. */}
-        <Text allowFontScaling ellipsizeMode="tail" numberOfLines={1} style={styles.name}>
-          {seat.isYou ? "You" : seat.name}
-        </Text>
-        <Text
-          allowFontScaling
-          style={[styles.net, seat.net > 0 && styles.netUp, seat.net < 0 && styles.netDown]}
-        >
-          {formatNet(seat.net)}
-        </Text>
-      </View>
-
+  const details = (
+    <>
       {tiles}
 
       {!seat.folded && seat.word === null ? (
@@ -239,6 +226,28 @@ export function ResultCard({
           {seat.capped}
         </Text>
       )}
+    </>
+  );
+
+  const plate = (
+    <View style={[styles.plate, beside && styles.landscapePlate, compact && styles.compact, plateStyle, winner && styles.plateWinner]}>
+      {motion !== undefined && motion.winner ? (
+        <Animated.View pointerEvents="none" style={[styles.ring, ring]} />
+      ) : null}
+
+      <View style={compact ? styles.compactHead : styles.head}>
+        {/* A long name gives up its tail; the net never moves off the card for it. */}
+        <Text allowFontScaling ellipsizeMode="tail" numberOfLines={1} style={styles.name}>
+          {seat.isYou ? "You" : seat.name}
+        </Text>
+        <Text
+          allowFontScaling
+          style={[styles.net, seat.net > 0 && styles.netUp, seat.net < 0 && styles.netDown]}
+        >
+          {formatNet(seat.net)}
+        </Text>
+      </View>
+      {compact ? <View style={styles.compactDetails}>{details}</View> : details}
     </View>
   );
 
@@ -248,8 +257,8 @@ export function ResultCard({
       accessibilityRole="text"
       accessible
       style={[
-        landscape ? styles.beside : styles.stacked,
-        side === "right" && landscape && styles.besideReversed,
+        beside ? styles.beside : styles.stacked,
+        side === "right" && beside && styles.besideReversed,
         enter,
       ]}
       testID={`result-card-${seat.playerId}`}
@@ -414,6 +423,9 @@ const styles = StyleSheet.create({
   },
   // Three rows share the short edge with the system bars in landscape.
   landscapePlate: { paddingVertical: spacing.xs },
+  compact: { alignItems: "center", flexDirection: "row", gap: spacing.sm },
+  compactHead: { alignItems: "center", maxWidth: 88 },
+  compactDetails: { flexShrink: 1, gap: spacing.xxs },
   plateWinner: { borderColor: colors.gold },
   // Behind the plate, one line of gold: the winner's pulse.
   ring: {

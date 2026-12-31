@@ -2,9 +2,11 @@ import { act, fireEvent, render, within, type RenderResult } from "@testing-libr
 import { useImperativeHandle } from "react";
 
 import { router } from "expo-router";
+import { View } from "react-native";
 import type { Tile } from "@wordpoker/contracts";
 import { dealHand, OFFLINE_TURN_MS, type Dictionary } from "@wordpoker/game-rules";
 
+import * as tableScene from "@/components/screens/game/backdrop/table-scene";
 import { FOUR_PLAYER_FLOP_FIXTURE } from "@/components/screens/game/game-fixtures";
 import { POWER_DRAW_MOTION } from "@/components/powers";
 import * as preferences from "@/features/table/table-preferences";
@@ -20,6 +22,10 @@ import { OfflineGameScreen } from "./offline-game-screen";
 jest.mock("@/lib/history/history-provider", () => ({
   useHistory: () => ({ ownerId: null, capture: jest.fn() }),
 }));
+
+jest.mock("@/components/screens/results/pond-results-layer", () =>
+  jest.requireActual("@/components/screens/results/pond-results-layer.android"),
+);
 
 // Keep the Continue interaction real while omitting Rive's native renderer.
 jest.mock("@/components/screens/results/simple-win-preload", () => ({ preloadSimpleWin: jest.fn() }));
@@ -247,6 +253,7 @@ describe("<OfflineGameScreen />", () => {
   });
 
   afterEach(() => {
+    jest.restoreAllMocks();
     jest.useRealTimers();
   });
 
@@ -457,6 +464,39 @@ describe("<OfflineGameScreen />", () => {
     // One line of text over the rack, and nothing but the line: the strip below it is the
     // word, so the preview only has to be legible.
     expect(view.getByTestId("word-builder-word")).toHaveTextContent(first.letter);
+  });
+
+  test("hides How to play during Lily Pad Results and resumes the same step on the next hand", async () => {
+    // Stand in for a ready pond so Results uses Android's in-window layer.
+    jest.spyOn(tableScene, "TableScene").mockImplementation(({ renderResults }) => (
+      <>{renderResults?.("lily-pad-lounge")}</>
+    ));
+    const view = await renderTable();
+    const hidden = { includeHiddenElements: true };
+    await fireEvent(view.getByTestId("game-screen"), "layout", FELT_BOX);
+    await fireEvent.press(view.getByLabelText("How to play"));
+    // The spotlight needs the native measurements of the provider and its target.
+    jest.mocked(View.prototype.measureInWindow)
+      .mockImplementationOnce((measure) => measure(0, 0, 360, 800))
+      .mockImplementationOnce((measure) => measure(0, 140, 360, 320));
+    await fireEvent.press(view.getByTestId("coach-next", hidden));
+    await fireEvent(view.getByTestId("coach-card", hidden), "layout", FELT_BOX);
+    expect(view.getByText("The table")).toBeVisible();
+    expect(view.getByTestId("coach-shade")).toBeOnTheScreen();
+
+    await fireEvent.press(view.getByTestId("action-fold"));
+    for (let step = 0; step < 100 && view.queryByTestId("results-deal") === null; step += 1) {
+      await beat();
+    }
+    await beat();
+
+    expect(view.getByTestId("results-main-menu")).toBeEnabled();
+    expect(view.getByTestId("results-deal")).toBeEnabled();
+    expect(view.queryByTestId("coach-shade", hidden)).not.toBeOnTheScreen();
+    expect(view.queryByTestId("coach-card", hidden)).not.toBeOnTheScreen();
+
+    await fireEvent.press(view.getByTestId("results-deal"));
+    expect(view.getByText("The table")).toBeVisible();
   });
 
   test("plays a word from the rack, then pays out through the results into the next hand", async () => {

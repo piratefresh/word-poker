@@ -8,7 +8,7 @@ import {
 } from "@react-three/fiber";
 import { Asset } from "expo-asset";
 import { File } from "expo-file-system";
-import { Component, createContext, type ReactNode, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Component, createContext, type ReactNode, type RefObject, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PixelRatio } from "react-native";
 import { Canvas, type CanvasRef, type RNCanvasContext } from "react-native-webgpu";
 import { type Camera, Loader, type Object3D, RepeatWrapping, Texture } from "three";
@@ -63,7 +63,7 @@ export function SceneCanvas({ width, height, children, opaque, ...props }: Scene
     fiber.render(
       <SceneBoundary onError={(error) => setFailure({ error })}>
         <Suspense fallback={null}>
-          <Present context={context} sceneCamera={props.camera} onError={(error) => setFailure({ error })}>
+          <Present canvas={canvas} context={context} sceneCamera={props.camera} onError={(error) => setFailure({ error })}>
             {children}
           </Present>
         </Suspense>
@@ -93,7 +93,8 @@ export const SceneRenderer = createContext<{
 } | null>(null);
 
 /** Draws each frame and puts it on screen, which React Native leaves to us. */
-function Present({ context, sceneCamera, onError, children }: {
+function Present({ canvas, context, sceneCamera, onError, children }: {
+  canvas: RefObject<CanvasRef | null>;
   context: RNCanvasContext;
   sceneCamera: SceneCanvasProps["camera"];
   onError: OnError;
@@ -113,10 +114,12 @@ function Present({ context, sceneCamera, onError, children }: {
       };
     },
     draw(scene: Object3D, camera: Camera) {
+      // Fiber unmounts asynchronously. Its last queued frame can outlive the native surface.
+      if (!canvas.current) return;
       pipeline.render(scene, camera);
       context.present();
     },
-  }), [pipeline, context]);
+  }), [pipeline, canvas, context]);
   // A priority above 0 takes the drawing over from fiber.
   useFrame(({ scene, camera }) => {
     // On rotation Fiber can switch cameras before committing the matching scene.

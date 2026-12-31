@@ -237,7 +237,7 @@ function OfflineTable({
       // cleared (§44, Visibility): the table sees the use first, and only the hero the result.
       swapFlip={flip === null ? null : { ...flip, revealed: !ownCardShowing }}
     >
-      <CoachProvider style={styles.table} tour={help.tour}>
+      <CoachProvider style={styles.table} tour={showingResults ? null : help.tour}>
         <GameScreen
           // Free play (ADR 0002): the offline table's chips are local, so no Wallet is read.
           balance={FREE_PLAY}

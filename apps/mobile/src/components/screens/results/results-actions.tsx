@@ -13,6 +13,7 @@ export interface ResultsActionsProps {
   readonly clock: SharedValue<number>;
   /** Whether the sequence has settled — the primary's own gate. */
   readonly ready: boolean;
+  readonly inline?: boolean;
   readonly replay?: { readonly requested: number; readonly total: number };
   /**
    * Continuous play (STO-1110): the table deals on its own at `at` (this device's clock), and the
@@ -29,7 +30,7 @@ export interface NextHandProps {
   readonly onSitOut: (sitOut: boolean) => void;
 }
 
-export function ResultsActions({ clock, ready, replay, nextHand, onDeal, onExit }: ResultsActionsProps): ReactElement {
+export function ResultsActions({ clock, ready, inline, replay, nextHand, onDeal, onExit }: ResultsActionsProps): ReactElement {
   const countdown = countdownLabel(useNextHandCountdown(nextHand?.at ?? null));
   const dealLabel = countdown ?? (replay ? `PLAY ANOTHER ${replay.requested}/${replay.total}` : "DEAL ANOTHER");
   const accessibleDealLabel = countdown !== null
@@ -42,8 +43,8 @@ export function ResultsActions({ clock, ready, replay, nextHand, onDeal, onExit 
   }));
 
   return (
-    <Animated.View style={[styles.column, enter]}>
-      <View style={styles.row}>
+    <Animated.View style={[styles.column, inline && styles.row, enter]}>
+      <View style={[styles.row, inline && styles.inline]}>
         <GameButton
           accessibilityLabel="Main menu"
           compact
@@ -76,6 +77,7 @@ export function ResultsActions({ clock, ready, replay, nextHand, onDeal, onExit 
 const styles = StyleSheet.create({
   column: { gap: spacing.sm },
   row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  inline: { flex: 1 },
   menu: { flexGrow: 1 },
   // Reserve space for the replay count and countdown so the buttons stay put as they change.
   deal: { flexBasis: 164, flexGrow: 2 },

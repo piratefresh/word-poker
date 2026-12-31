@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 
 import { focusLedgerElement } from "@/components/screens/history/ledger/focus-ledger-element";
 import { fonts } from "@/constants/theme";
-import { readOfflineSkin, saveOfflineSkin, TABLE_SKINS } from "@/features/table/table-preferences";
+import { readOfflineSkin, saveOfflineSkin, TABLE_SKINS, type TableSkin } from "@/features/table/table-preferences";
 import { readItem, writeItem } from "@/lib/storage/claim-store";
 import { formatCoins } from "@/lib/ui/format";
 import { webTestID } from "@/lib/ui/web-id";
@@ -42,6 +42,11 @@ interface SkinProps {
 }
 
 const SKIN_ROWS = [TABLE_SKINS.slice(0, 3), TABLE_SKINS.slice(3)];
+const SHORT_NAMES: Partial<Record<TableSkin, string>> = {
+  "winter-pop-up-book": "Winter Book",
+  "lily-pad-lounge": "Lily Pad",
+};
+
 function TableSkins({ enabled, onEnable, compact }: SkinProps & { compact: boolean }) {
   const [selected, setSelected] = useState(readOfflineSkin);
   if (!enabled) {
@@ -91,7 +96,7 @@ function TableSkins({ enabled, onEnable, compact }: SkinProps & { compact: boole
                   style={[styles.caption, compact && styles.smallCaption]}
                 >
                   <Text style={[styles.skinName, compact && styles.smallLabel]}>
-                    {id === "winter-pop-up-book" ? "Winter Book" : name}
+                    {SHORT_NAMES[id] ?? name}
                   </Text>
                 </LinearGradient>
                 {checked ? (
@@ -279,7 +284,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", gap: 6 },
   compactGrid: { gap: 4 },
   smallSkin: { minHeight: 44 },
-  smallLabel: { fontSize: 12, lineHeight: 13 },
+  smallLabel: { fontSize: 12, lineHeight: 13, letterSpacing: -0.3 },
   skin: {
     flex: 1,
     minWidth: 0,
@@ -291,7 +296,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   chosen: { borderColor: "#ffd877" },
-  smallCaption: { paddingTop: 11, paddingBottom: 2 },
+  smallCaption: { paddingHorizontal: 0, paddingTop: 11, paddingBottom: 2 },
   caption: { paddingHorizontal: 2, paddingTop: 13, paddingBottom: 3 },
   skinName: { fontFamily: fonts.arcade, fontSize: 13, lineHeight: 15, textAlign: "center", color: "#fff4d6" },
   check: {

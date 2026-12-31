@@ -8,7 +8,7 @@
  * screen's centre line however tall the inset is.
  */
 
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -21,6 +21,8 @@ const CONTROL = 30;
 export interface ResultsHeaderProps {
   /** The hand whose payout this screen shows, 1-based: the bar's `HAND #N`. */
   readonly hand: number;
+  /** Short tables have room for the summary next to the stamp. */
+  readonly summary?: ReactNode;
   /** The back control's press: the screen's own exit, which the route owns. */
   readonly onBack: () => void;
 }
@@ -28,6 +30,7 @@ export interface ResultsHeaderProps {
 export function ResultsHeader({
   hand,
   onBack,
+  summary,
 }: ResultsHeaderProps): ReactElement {
   const insets = useSafeAreaInsets();
 
@@ -51,10 +54,10 @@ export function ResultsHeader({
         <BackChevron />
       </WoodButton>
 
-      <Text
-        allowFontScaling
-        style={styles.stamp}
-      >{`HAND #${hand} · RESULTS`}</Text>
+      <View style={styles.title}>
+        <Text allowFontScaling style={styles.stamp}>{`HAND #${hand} · RESULTS`}</Text>
+        {summary}
+      </View>
 
       {/* The circle's own width: with equal gaps either side, the stamp lands on centre. */}
       <View style={styles.spacer} />
@@ -72,6 +75,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   spacer: { width: CONTROL },
+  title: {
+    alignItems: "center",
+    flexDirection: "row",
+    flexShrink: 1,
+    flexWrap: "wrap",
+    gap: spacing.md,
+    justifyContent: "center",
+  },
   stamp: {
     color: ledger.onFelt,
     fontFamily: fonts.arcade,

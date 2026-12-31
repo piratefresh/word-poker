@@ -40,8 +40,12 @@ export class TableMotion {
     this.winSeconds = skin === "regular" ? TOAST_SECONDS : skin === "pirate-ship" ? 34 / 24 : 102 / 60;
   }
 
+  get continuousIdle(): boolean {
+    return this.skin === "pirate-ship" || this.skin === "lily-pad-lounge";
+  }
+
   private rest(stage: TableStage, fresh: boolean): number {
-    if (this.skin === "pirate-ship") return 0; // Tide and Win only.
+    if (this.continuousIdle) return 0; // No street poses between the idle motion and the win.
     if (this.skin === "soup-of-the-day") return PAGES.river;
     if (this.skin !== "regular") return stage === "payout" ? PAGES.final : PAGES[stage];
     return stage === "payout" ? (fresh ? REST.final : this.target) : REST[stage];
@@ -52,7 +56,8 @@ export class TableMotion {
     const fresh = handId !== this.handId;
     this.handId = handId;
     if (fresh) {
-      this.idle = 0;
+      // The fish keep swimming through a new deal.
+      if (this.skin !== "lily-pad-lounge") this.idle = 0;
       this.win = 0;
     }
     const previous = this.target;
@@ -90,6 +95,6 @@ export class TableMotion {
       this.win = Math.min(this.winSeconds, before + seconds);
       if (this.skin === "regular" && before < 0.7 && this.win >= 0.7) play("toast");
     }
-    if (this.skin === "pirate-ship" || this.skin === "regular") this.idle += seconds;
+    if (this.continuousIdle || this.skin === "regular") this.idle += seconds;
   }
 }
