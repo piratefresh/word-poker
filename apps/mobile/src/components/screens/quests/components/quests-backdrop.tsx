@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 
@@ -50,6 +51,20 @@ export function QuestsBackdrop({ width, height, layout, wall }: { width: number;
         <>
           <Image contentFit="fill" source={ART.wall} style={[styles.art, wall.art]} />
           <DarkSign box={signOn(wall.art)} dip={dip} source={ART.wallDark} />
+          {/* The still lets the skyline through at the joins. Cover only the two
+              hairlines, in the same 2200 × 1100 coordinates as the glass. */}
+          {[900, 1300].map((x) => (
+            <LinearGradient
+              colors={["#38154e", "#1c0a31"]}
+              key={x}
+              style={[styles.art, {
+                left: wall.art.left + (x - 2) * wall.scale,
+                top: wall.art.top + 220 * wall.scale,
+                width: 4 * wall.scale,
+                height: 632 * wall.scale,
+              }]}
+            />
+          ))}
         </>
       ) : (
         <>

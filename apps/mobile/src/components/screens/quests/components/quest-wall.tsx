@@ -9,21 +9,26 @@ import { QuestTv } from "./quest-tv";
 export function QuestWall({ quests, wall, justPaid = [] }: { quests: readonly QuestTvData[]; wall: QuestsWall; justPaid?: readonly QuestId[] }) {
   return (
     <View style={styles.wall} testID="quest-wall">
-      {quests.map((quest, index) => (
-        <QuestTv
-          justPaid={justPaid.includes(quest.id)}
-          key={quest.id}
-          large={index < WALL_LARGE}
-          quest={quest}
-          style={[styles.tv, wall.tvs[index]]}
-          text={16 * wall.scale}
-        />
-      ))}
+      {quests.map((quest, index) => {
+        const { frame, screen, text } = wall.tvs[index];
+        return (
+          <View key={quest.id} style={[styles.frame, frame]}>
+            <QuestTv
+              justPaid={justPaid.includes(quest.id)}
+              large={index < WALL_LARGE}
+              quest={quest}
+              style={[styles.tv, screen]}
+              text={text}
+            />
+          </View>
+        );
+      })}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wall: { ...StyleSheet.absoluteFill, pointerEvents: "box-none" },
-  tv: { position: "absolute", left: 0, top: 0, transformOrigin: "top left" },
+  frame: { position: "absolute", overflow: "hidden" },
+  tv: { position: "absolute", left: "50%", top: "50%", transformOrigin: "top left" },
 });

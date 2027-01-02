@@ -13,10 +13,9 @@ import frames from "./wall-frames.json";
 type Point = readonly [x: number, y: number];
 
 export interface WallTv {
-  readonly width: number;
-  readonly height: number;
-  /** Lays the box, its corner on the wall's own corner, over the painted screen. */
-  readonly transform: string;
+  readonly frame: Box & { readonly clipPath: string };
+  readonly screen: { readonly width: number; readonly height: number; readonly transform: string };
+  readonly text: number;
 }
 
 export interface QuestsWall {
@@ -50,11 +49,15 @@ export function quadTransform(width: number, height: number, [p0, p1, p2, p3]: r
   const h = (dx1 * dy3 - dx3 * dy1) / det;
   const x = [(p1[0] - p0[0] + g * p1[0]) / width, (p1[1] - p0[1] + g * p1[1]) / width, 0, g / width];
   const y = [(p3[0] - p0[0] + h * p3[0]) / height, (p3[1] - p0[1] + h * p3[1]) / height, 0, h / height];
-  return `matrix3d(${[...x, ...y, 0, 0, 1, 0, p0[0], p0[1], 0, 1].map((n) => Number(n.toFixed(9))).join(",")})`;
+  // Software WebKit can discard the perspective divide. Normalise the smallest
+  // corner weight to 1 so even that flat projection covers the clipped glass.
+  const weight = 1 + Math.min(0, g) + Math.min(0, h);
+  const matrix = [...x, ...y, 0, 0, 1, 0, p0[0], p0[1], 0, 1];
+  return `matrix3d(${matrix.map((n) => Number((n / weight).toFixed(9))).join(",")})`;
 }
 
 /** The wall fitted to a window, or undefined where it would be too small to read. */
-export function questsWall({ width, height }: { width: number; height: number }): QuestsWall | undefined {
+export function questsWall({ width, height, scale: pixelRatio = 1 }: { width: number; height: number; scale?: number }): QuestsWall | undefined {
   const scale = Math.min(width / WALL.width, height / WALL.height);
   if (scale < LEAST_SCALE) return undefined;
 
@@ -72,9 +75,26 @@ export function questsWall({ width, height }: { width: number; height: number })
     },
     tvs: frames.tvs.map((corners, index) => {
       const size = index < WALL_LARGE ? LARGE : SMALL;
-      const box = { width: size.width * scale, height: size.height * scale };
-      const placed = corners.map(([x, y]): Point => [left + x * scale, top + y * scale]);
-      return { ...box, transform: quadTransform(box.width, box.height, placed) };
+      const xs = corners.map(([x]) => x);
+      const ys = corners.map(([, y]) => y);
+      const x0 = Math.min(...xs);
+      const y0 = Math.min(...ys);
+      const w = (Math.max(...xs) - x0) * scale;
+      const h = (Math.max(...ys) - y0) * scale;
+      const points = corners.map(([x, y]): Point => [(x - x0) * scale, (y - y0) * scale]);
+      const clipPath = `polygon(${points.map(([x, y]) => `${x}px ${y}px`).join(", ")})`;
+      // Project about the centre of this glass, never the window's origin.
+      const local = points.map(([x, y]): Point => [x - w / 2, y - h / 2]);
+      // The angled screens are resampled by the compositor. Give them two
+      // pixels per point on low-density displays, without enlarging the art.
+      const angled = corners[0][1] !== corners[1][1];
+      const draw = angled ? Math.max(scale, 2 / Math.max(1, pixelRatio)) : scale;
+      const box = { width: size.width * draw, height: size.height * draw };
+      return {
+        frame: { left: left + x0 * scale, top: top + y0 * scale, width: w, height: h, clipPath },
+        screen: { ...box, transform: quadTransform(box.width, box.height, local) },
+        text: 16 * draw,
+      };
     }),
   };
 }

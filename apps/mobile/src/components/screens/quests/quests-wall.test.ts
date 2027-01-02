@@ -1,6 +1,7 @@
 import { QUEST_CATALOG } from "@wordpoker/game-rules";
 
 import { quadTransform, questsWall, WALL_LARGE, WALL_TVS } from "./quests-wall";
+import frames from "./wall-frames.json";
 
 /** Where a `matrix3d` puts a point of its box. */
 function project(transform: string, x: number, y: number): [number, number] {
@@ -28,15 +29,23 @@ test.each([[1440, 900], [1440, 789], [1920, 1080], [3440, 1440]])("%i × %i keep
   const wall = questsWall({ width, height });
   if (!wall) throw new Error("Expected a wall");
   expect(16 * wall.scale).toBeGreaterThanOrEqual(14);
-  const middles = wall.tvs.map((tv) => {
-    for (const [x, y] of [[0, 0], [tv.width, tv.height]]) {
-      const [px, py] = project(tv.transform, x, y);
+  const middles = wall.tvs.map(({ frame, screen }, index) => {
+    const center = [frame.left + frame.width / 2, frame.top + frame.height / 2];
+    const { width: w, height: h, transform } = screen;
+    const corners = [[0, 0], [w, 0], [w, h], [0, h]];
+    corners.forEach(([x, y], corner) => {
+      const [dx, dy] = project(transform, x, y);
+      const px = center[0] + dx;
+      const py = center[1] + dy;
+      const [artX, artY] = frames.tvs[index][corner];
+      expect(px).toBeCloseTo(wall.art.left + artX * wall.scale, 2);
+      expect(py).toBeCloseTo(wall.art.top + artY * wall.scale, 2);
       expect(px).toBeGreaterThan(0);
       expect(px).toBeLessThan(width);
       expect(py).toBeGreaterThan(0);
       expect(py).toBeLessThan(wall.streak.top);
-    }
-    return project(tv.transform, tv.width / 2, tv.height / 2);
+    });
+    return center;
   });
   for (const row of [middles.slice(0, WALL_LARGE), middles.slice(WALL_LARGE, 9), middles.slice(9)]) {
     expect(row.map(([x]) => x)).toEqual(row.map(([x]) => x).sort((a, b) => a - b));
@@ -45,6 +54,19 @@ test.each([[1440, 900], [1440, 789], [1920, 1080], [3440, 1440]])("%i × %i keep
   // The room reaches past both edges, so no window shows bare colour.
   expect(wall.art.left).toBeLessThanOrEqual(0);
   expect(wall.art.top).toBeLessThanOrEqual(0);
+});
+
+test("a compositor that drops perspective still paints to every edge of the glass", () => {
+  const wall = questsWall({ width: 1140, height: 770 });
+  if (!wall) throw new Error("Expected the wall at the minimum height");
+  for (const { screen } of wall.tvs) {
+    const m = screen.transform.slice("matrix3d(".length, -1).split(",").map(Number);
+    for (const x of [0, screen.width]) {
+      for (const y of [0, screen.height]) {
+        expect(m[3] * x + m[7] * y + m[15]).toBeGreaterThanOrEqual(1 - 0.00001);
+      }
+    }
+  }
 });
 
 test.each([[390, 844], [844, 390], [1024, 768], [1280, 720], [1100, 1400]])("%i × %i is too small for the wall", (width, height) => {
