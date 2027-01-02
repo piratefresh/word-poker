@@ -1,98 +1,102 @@
 import { router } from "expo-router";
-import { useEffect } from "react";
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import type { Dictionary } from "@wordpoker/game-rules";
 
-import { FREE_PLAY } from "@/components/hud";
+import { FREE_PLAY, PHASE_LABEL } from "@/components/hud";
 import { HELPER_TOUR } from "@/components/onboarding/tours";
 import { GameScreen } from "@/components/screens/game/game-screen";
-import { SimpleWinResultOverlay } from "@/components/screens/results/simple-win-result-overlay";
-import { useSimpleWinCelebration } from "@/components/screens/results/use-simple-win-celebration";
-import { CoachProvider, useCoachTour, useCoachVoice } from "@/components/ui/coach";
+import { useScreenScale } from "@/components/screens/game/screen-scale";
+import { FingerHint, useRackHint } from "@/components/screens/warm-up/finger-hint";
+import { CoachProvider, useCoachTour } from "@/components/ui/coach";
 import {
   WordBuilder,
   WordCheckButton,
   WordHand,
   WordShuffleButton,
 } from "@/components/word-builder";
+import { RackPill } from "@/components/word-builder/rack-pill";
 import { colors, type } from "@/constants/theme";
 import { useDictionary } from "@/features/table/use-dictionary";
+import { useLessonHint, type LessonHint } from "@/features/tutorial/use-lesson-hint";
 import { useTutorialGame } from "@/features/tutorial/use-tutorial-game";
-import { TUTORIAL_DONE, writeItem } from "@/lib/storage/claim-store";
+import { useLoopsEnabled } from "@/motion";
 
-/**
- * The guided first hand (STO-251): the offline table, played to a script, with the coach pointing
- * at the real controls.
- *
- * Nothing here is a copy of the game. The felt is `GameScreen`, the rack and the draft are the
- * shared word builder, the action row is the felt's own, and the payoff is the win celebration —
- * the same pieces `/offline` assembles. Its Continue takes the player home. What the lesson adds is `useTutorialGame`: the scripted
- * deal and opponents, and a clock that stands still while the coach explains. The felt's How to
- * play still opens its tour of the controls, and holds the lesson while it is up.
- *
- * Practice chips only: the lesson touches no wallet and needs no server once the screen is open.
- */
-export function TutorialScreen() {
+import { DealerPortrait } from "./dealer";
+import { TutorialResult } from "./tutorial-result";
+import { TutorialWarmUp } from "./tutorial-warm-up";
+
+export function TutorialScreen({ startAtHand = false }: { startAtHand?: boolean }) {
   const dictionary = useDictionary();
 
   return (
     <View style={styles.screen}>
       {dictionary === null ? (
         <View style={styles.loading}>
-          <Text style={styles.loadingText}>Setting the table…</Text>
+          <Text style={type.label}>Setting the table…</Text>
         </View>
       ) : (
-        <TutorialTable dictionary={dictionary} />
+        <TutorialTable dictionary={dictionary} startAtHand={startAtHand} />
       )}
     </View>
   );
 }
 
-function TutorialTable({ dictionary }: { dictionary: Dictionary }) {
+/** Keep the Regular table mounted through the warm-up, scripted hand and reveal. */
+function TutorialTable({ dictionary, startAtHand }: { dictionary: Dictionary; startAtHand: boolean }) {
+  const [warmUp, setWarmUp] = useState(!startAtHand);
+  const awake = useLoopsEnabled();
   const help = useCoachTour("helper", HELPER_TOUR);
-  const lesson = useTutorialGame({ dictionary, paused: help.tour !== null });
+  const paused = warmUp || help.tour !== null || !awake;
+  const lesson = useTutorialGame({ dictionary, paused });
   const { game, words, results } = lesson;
-  const { active: celebratingWin } = useSimpleWinCelebration(results);
-  // The lesson's last word, said over the win: what the player just learned, in one line.
-  useCoachVoice(celebratingWin ? WIN_VOICE : undefined);
-  const finished = game.phase === "payout" && results !== null;
-  useEffect(() => {
-    if (finished) writeItem(TUTORIAL_DONE, "1");
-  }, [finished]);
+  const coach = paused ? null : lesson.coach;
+  const hint = useLessonHint(coach?.steps[coach.index]?.id, awake);
+  const live = paused ? null : lesson.liveControl;
+  const stage = warmUp ? (
+    <TutorialWarmUp
+      dictionary={dictionary}
+      onHand={(word) => {
+        lesson.restart(word);
+        setWarmUp(false);
+      }}
+      onLeave={leave}
+    />
+  ) : game.phase === "payout" && results !== null ? (
+    <TutorialResult
+      awake={awake}
+      snapshot={results}
+      onHome={leave}
+      onReplay={() => {
+        lesson.restart();
+        setWarmUp(true);
+      }}
+    />
+  ) : null;
 
   return (
-    <WordBuilder
-      community={game.community}
-      wordCheck={lesson.wordCheck}
-      onCheckWord={lesson.checkWord}
-      confirmable={words?.confirmable ?? false}
-      confirmed={words?.confirmed ?? false}
-      onDraft={lesson.setDraft}
-      open={words?.open ?? false}
-      plays={words?.plays ?? []}
-      privateTiles={game.privateTiles}
-      reason={words?.reason ?? null}
-      score={words?.score ?? null}
-      word={words?.word ?? ""}
+    <View
+      style={styles.table}
+      onPointerDown={coach ? hint.reset : undefined}
+      onTouchStart={coach ? hint.reset : undefined}
     >
       <CoachProvider
-        style={styles.table}
-        // Skip leaves without writing `tutorial-done`, so Home's Tutorial slab keeps glowing.
-        tour={help.tour ?? (lesson.coach && { ...lesson.coach, onClose: leave })}
+        tour={help.tour ?? (coach && {
+          ...coach,
+          portrait: <DealerPortrait size={38} />,
+          hint: hint.level,
+          onClose: leave,
+        })}
       >
         <GameScreen
-          liveControl={lesson.liveControl}
-          // Free play: the tutorial's chips are part of the lesson, not the player's Wallet.
+          lesson={{ stamp: game.wordSubmission ? "FINAL STAGE" : PHASE_LABEL[game.phase], stage }}
+          liveControl={live}
           balance={FREE_PLAY}
           clockHeld={lesson.held}
           game={game}
-          winOverlay={
-            // The lesson ends on the win: its Continue goes home, with no results table to read.
-            celebratingWin && results !== null ? (
-              <SimpleWinResultOverlay key={results.hand} onComplete={leave} snapshot={results} />
-            ) : null
-          }
+          tableScene={{ skin: "regular", sittingOut: false, won: false }}
+          onBack={leave}
           onAllIn={lesson.allIn}
           onBet={lesson.wager}
           onCheckOrCall={lesson.primary}
@@ -103,44 +107,62 @@ function TutorialTable({ dictionary }: { dictionary: Dictionary }) {
           onRaiseAmountChange={lesson.changeRaise}
           onRaiseOpenChange={lesson.changeRaiseOpen}
           rack={
-            <>
-              <WordHand
-                actions={
-                  <>
-                    <WordShuffleButton />
-                    <WordCheckButton />
-                  </>
-                }
-              />
-            </>
+            <WordBuilder
+              community={game.community}
+              wordCheck={lesson.wordCheck}
+              onCheckWord={lesson.checkWord}
+              confirmable={words?.confirmable ?? false}
+              confirmed={live !== "rack" || !!words?.confirmed}
+              onDraft={lesson.setDraft}
+              open={live === "rack" && !!words?.open}
+              plays={words?.plays ?? []}
+              privateTiles={game.privateTiles}
+              reason={words?.reason ?? null}
+              score={words?.score ?? null}
+              word={words?.word ?? ""}
+            >
+              <LessonRack word={lesson.target} level={hint.level} live={live === "rack"} />
+            </WordBuilder>
           }
         />
       </CoachProvider>
-    </WordBuilder>
+    </View>
   );
 }
 
-/** "You won! Welcome to Word Poker. Best word takes the pot." (Relative: Jest maps `@/` to `src/`.) */
-const WIN_VOICE: number = require("../../../../assets/sounds/coach/lesson-win.mp3");
+function LessonRack({ word, level, live }: { word: string; level: LessonHint; live: boolean }) {
+  const hint = useRackHint(word);
+  const scale = useScreenScale();
+  return (
+    <WordHand
+      hint={(geometry) => live && <FingerHint geometry={geometry} word={word} level={level} />}
+      actions={
+        <>
+          {live && hint?.arrange ? (
+            <RackPill
+              label={hint.label}
+              accessibilityLabel={hint.label}
+              onPress={hint.arrange}
+              testID="tutorial-move"
+              scale={scale}
+              disabled={false}
+            />
+          ) : <WordShuffleButton />}
+          <WordCheckButton />
+        </>
+      }
+    />
+  );
+}
 
-/** A deep link can land here with nothing behind it, so fall back to home. */
+/** A deep link can land here with nothing behind it. */
 function leave() {
   if (router.canGoBack()) router.back();
   else router.replace("/");
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    backgroundColor: colors.bg,
-    flex: 1,
-  },
+  screen: { backgroundColor: colors.bg, flex: 1 },
   table: { flex: 1, overflow: "hidden" },
-  loading: {
-    alignItems: "center",
-    flex: 1,
-    justifyContent: "center",
-  },
-  loadingText: {
-    ...type.label,
-  },
+  loading: { alignItems: "center", flex: 1, justifyContent: "center" },
 });

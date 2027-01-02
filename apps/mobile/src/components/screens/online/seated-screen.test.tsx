@@ -72,7 +72,7 @@ jest.mock("@/auth/client/auth-client", () => ({
 // Leave reads the Wallet first, so the lobby can count the cashed-out stack back (STO-954).
 jest.mock("@/lib/wallet/wallet-client", () => ({ fetchWallet: () => mockFetchWallet() }));
 jest.mock("@/lib/quests/quests-provider", () => ({
-  useQuests: () => ({ lastCompletions: [], reportHand: jest.fn() }),
+  useQuests: () => ({ claimOutcomes: {}, reportHand: jest.fn() }),
 }));
 
 /**

@@ -101,11 +101,12 @@ export function RaiseSlider({
       pointerEvents="box-none"
       style={[styles.panel, { height }]}
     >
-      <CoachTarget id="raise" style={{ height }}>
-      <CoachTarget id="raise-slider" style={{ height }}>
-        <View style={[styles.tag, { bottom: height + 6 }]}>
+      {/* Include the live amount in the coach's bounds so its card never covers the tag. */}
+      <CoachTarget id="raise-slider">
+        <View style={styles.tag}>
           <Text style={styles.tagText}>{formatCompactAmount(amount === 0 ? minRaise : amount)}</Text>
         </View>
+      <CoachTarget id="raise" style={{ height }}>
         <View pointerEvents="none" style={styles.backdrop} />
         <View
           testID="wager-slider"
@@ -186,7 +187,7 @@ const POT_PRESETS = [
 
 const styles = StyleSheet.create({
   /** Sits over the table's right edge, bottom-aligned to the action row it opens from. */
-  panel: { width: 109 },
+  panel: { width: 109, justifyContent: "flex-end" },
   /** A felt-green card behind tube and pills, so the slider stays legible over the table's buttons. */
   backdrop: {
     backgroundColor: "rgba(14,38,28,0.94)",
@@ -233,7 +234,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     paddingHorizontal: 10,
     paddingVertical: 2,
-    position: "absolute",
+    marginBottom: 6,
   },
   tagText: { color: palette.cream100, fontFamily: fonts.sansBlack, fontSize: 14 },
   // The pills stand clear of the tube: any overlap steals a drag that starts beside the knob.

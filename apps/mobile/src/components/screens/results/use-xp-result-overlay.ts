@@ -19,6 +19,7 @@ export function useXpResultOverlay(
   extra: { readonly wildTable: boolean; readonly heroUsedPower: boolean },
 ): {
   hero: ResultsSeat | null;
+  /** This hand's own claim, overlay or not; `null` until it is reported, or when signed out. */
   report: HandReport | null;
   complete: () => void;
   /**
@@ -44,10 +45,8 @@ export function useXpResultOverlay(
   const hero = snapshot?.seats.find((seat) => seat.isYou && !seat.folded) ?? null;
   const eligible = snapshot?.revealed === true && hero !== null && !hero.takesPot;
   const holding = eligible && completedKey !== key;
-  const ready = holding && reported?.key === key;
+  const current = reported?.key === key ? reported : null;
   const complete = useCallback(() => setCompletedKey(key), [key]);
 
-  return ready
-    ? { hero, report: reported?.report ?? null, complete, holding }
-    : { hero: null, report: null, complete, holding };
+  return { hero: holding && current !== null ? hero : null, report: current?.report ?? null, complete, holding };
 }

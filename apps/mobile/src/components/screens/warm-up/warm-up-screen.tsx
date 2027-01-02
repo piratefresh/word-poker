@@ -21,7 +21,7 @@ import {
   WARM_UP_MIN_LETTERS,
 } from "@/features/warm-up/warm-up";
 
-import { FingerHint } from "./finger-hint";
+import { FingerHint, WARM_UP_VOICE } from "./finger-hint";
 
 /**
  * The word builder warm-up (STO-1208): a fresh email sign-up picks a word, spells it on the real
@@ -32,13 +32,8 @@ export function WarmUpScreen() {
   return word === null ? <PickWord onPick={setWord} /> : <SpellIt word={word} />;
 }
 
-const toTutorial = () => router.replace("/tutorial");
-
-/** The coach's two lines, read aloud (relative, not `@/assets`: Jest maps `@/` to `src/` alone). */
-const VOICE = {
-  tap: require("../../../../assets/sounds/coach/warm-up-tap.mp3"),
-  order: require("../../../../assets/sounds/coach/warm-up-order.mp3"),
-} satisfies Record<string, number>;
+// The sign-up flow already gave this player the word warm-up.
+const toTutorial = () => router.replace("/tutorial?stage=hand");
 
 function PickWord({ onPick }: { onPick: (word: string) => void }) {
   const dictionary = useDictionary();
@@ -91,7 +86,7 @@ function SpellIt({ word }: { word: string }) {
   const done = spelled === word;
   // Every tile is in the word, so what's left is the order: the word reads the rack left to right.
   const ordering = !done && plays.length === word.length;
-  const voice = useCoachVoice(done ? undefined : ordering ? VOICE.order : VOICE.tap);
+  const voice = useCoachVoice(done ? undefined : ordering ? WARM_UP_VOICE.order : WARM_UP_VOICE.tap);
 
   return (
     <SafeAreaView style={styles.screen}>

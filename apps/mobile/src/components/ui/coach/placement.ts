@@ -25,7 +25,7 @@ export interface CoachPlacement {
   top: number;
   left: number;
   width: number;
-  /** The side the card ended up on; `null` for a card with no target, centered and arrowless. */
+  /** The edge the arrow points from. A centered or sideways card has no arrow. */
   side: CoachSide | null;
   /** The arrow's center along the card's facing edge, from the card's left; `null` with no arrow. */
   arrowX: number | null;
@@ -77,6 +77,20 @@ export function placeCoachCard({
 
   const roomAbove = target.y - COACH_GAP - COACH_GUTTER;
   const roomBelow = container.height - COACH_GUTTER - (target.y + target.height + COACH_GAP);
+  // On a short screen the slider can span most of the height. Keep its track clear.
+  if (Math.max(roomAbove, roomBelow) < cardHeight) {
+    const before = target.x - COACH_GAP - width;
+    const after = target.x + target.width + COACH_GAP;
+    if (before >= COACH_GUTTER || after + width <= container.width - COACH_GUTTER) {
+      return {
+        left: before >= COACH_GUTTER ? before : after,
+        top: clamp(target.y + (target.height - cardHeight) / 2, COACH_GUTTER, maxTop),
+        width,
+        side: null,
+        arrowX: null,
+      };
+    }
+  }
   const fits = (candidate: CoachSide) => (candidate === "top" ? roomAbove : roomBelow) >= cardHeight;
   const other: CoachSide = side === "top" ? "bottom" : "top";
   const chosen: CoachSide = fits(side) ? side : fits(other) ? other : roomAbove >= roomBelow ? "top" : "bottom";

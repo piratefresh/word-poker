@@ -46,6 +46,17 @@ describe("nextWarmUpMove", () => {
   it("has nothing to show once the rack spells the word", () => {
     expect(nextWarmUpMove(rack("cards"), "CARDS")).toBeNull();
   });
+
+  it("undoes extras, counts repeated letters and ignores unused board tiles", () => {
+    expect(nextWarmUpMove(rack("banaaen"), "BANANA")).toEqual({ kind: "tap", at: 5 });
+    expect(nextWarmUpMove(rack("bEananA"), "BANANA")).toEqual({ kind: "tap", at: 6 });
+    expect(nextWarmUpMove(rack("AaBbb"), "AB")).toEqual({ kind: "tap", at: 4 });
+    expect(nextWarmUpMove(rack("pAoSker"), "POKER")).toBeNull();
+  });
+
+  it("finishes a favorite in one drag across the whole strip", () => {
+    expect(nextWarmUpMove(rack("rApoSke"), "POKER")).toEqual({ kind: "drag", from: 0, to: 6 });
+  });
 });
 
 describe("dealWarmUp", () => {

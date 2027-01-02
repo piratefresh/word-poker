@@ -250,6 +250,7 @@ export function OnlineFelt({
                   onExit={onLeave}
                   nextHand={{ at: nextHandAt, sitOutNext, onSitOut: setSitOut }}
                   replay={replay ?? undefined}
+                  report={xp.report}
                   review={reviewOf(powers?.review, game)}
                   skin={skin}
                   snapshot={results}

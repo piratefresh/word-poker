@@ -21,7 +21,7 @@ import {
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useScreenScale } from "@/components/screens/game/screen-scale";
+import { isCompactWindow, useScreenScale } from "@/components/screens/game/screen-scale";
 import { DraftPlate } from "./draft-line";
 import {
   inStripOrder,
@@ -364,6 +364,8 @@ export function WordHand({
     <View
       style={[
         styles.previewSlot,
+        // Keep a guided rack under the player's finger when the first tap adds the score.
+        hint && { minHeight: styles.coin.height },
         // Centred over the tiles alone, and only a line tall: the plate rises into the table's
         // corner rather than taking the table's height.
         landscape && [styles.previewSlotLandscape, { width: railWidth }],
@@ -441,7 +443,15 @@ export function WordHand({
             {strip_}
             {footer}
             {actions == null ? null : (
-              <View style={styles.trayActions}>{actions}</View>
+              <View
+                style={[
+                  styles.trayActions,
+                  // The lesson has no choice tiles. Use their spare space to keep CALL on screen.
+                  hint && isCompactWindow(window) && { marginTop: -20 },
+                ]}
+              >
+                {actions}
+              </View>
             )}
           </>
         )}

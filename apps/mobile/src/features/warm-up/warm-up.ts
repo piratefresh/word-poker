@@ -68,20 +68,37 @@ export type WarmUpMove =
   | { readonly kind: "drag"; readonly from: number; readonly to: number };
 
 /**
- * The next thing to show the player on the rack, given its tiles left to right and which the word
- * holds. Every letter is the word's, so the tiles not played yet come first, leftmost first; once
- * all are played, the first place that reads wrong takes the nearest tile to its right carrying
- * the letter it needs — the strip inserts, so that one drag settles the place. `null` once it spells.
+ * The practice rack holds just the word. The real hand may have spare letters in any position.
+ * Spend one occurrence per selected tile, undo extras first, then order only the selected tiles.
+ * All returned positions refer to the full physical strip, even when there are gaps.
  */
 export function nextWarmUpMove(
   strip: readonly { readonly letter: string; readonly held: boolean }[],
   word: string,
 ): WarmUpMove | null {
-  const unplayed = strip.findIndex((tile) => !tile.held);
-  if (unplayed !== -1) return { kind: "tap", at: unplayed };
+  const missing = [...word];
+  const selected: number[] = [];
+  for (const [at, tile] of strip.entries()) {
+    if (!tile.held) continue;
+    const match = missing.indexOf(tile.letter);
+    if (match < 0) return { kind: "tap", at };
+    missing.splice(match, 1);
+    selected.push(at);
+  }
+  if (missing.length > 0) {
+    const at = strip.findIndex((tile) => !tile.held && missing.includes(tile.letter));
+    return at < 0 ? null : { kind: "tap", at };
+  }
 
-  const to = strip.findIndex((tile, index) => tile.letter !== word[index]);
-  if (to === -1) return null;
-  const from = strip.findIndex((tile, index) => index > to && tile.letter === word[to]);
-  return from === -1 ? null : { kind: "drag", from, to };
+  const letters = selected.map((at) => strip[at].letter);
+  const first = letters.findIndex((letter, index) => letter !== word[index]);
+  if (first < 0) return null;
+  // Prefer a single finishing drag (e.g. RPOKE → POKER) over nudging four letters left.
+  for (let end = first + 1; end < letters.length; end++) {
+    const ordered = [...letters];
+    ordered.splice(end, 0, ...ordered.splice(first, 1));
+    if (ordered.join("") === word) return { kind: "drag", from: selected[first], to: selected[end] };
+  }
+  const from = letters.indexOf(word[first], first + 1);
+  return { kind: "drag", from: selected[from], to: selected[first] };
 }

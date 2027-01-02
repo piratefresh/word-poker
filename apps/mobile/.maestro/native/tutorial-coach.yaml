@@ -14,6 +14,15 @@ tags:
 - runFlow: _ensure-session.yaml
 - openLink: wordpoker://tutorial
 - extendedWaitUntil:
+    visible:
+      id: "tutorial-skip-warm-up"
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "tutorial-skip-warm-up"
+    point: "25%,50%"
+- extendedWaitUntil:
     visible: "Your seat"
     timeout: 90000
 - tapOn:
@@ -51,3 +60,51 @@ tags:
 - tapOn:
     id: "wager-preset-maximum"
 - assertVisible: "Make the raise"
+# Exercise every community reveal on the native UI thread, including the one after CONFIRM.
+- tapOn:
+    id: "action-wager"
+- extendedWaitUntil:
+    visible: "The turn"
+    timeout: 20000
+- tapOn:
+    id: "action-check-call"
+- extendedWaitUntil:
+    visible: "The river"
+    timeout: 20000
+- tapOn:
+    id: "action-check-call"
+- extendedWaitUntil:
+    visible: "Spell CLOTH"
+    timeout: 20000
+- tapOn:
+    id: "word-builder-tile-C-2"
+- tapOn:
+    id: "word-builder-tile-L-1"
+- tapOn:
+    id: "word-builder-tile-O-1"
+- tapOn:
+    id: "word-builder-tile-T-3"
+- tapOn:
+    id: "word-builder-tile-H-1"
+- repeat:
+    times: 4
+    while:
+      visible:
+        id: "tutorial-move"
+    commands:
+      - tapOn:
+          id: "tutorial-move"
+- assertVisible: "Lock in your word"
+- tapOn:
+    id: "action-check-call"
+- assertVisible: "Showdown"
+- tapOn:
+    id: "coach-next"
+- extendedWaitUntil:
+    visible: "You won!"
+    timeout: 20000
+- assertVisible: "19 points"
+- tapOn:
+    id: "tutorial-replay"
+- assertVisible:
+    id: "tutorial-word"

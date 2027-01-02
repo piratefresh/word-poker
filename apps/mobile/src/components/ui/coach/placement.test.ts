@@ -40,6 +40,16 @@ describe("placeCoachCard", () => {
     expect(placed.top + 400).toBeLessThanOrEqual(PHONE.height - COACH_GUTTER);
   });
 
+  it("leaves the full height of the slider usable on a landscape phone", () => {
+    const target = { x: 544, y: 70, width: 114, height: 209 };
+    const container = { width: 667, height: 375 };
+    const placed = placeCoachCard({ target, container, cardHeight: 123 });
+
+    expect(placed.left + placed.width).toBeLessThanOrEqual(target.x - COACH_GAP);
+    expect(placed.top).toBeGreaterThanOrEqual(COACH_GUTTER);
+    expect(placed.arrowX).toBeNull();
+  });
+
   it("centers an untargeted card with no arrow, and caps its width on a wide screen", () => {
     const placed = placeCoachCard({ target: null, container: { width: 1200, height: 800 }, cardHeight: 200 });
 

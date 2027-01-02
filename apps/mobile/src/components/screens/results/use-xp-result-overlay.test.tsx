@@ -45,6 +45,8 @@ test("winners, pot-sharers, fold-outs and spectators get no overlay but still re
   for (const snapshot of [won, spectator, foldOut, folded]) {
     const { result } = await renderHook(() => useXpResultOverlay(snapshot, 0, extra));
     expect(result.current.hero).toBeNull();
+    // The results screen finds the quests this hand completed by it.
+    expect(result.current.report?.handToken).toBe("tok");
   }
 });
 

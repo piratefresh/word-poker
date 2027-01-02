@@ -253,6 +253,7 @@ function OfflineTable({
                 onExit={leaveTable}
                 nextHand={sessionOver ? undefined : { at: nextHandAt, sitOutNext, onSitOut: setSitOut }}
                 onShown={armNextHand}
+                report={xp.report}
                 review={reviewOf(powers?.review, game)}
                 skin={activeSkin}
                 snapshot={results}

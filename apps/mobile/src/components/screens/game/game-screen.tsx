@@ -170,13 +170,13 @@ export interface GameScreenProps {
    * room of its map node.
    */
   backdrop?: ReactNode;
-  /** Practice can select a table. Online hands use Regular. Lessons keep their own scenery. */
+  /** Practice can select a table. Online hands and the tutorial use Regular. */
   tableScene?: TableAppearance;
   /**
-   * A lesson table (story hands): no clock anywhere, no PRACTICE tag, and FOLD and the wager drawn
-   * quiet beside the big CHECK/CALL. `stamp` is what the header's capsule says in place of the phase.
+   * Untimed lesson. The tutorial clears the seats for practice and the recap while the table
+   * stays mounted. Story hands use just the stamp.
    */
-  lesson?: { stamp: string };
+  lesson?: { stamp: string; stage?: ReactNode };
 }
 
 export function GameScreen(props: GameScreenProps) {
@@ -290,6 +290,7 @@ function GameScreenBody({
   // card is on them.
   const rackLocked = liveControl !== undefined && liveControl !== "rack";
   const sliderLocked = liveControl !== undefined && liveControl !== "raise-slider";
+  const guided = lesson !== undefined && liveControl !== undefined;
   const [raiseAnchor, setRaiseAnchor] = useState<{
     x: number;
     y: number;
@@ -550,6 +551,8 @@ function GameScreenBody({
             winOverlay={winOverlay}
           />
         ) : flatTable}
+        {lesson?.stage ?? (
+        <>
         {/* Under the content layer, so it lights the betting row's band and stops where the word
           builder ends rather than washing over the tiles. */}
         {!landscape && rackHeight != null && heroActing ? (
@@ -675,7 +678,7 @@ function GameScreenBody({
             {tableScene ? null : winOverlay}
           </CoachTarget>
           {/* A tap anywhere off the slider closes it; it sits under the controls, so those still act. */}
-          {raiseOpen && !waiting ? (
+          {raiseOpen && !waiting && !guided ? (
             <Pressable
               accessible={false}
               onPress={() => setRaiseOpen(false)}
@@ -738,7 +741,10 @@ function GameScreenBody({
             >
               <RaiseSlider
                 amount={raiseAmount}
-                onAmountChange={changeRaise}
+                // Android can deliver the tail of a drag after the coach locks the slider.
+                onAmountChange={(next) => {
+                  if (!sliderLocked) changeRaise(next);
+                }}
                 open={raiseOpen}
                 pot={game.pot}
                 state={game.betting}
@@ -779,6 +785,8 @@ function GameScreenBody({
             {modal}
           </View>
         ) : null}
+        </>
+        )}
       </CoinBowlGameContext.Provider>
     </LinearGradient>
   );
