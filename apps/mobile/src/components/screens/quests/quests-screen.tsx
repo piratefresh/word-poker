@@ -20,7 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
 import { authClient } from "@/auth/client/auth-client";
-import { fonts, opacity } from "@/constants/theme";
+import { fonts, ledger, opacity } from "@/constants/theme";
 import { useQuests } from "@/lib/quests/quests-provider";
 import { formatCoins } from "@/lib/ui/format";
 import { webTestID } from "@/lib/ui/web-id";
@@ -83,7 +83,7 @@ export function QuestsScreen(): ReactElement {
     <View style={styles.screen}>
       <QuestsBackdrop height={window.height} layout={layout} wall={wall} width={window.width} />
 
-      <View style={[styles.hud, { top: wall ? 14 : layout.hudTop, left: insets.left + HUD_EDGE, right: insets.right + HUD_EDGE }]}>
+      <View style={[styles.hud, { top: wall ? 8 : layout.hudTop, left: insets.left + HUD_EDGE, right: insets.right + HUD_EDGE }]}>
         <Pressable
           accessibilityLabel="Back"
           accessibilityRole="button"
@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: BACK_SIZE / 2,
     borderWidth: 2,
-    borderColor: "rgba(179,148,207,0.6)",
+    borderColor: ledger.goldEdge,
     backgroundColor: "#1a1030",
   },
   pressed: { opacity: opacity.pressed },
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     paddingRight: 9,
     borderRadius: 99,
     borderWidth: 1.5,
-    borderColor: "#8a63b8",
+    borderColor: ledger.goldEdge,
     backgroundColor: "#1a1030",
   },
   coins: { fontFamily: fonts.arcade, fontSize: 16, color: "#ffd25c", fontVariant: ["tabular-nums"] },

@@ -25,7 +25,7 @@ test("the painted wall has a screen for every quest", () => {
   expect(WALL_TVS).toBe(QUEST_CATALOG.length);
 });
 
-test.each([[1440, 900], [1440, 789], [1920, 1080], [3440, 1440]])("%i × %i keeps every TV and the streak in the window, in reading order", (width, height) => {
+test.each([[1138, 770], [1440, 900], [1440, 789], [1920, 1080], [3440, 1440]])("%i × %i keeps every TV and the streak in the window, in reading order", (width, height) => {
   const wall = questsWall({ width, height });
   if (!wall) throw new Error("Expected a wall");
   expect(16 * wall.scale).toBeGreaterThanOrEqual(14);
@@ -38,8 +38,8 @@ test.each([[1440, 900], [1440, 789], [1920, 1080], [3440, 1440]])("%i × %i keep
       const px = center[0] + dx;
       const py = center[1] + dy;
       const [artX, artY] = frames.tvs[index][corner];
-      expect(px).toBeCloseTo(wall.art.left + artX * wall.scale, 2);
-      expect(py).toBeCloseTo(wall.art.top + artY * wall.scale, 2);
+      expect(px).toBeCloseTo(wall.art.left + artX * wall.art.width / frames.width, 2);
+      expect(py).toBeCloseTo(wall.art.top + artY * wall.art.height / frames.height, 2);
       expect(px).toBeGreaterThan(0);
       expect(px).toBeLessThan(width);
       expect(py).toBeGreaterThan(0);
@@ -51,9 +51,9 @@ test.each([[1440, 900], [1440, 789], [1920, 1080], [3440, 1440]])("%i × %i keep
     expect(row.map(([x]) => x)).toEqual(row.map(([x]) => x).sort((a, b) => a - b));
   }
   expect(wall.streak.top + wall.streak.height).toBeLessThan(height);
-  // The room reaches past both edges, so no window shows bare colour.
-  expect(wall.art.left).toBeLessThanOrEqual(0);
-  expect(wall.art.top).toBeLessThanOrEqual(0);
+  const right = wall.tvs[2].frame;
+  const span = right.left + right.width - wall.tvs[0].frame.left;
+  expect(span).toBeGreaterThan(Math.min(width * 0.9, height * 1.7));
 });
 
 test("a compositor that drops perspective still paints to every edge of the glass", () => {
@@ -69,6 +69,6 @@ test("a compositor that drops perspective still paints to every edge of the glas
   }
 });
 
-test.each([[390, 844], [844, 390], [1024, 768], [1280, 720], [1100, 1400]])("%i × %i is too small for the wall", (width, height) => {
+test.each([[390, 844], [844, 390], [1024, 768], [1280, 720], [1100, 1400], [1137, 770], [1138, 769]])("%i × %i is too small for the wall", (width, height) => {
   expect(questsWall({ width, height })).toBeUndefined();
 });

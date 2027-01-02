@@ -20,8 +20,8 @@ export interface WallTv {
 
 export interface QuestsWall {
   readonly scale: number;
-  /** The whole still, which runs on past the window. */
-  readonly art: Box;
+  /** The still clipped to the cabinet's silhouette, including the neon sign. */
+  readonly art: Box & { readonly clipPath: string };
   readonly streak: Box;
   readonly tvs: readonly WallTv[];
 }
@@ -29,12 +29,13 @@ export interface QuestsWall {
 export const WALL_TVS = frames.tvs.length;
 /** The first row is the large TVs. */
 export const WALL_LARGE = 3;
-/** The wall itself, without the room around it. */
-const WALL = { width: 1300, height: 880 } as const;
-/** The sign stands taller above the still's middle than the wall reaches below it. */
-const DROP = 14;
-/** A smaller wall's text would be too small to read. */
-const LEAST_SCALE = 0.875;
+/** Follow the gold trim in the still's coordinates. The room is baked into the image. */
+const OUTLINE = [
+  [456, 159], [474, 159], [815, 176], [815, 119], [807, 114], [807, 109],
+  [1393, 109], [1393, 114], [1385, 119], [1385, 176], [1726, 159], [1744, 159],
+  [1744, 906], [1608, 906], [1608, 913], [592, 913], [592, 906], [456, 906],
+];
+const SILHOUETTE = `polygon(${OUTLINE.map(([x, y]) => `${100 * x / frames.width}% ${100 * y / frames.height}%`).join(", ")})`;
 /** Each screen's size on the wall, before its wing turns it. */
 const LARGE = { width: 374, height: 190 } as const;
 const SMALL = { width: 180, height: 185 } as const;
@@ -57,20 +58,25 @@ export function quadTransform(width: number, height: number, [p0, p1, p2, p3]: r
 }
 
 /** The wall fitted to a window, or undefined where it would be too small to read. */
-export function questsWall({ width, height, scale: pixelRatio = 1 }: { width: number; height: number; scale?: number }): QuestsWall | undefined {
-  const scale = Math.min(width / WALL.width, height / WALL.height);
-  if (scale < LEAST_SCALE) return undefined;
+export function questsWall({
+  width, height, scale: pixelRatio = 1,
+}: { width: number; height: number; scale?: number }): QuestsWall | undefined {
+  if (width < 1138 || height < 770) return undefined;
 
-  const left = (width - frames.width * scale) / 2;
-  const top = (height - frames.height * scale) / 2 + DROP * scale;
+  // Centre the visible cabinet (y 109–913). On wide windows give the TVs more
+  // room across, but cap the stretch of the painted sign on ultrawide monitors.
+  const scale = Math.min(width / 1300, height / 830);
+  const scaleX = Math.min(width / 1300, scale * 1.18);
+  const left = (width - frames.width * scaleX) / 2;
+  const top = height / 2 - 511 * scale;
   const [corner, , far] = frames.streak;
   return {
     scale,
-    art: { left, top, width: frames.width * scale, height: frames.height * scale },
+    art: { left, top, width: frames.width * scaleX, height: frames.height * scale, clipPath: SILHOUETTE },
     streak: {
-      left: left + corner[0] * scale,
+      left: left + corner[0] * scaleX,
       top: top + corner[1] * scale,
-      width: (far[0] - corner[0]) * scale,
+      width: (far[0] - corner[0]) * scaleX,
       height: (far[1] - corner[1]) * scale,
     },
     tvs: frames.tvs.map((corners, index) => {
@@ -79,9 +85,9 @@ export function questsWall({ width, height, scale: pixelRatio = 1 }: { width: nu
       const ys = corners.map(([, y]) => y);
       const x0 = Math.min(...xs);
       const y0 = Math.min(...ys);
-      const w = (Math.max(...xs) - x0) * scale;
+      const w = (Math.max(...xs) - x0) * scaleX;
       const h = (Math.max(...ys) - y0) * scale;
-      const points = corners.map(([x, y]): Point => [(x - x0) * scale, (y - y0) * scale]);
+      const points = corners.map(([x, y]): Point => [(x - x0) * scaleX, (y - y0) * scale]);
       const clipPath = `polygon(${points.map(([x, y]) => `${x}px ${y}px`).join(", ")})`;
       // Project about the centre of this glass, never the window's origin.
       const local = points.map(([x, y]): Point => [x - w / 2, y - h / 2]);
@@ -89,9 +95,10 @@ export function questsWall({ width, height, scale: pixelRatio = 1 }: { width: nu
       // pixels per point on low-density displays, without enlarging the art.
       const angled = corners[0][1] !== corners[1][1];
       const draw = angled ? Math.max(scale, 2 / Math.max(1, pixelRatio)) : scale;
-      const box = { width: size.width * draw, height: size.height * draw };
+      // Reflow the words into wider TVs so their letters and coins stay round.
+      const box = { width: size.width * draw * scaleX / scale, height: size.height * draw };
       return {
-        frame: { left: left + x0 * scale, top: top + y0 * scale, width: w, height: h, clipPath },
+        frame: { left: left + x0 * scaleX, top: top + y0 * scale, width: w, height: h, clipPath },
         screen: { ...box, transform: quadTransform(box.width, box.height, local) },
         text: 16 * draw,
       };

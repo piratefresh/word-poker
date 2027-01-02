@@ -9,7 +9,6 @@ import type { QuestsWall } from "../quests-wall";
 
 const ART = {
   wall: require("@/assets/images/ui/v2/quests/wall.webp"),
-  room: require("@/assets/images/ui/v2/quests/room.webp"),
   crown: require("@/assets/images/ui/v2/quests/crown.webp"),
   crownDark: require("@/assets/images/ui/v2/quests/crown-neon-off.webp"),
   wallDark: require("@/assets/images/ui/v2/quests/wall-neon-off.webp"),
@@ -24,7 +23,7 @@ const CROWN = { width: 3 / 2.02, height: 1.8 / 0.82 } as const;
 
 /**
  * The still artwork behind Quests, rendered from the club's Blender kit: the whole TV wall in a large
- * browser window, and elsewhere the room and sign over a plain cabinet. It is decoration: every word
+ * browser window, and elsewhere the sign over a plain cabinet. It is decoration: every word
  * and control is native and sits on top.
  *
  * The camera never moves, so the sign's flicker is a still too: the same view with the neon off, faded
@@ -47,9 +46,10 @@ export function QuestsBackdrop({ width, height, layout, wall }: { width: number;
       style={[StyleSheet.absoluteFill, styles.passive]}
       testID="quests-backdrop"
     >
+      <LinearGradient colors={["#100e2c", "#451b4d", "#190e2b"]} style={StyleSheet.absoluteFill} />
       {wall ? (
-        <>
-          <Image contentFit="fill" source={ART.wall} style={[styles.art, wall.art]} />
+        <View style={[styles.art, wall.art]}>
+          <Image contentFit="fill" source={ART.wall} style={styles.fill} />
           <DarkSign box={signOn(wall.art)} dip={dip} source={ART.wallDark} />
           {/* The still lets the skyline through at the joins. Cover only the two
               hairlines, in the same 2200 × 1100 coordinates as the glass. */}
@@ -58,17 +58,16 @@ export function QuestsBackdrop({ width, height, layout, wall }: { width: number;
               colors={["#38154e", "#1c0a31"]}
               key={x}
               style={[styles.art, {
-                left: wall.art.left + (x - 2) * wall.scale,
-                top: wall.art.top + 220 * wall.scale,
-                width: 4 * wall.scale,
-                height: 632 * wall.scale,
+                left: (x - 2) * wall.art.width / 2200,
+                top: 220 * wall.scale,
+                width: 4 * wall.art.width / 2200,
+                height: 630 * wall.scale,
               }]}
             />
           ))}
-        </>
+        </View>
       ) : (
         <>
-          <Image contentFit="cover" contentPosition="bottom" source={ART.room} style={[styles.art, { left: 0, top: 0, width, height: deck.top }]} />
           <Image contentFit="fill" source={ART.crown} style={[styles.art, crown]} />
           <DarkSign box={crown} dip={dip} source={ART.crownDark} />
           <Image contentFit="fill" source={ART.streak} style={[styles.art, streak]} />
@@ -81,8 +80,8 @@ export function QuestsBackdrop({ width, height, layout, wall }: { width: number;
 
 function signOn(art: Box): Box {
   return {
-    left: art.left + WALL_SIGN.left * art.width,
-    top: art.top + WALL_SIGN.top * art.height,
+    left: WALL_SIGN.left * art.width,
+    top: WALL_SIGN.top * art.height,
     width: WALL_SIGN.width * art.width,
     height: WALL_SIGN.height * art.height,
   };
