@@ -8,7 +8,7 @@
 
 import { Platform } from "react-native";
 
-import { EMAIL_VERIFIED_CALLBACK } from "@/constants/links";
+import { SOCIAL_LOGIN_CALLBACK } from "@/constants/links";
 import { apiBaseURL } from "@/lib/network/api-base-url";
 
 import { authClient } from "./auth-client";
@@ -33,8 +33,8 @@ export const SOCIAL_PROVIDERS = PLATFORM_PROVIDERS.filter((provider) => enabled.
 /** No button on Android, but an account made with Apple on iOS still has to get in: a footer link. */
 export const APPLE_FOOTER_LINK = Platform.OS === "android" && enabled.includes("apple");
 
-/** Home in the app or on this web origin: where a login lands, as a verified email does. */
-const callbackURL = EMAIL_VERIFIED_CALLBACK;
+/** Home in the app or on this web origin: where a login lands. */
+const callbackURL = SOCIAL_LOGIN_CALLBACK;
 
 const errorCallbackURL = `${apiBaseURL}/api/auth-failed${Platform.OS === "web" ? "" : "?native=1"}`;
 

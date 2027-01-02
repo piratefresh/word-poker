@@ -581,7 +581,7 @@ describe("COINS", () => {
 
     await waitFor(() => expect(view.getByTestId("store-verify")).toBeTruthy());
     await press(view, "store-verify-resend");
-    expect(authClient.sendVerificationEmail).toHaveBeenCalledWith({ email: "ada@example.com", callbackURL: "wordpoker://" });
+    expect(authClient.sendVerificationEmail).toHaveBeenCalledWith({ email: "ada@example.com", callbackURL: "http://localhost:8081/api/email-verified" });
     await fireEvent.press(view.getByTestId("store-tab-tiles"));
     await fireEvent.press(view.getByTestId("store-tab-coins"));
     expect(view.getByTestId("store-verify-resend").props.label).toBe("Sent — check your inbox");

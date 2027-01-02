@@ -294,11 +294,11 @@ export function FooterLines({ children }: { children: ReactNode }) {
   return <View style={styles.lines}>{children}</View>;
 }
 
-export function FooterLine({ text, cta, onPress }: { text: string; cta: string; onPress: () => void }) {
+export function FooterLine({ text, cta, onPress, disabled = false }: { text: string; cta: string; onPress: () => void; disabled?: boolean }) {
   return (
     <View style={styles.line}>
       <Text style={styles.lineText}>{text}</Text>
-      <Pressable accessibilityRole="link" onPress={onPress} style={styles.link}>
+      <Pressable accessibilityRole="link" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.link, disabled && styles.keyPending]}>
         <Text style={styles.lineLink}>{cta}</Text>
       </Pressable>
     </View>

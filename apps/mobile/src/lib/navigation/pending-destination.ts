@@ -31,6 +31,8 @@ export type Destination =
   | { readonly pathname: "/hosted"; readonly params: { code: string } | { tableId: string } }
   /** Not from a link: a fresh email sign-up warms up on the word builder, then plays the lesson (STO-1205, STO-1208). */
   | { readonly pathname: "/warm-up" }
+  /** Not from a link either: sign-up's "check your email", or a spent link's way back after signing in. */
+  | { readonly pathname: "/verify-email"; readonly params: { readonly next: "warm-up" } | { readonly error: "expired" } }
   | {
       readonly pathname: "/online/[roomId]";
       readonly params: { readonly roomId: string };

@@ -155,11 +155,11 @@ function AuthScreen({ mode }: { mode: AuthMode }) {
         else setError(authError.message ?? "Something went wrong. Please try again.");
         return;
       }
-      // A brand-new player is dropped into the word builder warm-up and then the lesson, once
-      // (STO-1205, STO-1208): the root layout lands the held destination when the session
+      // A brand-new player is told about the verification mail, then dropped into the word builder
+      // warm-up and the lesson, once (STO-1205, STO-1208): the root layout lands the held destination when the session
       // arrives. A guest turning into an account has already played, and a link that was waiting
       // for this sign-up still wins.
-      if (mode === "sign-up" && !guestId) rememberDestination(takeDestination() ?? { pathname: "/warm-up" });
+      if (mode === "sign-up" && !guestId) rememberDestination(takeDestination() ?? { pathname: "/verify-email", params: { next: "warm-up" } });
       posthog?.capture(mode === "sign-up" ? "account_signed_up" : "account_signed_in", {
         authentication_method: "credentials",
       });

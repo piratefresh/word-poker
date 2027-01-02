@@ -1,12 +1,9 @@
 import { auth } from "@/auth/server/auth";
-import { normalizePasswordResetRequest } from "@/auth/server/auth-request";
+import { isPhone, normalizePasswordResetRequest } from "@/auth/server/auth-request";
 import {
   deepLinkInterstitial,
   webResetPasswordPage,
 } from "@/auth/server/reset-password-web";
-
-/** Phones (and tablets) run the native app; everything else is treated as desktop. */
-const MOBILE_UA = /android|iphone|ipad|ipod|mobile/i;
 
 /** The reset token is the final path segment: `/api/auth/reset-password/<token>`. */
 function tokenFromRequest(request: Request): string | null {
@@ -27,9 +24,7 @@ function tokenFromRequest(request: Request): string | null {
  *   same API endpoint.
  */
 export const GET = async (request: Request): Promise<Response> => {
-  const isMobile = MOBILE_UA.test(request.headers.get("user-agent") ?? "");
-
-  if (isMobile) {
+  if (isPhone(request)) {
     const response = await auth.handler(normalizePasswordResetRequest(request));
     const location = response.headers.get("location");
 

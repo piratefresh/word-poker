@@ -448,11 +448,11 @@ test("prompts an unverified player to verify, and resends the mail", async () =>
 
   await press(view, "home-verify-resend");
 
-  // The link returns to the app on a device (jest-expo runs the iOS platform); the web build
-  // sends it to this origin's root instead.
+  // On a device (jest-expo runs the iOS platform) the link goes by way of the server, which opens
+  // the app; the web build sends it straight to its own screen.
   expect(authClient.sendVerificationEmail).toHaveBeenCalledWith({
     email: "ada@example.com",
-    callbackURL: "wordpoker://",
+    callbackURL: "http://localhost:8081/api/email-verified",
   });
   expect(view.getByText("Sent — check your inbox")).toBeOnTheScreen();
   expect(view.getByTestId("home-verify-resend")).toBeDisabled();
