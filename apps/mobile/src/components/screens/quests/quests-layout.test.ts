@@ -7,7 +7,7 @@ const foot = (box: Box) => box.top + box.height;
 
 test.each([
   [280, 653, 1],
-  [320, 568, 2],
+  [320, 568, 1],
   [390, 844, 2],
   [540, 720, 3],
   [844, 390, 4],
@@ -52,4 +52,11 @@ test("a balance too wide to sit beside the sign drops the sign below it", () => 
   const { sign } = lay(390, 844, { walletWidth: 140 });
   expect(usual.left + usual.width).toBeLessThan(390 - 12 - 90);
   expect(sign.top).toBeGreaterThan(8 + 44);
+});
+
+test("a short phone can fit the sign between the controls without crowding the streak", () => {
+  const { sign, hudTop, streak } = lay(320, 568, { walletWidth: 86 });
+  expect(sign.top).toBeLessThan(hudTop + 44);
+  expect(sign.left + sign.width).toBeLessThanOrEqual(320 - 12 - 86 - 8);
+  expect(streak.top).toBeGreaterThan(hudTop + 44);
 });

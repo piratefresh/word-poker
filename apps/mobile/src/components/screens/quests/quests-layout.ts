@@ -49,7 +49,7 @@ function columnsFor(room: number, { width, height, fontScale }: QuestsLayoutInpu
   if (fits >= 880) return 5;
   if (fits >= 690 && width > height * 0.85) return 4;
   if (fits >= 480) return 3;
-  return fits >= 284 ? 2 : 1;
+  return fits >= 330 ? 2 : 1;
 }
 
 export function questsLayout({ window, insets, walletWidth }: QuestsLayoutInput) {
@@ -61,16 +61,18 @@ export function questsLayout({ window, insets, walletWidth }: QuestsLayoutInput)
 
   // The sign stays centred, so the wider of the two controls decides whether it fits between them.
   const control = Math.max(insets.left + HUD_EDGE + BACK_SIZE, walletWidth > 0 ? insets.right + HUD_EDGE + walletWidth : 0);
-  const stacked = (width - signWidth(width, height, false)) / 2 < control + SIGN_GAP;
-
-  const sign = signWidth(width, height, stacked);
+  // A slightly smaller crown keeps the cabinet in reach on short phones.
+  const room = width - 2 * (control + SIGN_GAP);
+  const stacked = room < 104;
+  const sign = stacked ? signWidth(width, height, true) : Math.min(room, signWidth(width, height, false));
+  const hudTop = insets.top + (stacked ? 8 : short ? 7 : clamp(10, width <= 550 ? width * 0.044 : height * 0.025, 20));
   const above = stacked ? STACKED_SIGN : short ? 5 : clamp(7, height * 0.01, 14);
   const signBox: Box = { left: (width - sign) / 2, top: insets.top + above, width: sign, height: sign * SIGN_RATIO };
 
   const streakWidth = Math.min(short ? 410 : 590, width - 2 * side - (width <= 365 ? 14 : 22));
   const streak: Box = {
     left: (width - streakWidth) / 2,
-    top: signBox.top + signBox.height + (short ? 5 : clamp(6, height * 0.01, 10)),
+    top: Math.max(signBox.top + signBox.height, hudTop + BACK_SIZE) + (short ? 5 : clamp(6, height * 0.01, 10)),
     width: streakWidth,
     height: (short ? 56 : clamp(66, Math.min(height * 0.09, width * 0.18), 88)) * grown,
   };
@@ -88,7 +90,7 @@ export function questsLayout({ window, insets, walletWidth }: QuestsLayoutInput)
     streakText: short || width <= 365 ? 17 : clamp(18, Math.min(height * 0.03, width * 0.052), 26),
     rail,
     deck,
-    hudTop: insets.top + (stacked ? 8 : short ? 7 : clamp(10, width <= 550 ? width * 0.044 : height * 0.025, 20)),
+    hudTop,
     tvs: {
       columns: columnsFor(cabinet - 2 * padding, window),
       gap,

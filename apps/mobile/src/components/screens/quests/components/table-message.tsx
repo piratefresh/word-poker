@@ -6,20 +6,30 @@ import { RESEND_FAILED, useResendVerification } from "@/components/ui/verify-ema
 import { fonts, ledger, opacity } from "@/constants/theme";
 import { webTestID } from "@/lib/ui/web-id";
 
+import type { WallTv } from "../quests-wall";
+
 interface TableMessageProps {
   readonly title: string;
   readonly body?: string;
   readonly testID: string;
+  readonly tv?: WallTv;
   readonly action?: { readonly label: string; readonly onPress: () => void; readonly disabled?: boolean };
 }
 
-/** What the table says when it has no cards to deal. Its button is `${testID}-action`. */
-export function TableMessage({ title, body, testID, action }: TableMessageProps) {
+/** On the wall the painted TV provides its own frame. The cabinet has room for a separate panel. */
+export function TableMessage({ title, body, testID, action, tv }: TableMessageProps) {
+  const text = Math.max(16, tv?.text ?? 16);
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.panel} testID={testID}>
-        <Text style={styles.title}>{title}</Text>
-        {body ? <Text accessibilityLiveRegion="polite" style={styles.body}>{body}</Text> : null}
+    <ScrollView contentContainerStyle={[styles.content, !tv && styles.inset]} style={tv && [styles.glass, tv.frame]}>
+      <View style={[styles.message, !tv && styles.panel, { gap: text / 2 }]} testID={testID}>
+        <Text accessibilityLiveRegion="polite" style={[styles.title, { fontSize: text * (tv ? 1.4 : 1.5), lineHeight: text * 1.75 }]}>
+          {title}
+        </Text>
+        {body ? (
+          <Text accessibilityLiveRegion="polite" style={[styles.body, { fontSize: text, lineHeight: text * 1.375 }]}>
+            {body}
+          </Text>
+        ) : null}
         {action ? (
           <Pressable
             accessibilityRole="button"
@@ -31,7 +41,7 @@ export function TableMessage({ title, body, testID, action }: TableMessageProps)
             testID={`${testID}-action`}
           >
             <LinearGradient colors={ledger.goldButton} style={styles.face}>
-              <Text style={styles.label}>{action.label}</Text>
+              <Text style={[styles.label, { fontSize: text + 1 }]}>{action.label}</Text>
             </LinearGradient>
           </Pressable>
         ) : null}
@@ -44,7 +54,7 @@ export function TableMessage({ title, body, testID, action }: TableMessageProps)
 const SLOW_MS = 8000;
 
 /** The provider keeps a failed read to itself, so a long wait is the only sign of one. */
-export function LoadingMessage({ onRetry }: { onRetry: () => void }) {
+export function LoadingMessage({ onRetry, tv }: { onRetry: () => void; tv?: WallTv }) {
   const [attempt, setAttempt] = useState(0);
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -63,13 +73,14 @@ export function LoadingMessage({ onRetry }: { onRetry: () => void }) {
       body="Check your connection and try again."
       testID="quests-loading"
       title="Your quests are taking a while"
+      tv={tv}
     />
   ) : (
-    <TableMessage testID="quests-loading" title="Checking your quests…" />
+    <TableMessage testID="quests-loading" title="Checking your quests…" tv={tv} />
   );
 }
 
-export function UnverifiedMessage({ email }: { email: string }) {
+export function UnverifiedMessage({ email, tv }: { email: string; tv?: WallTv }) {
   const { resend, resendVerification } = useResendVerification(email);
   return (
     <TableMessage
@@ -81,17 +92,18 @@ export function UnverifiedMessage({ email }: { email: string }) {
       body={resend === "failed" ? RESEND_FAILED : resend === "sent" ? "Check your inbox for the link." : "We sent you a link when you signed up."}
       testID="quests-unverified"
       title="Verify your email to earn coins"
+      tv={tv}
     />
   );
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, alignItems: "center", justifyContent: "center", padding: 14 },
+  glass: { position: "absolute" },
+  content: { flexGrow: 1, alignItems: "center", justifyContent: "center" },
+  inset: { padding: 14 },
+  message: { width: "100%", alignItems: "center", padding: 8 },
   panel: {
-    width: "100%",
     maxWidth: 370,
-    alignItems: "center",
-    gap: 8,
     paddingVertical: 24,
     paddingHorizontal: 20,
     borderRadius: 15,
@@ -100,11 +112,11 @@ const styles = StyleSheet.create({
     backgroundColor: "#211139",
     boxShadow: "0px 8px 16px rgba(4,35,29,0.5)",
   },
-  title: { fontFamily: fonts.arcade, fontSize: 24, lineHeight: 28, textAlign: "center", color: "#fff0d1" },
-  body: { fontFamily: fonts.rubikMedium, fontSize: 16, lineHeight: 22, textAlign: "center", color: "#cdbbe0" },
+  title: { fontFamily: fonts.arcade, textAlign: "center", color: "#fff0d1" },
+  body: { fontFamily: fonts.rubikMedium, textAlign: "center", color: "#e0d2ef" },
   button: { marginTop: 8, borderRadius: 12, boxShadow: `0px 3px 0px ${ledger.goldButtonEdge}` },
   face: { minHeight: 46, justifyContent: "center", paddingHorizontal: 22, paddingVertical: 8, borderRadius: 12 },
-  label: { fontFamily: fonts.arcade, fontSize: 17, letterSpacing: 0.4, textAlign: "center", color: ledger.ink },
+  label: { fontFamily: fonts.arcade, letterSpacing: 0.4, textAlign: "center", color: ledger.ink },
   disabled: { opacity: opacity.muted },
   pressed: { opacity: opacity.pressed },
 });

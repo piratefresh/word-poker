@@ -11,12 +11,12 @@ import { QuestCoin } from "./quest-coin";
 import { SwitchOff } from "./switch-off";
 
 const CHIP = require("@/assets/images/ui/v2/quests/chip.webp");
-/** Browsers can even out a description's lines; on a device they wrap as they fall. */
+/** The web equivalent of Android's balanced line breaking. */
 const BALANCED = (Platform.OS === "web" ? { textWrap: "balance" } : null) as TextStyle | null;
 /** Keeps “5-letter” in one piece there too. */
 const unbroken = (text: string): string => (Platform.OS === "web" ? text.replace(/-(?=\w)/g, "-\u2060") : text);
 /** Away from the screen's light. */
-const DUSK = "#2a1157";
+const DUSK = "#24104d";
 const ASLEEP = ["#3a1d70", "#21103f"] as const;
 
 interface QuestTvProps {
@@ -45,7 +45,7 @@ export function QuestTv({ quest, text, large = false, justPaid = false, style }:
         </SwitchOff>
       ) : null}
       <LinearGradient
-        colors={["rgba(255,255,255,0.13)", "rgba(255,255,255,0.04)", "rgba(255,255,255,0)"]}
+        colors={["rgba(255,255,255,0.1)", "rgba(255,255,255,0.03)", "rgba(255,255,255,0)"]}
         end={{ x: 0.5, y: 0.45 }}
         locations={[0, 0.5, 0.52]}
         start={{ x: 0, y: 0 }}
@@ -64,13 +64,13 @@ function Screen({ quest, text, large }: { quest: QuestTvData; text: number; larg
     <LinearGradient
       colors={done ? ASLEEP : [look.hue, look.hue, DUSK]}
       end={{ x: 0.25, y: 1 }}
-      locations={done ? undefined : [0, 0.22, 0.88]}
+      locations={done ? undefined : [0, 0.1, 0.82]}
       start={{ x: 0, y: 0 }}
-      style={[styles.screen, { padding: text * (large ? 0.9 : 0.62) }]}
+      style={[styles.screen, done && styles.closed, { padding: text * (large ? 0.9 : 0.62) }]}
     >
-      <Picture look={look} size={text * (large ? 2.25 : 1.2)} />
-      <View style={styles.words}>
-        <Text style={[styles.title, { fontSize: titleSize, lineHeight: titleSize * 1.12 }]}>{title}</Text>
+      <Picture look={look} size={text * (large ? 2.25 : done ? 1.45 : 1.2)} />
+      <View style={done ? [styles.receipt, { marginTop: text * 0.7 }] : styles.words}>
+        <Text style={[styles.title, done && styles.center, { fontSize: titleSize, lineHeight: titleSize * 1.12 }]}>{title}</Text>
         {done ? (
           <View style={[styles.paid, { marginTop: text * 0.4 }]}>
             <Image contentFit="contain" source={CHIP} style={{ width: titleSize * 1.4, height: titleSize * 1.4 }} />
@@ -78,7 +78,12 @@ function Screen({ quest, text, large }: { quest: QuestTvData; text: number; larg
           </View>
         ) : (
           <>
-            <Text style={[styles.description, BALANCED, { fontSize: text * (large ? 1.1 : 1), lineHeight: text * (large ? 1.38 : 1.26) }]}>{unbroken(description)}</Text>
+            <Text
+              style={[styles.description, BALANCED, { fontSize: text * (large ? 1.1 : 1), lineHeight: text * (large ? 1.38 : 1.26) }]}
+              textBreakStrategy="balanced"
+            >
+              {unbroken(description)}
+            </Text>
             {counting ? (
               <View style={[styles.track, { height: text * (large ? 0.6 : 0.45), marginTop: text * 0.5 }]}>
                 <LinearGradient
@@ -118,7 +123,7 @@ function Picture({ look: { tiles, figure }, size }: { look: QuestLook; size: num
           </LinearGradient>
         ))
       ) : (
-        <Text allowFontScaling={false} style={[styles.figure, { fontSize: size * 1.3, lineHeight: size * 1.4 }]}>{figure}</Text>
+        <Text allowFontScaling={false} style={[styles.figure, { fontSize: size * 1.3, lineHeight: size * 1.55 }]}>{figure}</Text>
       )}
     </View>
   );
@@ -127,8 +132,11 @@ function Picture({ look: { tiles, figure }, size }: { look: QuestLook; size: num
 const styles = StyleSheet.create({
   tv: { overflow: "hidden", backgroundColor: ASLEEP[1] },
   screen: { flexGrow: 1 },
+  closed: { justifyContent: "center", alignItems: "center" },
+  receipt: { maxWidth: "100%", alignItems: "center" },
+  center: { textAlign: "center" },
   glare: { ...StyleSheet.absoluteFill, pointerEvents: "none" },
-  picture: { flexDirection: "row", alignItems: "center" },
+  picture: { flexDirection: "row", maxWidth: "100%", alignItems: "center" },
   // A seven-letter word narrows its tiles rather than leave a phone's screen.
   tile: { flexShrink: 1, minWidth: 0, alignItems: "center", justifyContent: "center", borderBottomColor: tileMaterial.slab },
   letter: { fontFamily: fonts.arcade, color: tileMaterial.ink },
@@ -143,5 +151,5 @@ const styles = StyleSheet.create({
   pay: { flexDirection: "row", alignItems: "center", gap: 5, marginLeft: "auto" },
   reward: { fontFamily: fonts.arcade, color: "#ffd25c" },
   paid: { flexDirection: "row", alignItems: "center", gap: 7 },
-  paidText: { flexShrink: 1, fontFamily: fonts.arcade, color: "#a4ffd4" },
+  paidText: { flexShrink: 1, fontFamily: fonts.arcade, textAlign: "center", color: "#a4ffd4" },
 });

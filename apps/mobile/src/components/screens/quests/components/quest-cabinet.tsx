@@ -40,7 +40,13 @@ export function QuestCabinet({ quests, layout, justPaid = [] }: QuestCabinetProp
             <View key={row[0].id} style={[styles.row, { columnGap: gap }]}>
               {row.map((quest) => (
                 <View key={quest.id} style={[styles.frame, { width: large ? room : tvWidth }]}>
-                  <QuestTv justPaid={justPaid.includes(quest.id)} large={large} quest={quest} style={[styles.glass, { minHeight: text * (large ? 11.4 : 10) }]} text={text} />
+                  <QuestTv
+                    justPaid={justPaid.includes(quest.id)}
+                    large={large}
+                    quest={quest}
+                    style={[styles.glass, { minHeight: text * (large ? 11.4 : quest.done || columns === 1 ? 8.5 : 10) }]}
+                    text={text}
+                  />
                 </View>
               ))}
             </View>

@@ -63,18 +63,21 @@ export function QuestsScreen(): ReactElement {
   const current = eligible && state ? state.streak.current : null;
 
   function screens(): ReactElement {
+    // Use the largest straight-on glass for a message instead of covering the frame joins.
+    const tv = wall?.tvs[1];
     if (!user) {
       return (
         <TableMessage
           action={{ label: "Sign in", onPress: () => router.push("/sign-in") }}
-          body="Your quests and streak are saved to your account."
+          body="Save your quests and streak."
           testID="quests-signed-out"
           title="Sign in to earn coins"
+          tv={tv}
         />
       );
     }
-    if (!eligible) return <UnverifiedMessage email={user.email} />;
-    if (!state) return <LoadingMessage onRetry={refresh} />;
+    if (!eligible) return <UnverifiedMessage email={user.email} tv={tv} />;
+    if (!state) return <LoadingMessage onRetry={refresh} tv={tv} />;
     const quests = dealQuests(QUEST_CATALOG, state.quests);
     return wall ? <QuestWall justPaid={lastCompletions} quests={quests} wall={wall} /> : <QuestCabinet justPaid={lastCompletions} layout={layout.tvs} quests={quests} />;
   }
@@ -106,7 +109,7 @@ export function QuestsScreen(): ReactElement {
             testID="quest-wallet"
           >
             <QuestCoin size={18} />
-            <Text maxFontSizeMultiplier={HEADER_TEXT_SCALE} numberOfLines={1} style={styles.coins}>
+            <Text adjustsFontSizeToFit maxFontSizeMultiplier={HEADER_TEXT_SCALE} numberOfLines={1} style={styles.coins}>
               {coins === null ? "—" : formatCoins(coins)}
             </Text>
           </View>
@@ -134,6 +137,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
     pointerEvents: "box-none",
   },
   back: {
@@ -148,6 +152,7 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: opacity.pressed },
   wallet: {
+    flexShrink: 1,
     minHeight: 36,
     flexDirection: "row",
     alignItems: "center",
@@ -159,7 +164,7 @@ const styles = StyleSheet.create({
     borderColor: ledger.goldEdge,
     backgroundColor: "#1a1030",
   },
-  coins: { fontFamily: fonts.arcade, fontSize: 16, color: "#ffd25c", fontVariant: ["tabular-nums"] },
+  coins: { flexShrink: 1, fontFamily: fonts.arcade, fontSize: 16, color: "#ffd25c", fontVariant: ["tabular-nums"] },
   sign: { position: "absolute", pointerEvents: "none" },
   over: { ...StyleSheet.absoluteFill, pointerEvents: "box-none" },
   deck: { position: "absolute", overflow: "hidden" },

@@ -29,7 +29,7 @@ export function StreakBar({ box, current, text, inline = false }: StreakBarProps
   const small = Math.max(12, text * 0.64);
 
   const title = (
-    <Text maxFontSizeMultiplier={HEADER_TEXT_SCALE} numberOfLines={1} style={[styles.title, { fontSize: text }]}>
+    <Text adjustsFontSizeToFit maxFontSizeMultiplier={HEADER_TEXT_SCALE} numberOfLines={1} style={[styles.title, { fontSize: text }]}>
       {current === null ? "Daily streak" : streak > 0 ? `${formatCoins(streak)}-day streak` : "Start a streak"}
     </Text>
   );
@@ -64,11 +64,12 @@ export function StreakBar({ box, current, text, inline = false }: StreakBarProps
               testID={`quest-streak-pip-${index + 1}`}
             >
               <Text
+                adjustsFontSizeToFit
                 maxFontSizeMultiplier={HEADER_TEXT_SCALE}
                 numberOfLines={1}
                 style={[styles.reward, { fontSize: small, lineHeight: small * 1.78 }, lit ? styles.lit : current !== null && index === next && styles.upNext]}
               >
-                {`+${coins}`}
+                {box.width < 320 ? coins : `+${coins}`}
               </Text>
             </View>
           );

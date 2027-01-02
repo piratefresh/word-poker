@@ -42,8 +42,8 @@ export interface QuestLook {
 
 export const QUEST_LOOKS: Readonly<Record<QuestId, QuestLook>> = {
   "win-word-2": { tiles: "HI", hue: "#c0303f" },
-  "win-word-3": { tiles: "ACE", hue: "#c95a10" },
-  "win-word-4": { tiles: "DEAL", hue: "#a87a08" },
+  "win-word-3": { tiles: "ACE", hue: "#b74b0d" },
+  "win-word-4": { tiles: "DEAL", hue: "#906207" },
   "win-word-5": { tiles: "RIVER", hue: "#2f8a2a" },
   "win-word-6": { tiles: "JOKERS", hue: "#07805a" },
   "win-word-7": { tiles: "SHUFFLE", hue: "#0b78ab" },
@@ -54,6 +54,6 @@ export const QUEST_LOOKS: Readonly<Record<QuestId, QuestLook>> = {
   "tile-draw": { tiles: "A", hue: "#0c7f78" },
   "wild-power-win": { figure: "WILD", hue: "#9440d6" },
   "hands-25": { figure: "25", hue: "#4d5fe0" },
-  "wins-10": { figure: "10", hue: "#c95a10" },
+  "wins-10": { figure: "10", hue: "#b74b0d" },
   "win-streak-3": { figure: "x3", hue: "#d61f55" },
 };
