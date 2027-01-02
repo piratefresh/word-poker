@@ -155,6 +155,9 @@ export {
 } from "./xp";
 export type { LevelStanding } from "./xp";
 export {
+  VIP_BET_CAP,
+  VIP_COINS_PER_BET_POINT,
+  VIP_SESSION_BONUS_EVERY,
   VIP_DAILY_PLAY_CAP,
   VIP_MATCH_MIN_HANDS,
   VIP_MATCH_POINTS,
