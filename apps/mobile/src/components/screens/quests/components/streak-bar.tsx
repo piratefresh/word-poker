@@ -47,8 +47,9 @@ export function StreakBar({ box, current, text, inline = false }: StreakBarProps
       testID="quest-streak"
     >
       {inline ? title : <View style={styles.head}>{title}{reward}</View>}
-      <View style={[styles.week, inline && styles.grow]}>
+      <View accessibilityLabel="Streak rewards" role="list" style={[styles.week, inline && styles.grow]}>
         <LinearGradient
+          aria-hidden
           colors={["#ffdc72", "#f8ad31"]}
           style={[styles.fill, { width: `${(claimed / length) * 100}%` }]}
           testID="quest-streak-fill"
@@ -60,11 +61,13 @@ export function StreakBar({ box, current, text, inline = false }: StreakBarProps
               accessibilityLabel={`Day ${index + 1}, ${coins} coins${lit ? ", claimed" : ""}`}
               accessible
               key={index}
+              role="listitem"
               style={[styles.day, index > 0 && styles.divider]}
               testID={`quest-streak-pip-${index + 1}`}
             >
               <Text
                 adjustsFontSizeToFit
+                aria-hidden
                 maxFontSizeMultiplier={HEADER_TEXT_SCALE}
                 numberOfLines={1}
                 style={[styles.reward, { fontSize: small, lineHeight: small * 1.78 }, lit ? styles.lit : current !== null && index === next && styles.upNext]}

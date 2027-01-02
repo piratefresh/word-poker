@@ -37,7 +37,14 @@ export function QuestTv({ quest, text, large = false, justPaid = false, style }:
     ? `${title}, done, ${formatCoins(reward)} coins paid`
     : `${title}. ${description} ${goal > 1 ? `${progress} of ${goal}` : "Once"}, pays ${formatCoins(reward)} coins`;
   return (
-    <View accessibilityLabel={label} accessible id={webTestID(`quest-row-${id}`)} style={[styles.tv, style]} testID={`quest-row-${id}`}>
+    <View
+      accessibilityLabel={label}
+      accessible
+      id={webTestID(`quest-row-${id}`)}
+      role="listitem"
+      style={[styles.tv, style]}
+      testID={`quest-row-${id}`}
+    >
       <Screen large={large} quest={quest} text={text} />
       {done ? (
         <SwitchOff id={id} play={justPaid}>
@@ -62,6 +69,7 @@ function Screen({ quest, text, large }: { quest: QuestTvData; text: number; larg
   const titleSize = text * (large ? 1.8 : 1.2);
   return (
     <LinearGradient
+      aria-hidden
       colors={done ? ASLEEP : [look.hue, look.hue, DUSK]}
       end={{ x: 0.25, y: 1 }}
       locations={done ? undefined : [0, 0.1, 0.82]}

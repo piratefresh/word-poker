@@ -95,7 +95,7 @@ export function QuestsScreen(): ReactElement {
           style={({ pressed }) => [styles.back, pressed && styles.pressed]}
           testID="quests-back"
         >
-          <Svg fill="none" height={24} viewBox="0 0 24 24" width={24}>
+          <Svg aria-hidden fill="none" height={24} viewBox="0 0 24 24" width={24}>
             <Path d="m15 5-7 7 7 7" stroke="#fff0d1" strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} />
           </Svg>
         </Pressable>
@@ -105,11 +105,12 @@ export function QuestsScreen(): ReactElement {
             accessible
             id={webTestID("quest-wallet")}
             onLayout={({ nativeEvent }) => setWalletWidth(Math.ceil(nativeEvent.layout.width))}
+            role="group"
             style={styles.wallet}
             testID="quest-wallet"
           >
             <QuestCoin size={18} />
-            <Text adjustsFontSizeToFit maxFontSizeMultiplier={HEADER_TEXT_SCALE} numberOfLines={1} style={styles.coins}>
+            <Text adjustsFontSizeToFit aria-hidden maxFontSizeMultiplier={HEADER_TEXT_SCALE} numberOfLines={1} style={styles.coins}>
               {coins === null ? "—" : formatCoins(coins)}
             </Text>
           </View>
@@ -147,6 +148,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: BACK_SIZE / 2,
     borderWidth: 2,
+    outlineColor: "#fff0d1",
+    outlineOffset: 3,
     borderColor: ledger.goldEdge,
     backgroundColor: "#1a1030",
   },

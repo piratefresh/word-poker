@@ -120,35 +120,39 @@ test("one wall of TVs: in-progress quests, then untouched, then paid, each in ca
   ]);
 
   await render(<QuestsScreen />);
-  expect(within(screen.getByTestId("quest-wallet")).getByText("5,250")).toBeTruthy();
+  expect(screen.getByTestId("quest-wallet")).toHaveAccessibleName("5,250 coins");
 
   const order = dealt();
   const moved = ["hands-25", "wins-10", "win-word-2", "win-word-4"];
   const untouched = QUEST_CATALOG.map((quest) => quest.id).filter((id) => !moved.includes(id));
   expect(order).toEqual(["hands-25", "wins-10", ...untouched, "win-word-2", "win-word-4"]);
 
-  const counting = within(screen.getByTestId("quest-row-hands-25"));
-  expect(counting.getByText("Night out")).toBeTruthy();
-  expect(counting.getByText("Play 25 hands.")).toBeTruthy();
-  expect(counting.getByText("17/25")).toBeTruthy();
-  expect(counting.getByText("+100")).toBeTruthy();
-  expect(within(screen.getByTestId("quest-row-win-word-3")).getByText("Once")).toBeTruthy();
+  const list = within(screen.getByTestId("quest-table"));
+  expect(list.getAllByRole("listitem").map((row) => row.props.testID)).toEqual(order.map((id) => `quest-row-${id}`));
+  const counting = list.getByRole("listitem", { name: "Night out. Play 25 hands. 17 of 25, pays 100 coins" });
+  // The visible text is grouped under one spoken label, including the units.
+  const visual = { includeHiddenElements: true };
+  expect(within(counting).getByText("Night out", visual)).toBeTruthy();
+  expect(within(counting).getByText("Play 25 hands.", visual)).toBeTruthy();
+  expect(within(counting).getByText("17/25", visual)).toBeTruthy();
+  expect(within(counting).getByText("+100", visual)).toBeTruthy();
+  expect(within(screen.getByTestId("quest-row-win-word-3")).getByText("Once", visual)).toBeTruthy();
 
   const paid = within(screen.getByTestId("quest-row-win-word-2"));
-  expect(paid.getByText("Short and sweet")).toBeTruthy();
-  expect(paid.getByText("Paid +100")).toBeTruthy();
-  expect(paid.queryByText("Win a showdown with a 2-letter word.")).toBeNull();
+  expect(paid.getByText("Short and sweet", visual)).toBeTruthy();
+  expect(paid.getByText("Paid +100", visual)).toBeTruthy();
+  expect(paid.queryByText("Win a showdown with a 2-letter word.", visual)).toBeNull();
 });
 
 test("a new player has every quest untouched; an all-paid one keeps every TV", async () => {
   mockQuestsValue = quests(0);
   const view = await render(<QuestsScreen />);
   expect(dealt()).toEqual(QUEST_CATALOG.map((quest) => quest.id));
-  expect(screen.queryByText(/^Paid/)).toBeNull();
+  expect(screen.queryByText(/^Paid/, { includeHiddenElements: true })).toBeNull();
 
   mockQuestsValue = quests(7, QUEST_CATALOG.map(({ id, goal }) => ({ id, progress: goal, done: true })));
   await view.rerender(<QuestsScreen />);
-  expect(screen.getAllByText(/^Paid/)).toHaveLength(QUEST_CATALOG.length);
+  expect(screen.getAllByText(/^Paid/, { includeHiddenElements: true })).toHaveLength(QUEST_CATALOG.length);
 });
 
 test("a quest the last hand completed switches its TV off once", async () => {

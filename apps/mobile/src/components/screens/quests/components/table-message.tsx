@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   },
   title: { fontFamily: fonts.arcade, textAlign: "center", color: "#fff0d1" },
   body: { fontFamily: fonts.rubikMedium, textAlign: "center", color: "#e0d2ef" },
-  button: { marginTop: 8, borderRadius: 12, boxShadow: `0px 3px 0px ${ledger.goldButtonEdge}` },
+  button: { marginTop: 8, borderRadius: 12, outlineColor: "#fff0d1", outlineOffset: 4, boxShadow: `0px 3px 0px ${ledger.goldButtonEdge}` },
   face: { minHeight: 46, justifyContent: "center", paddingHorizontal: 22, paddingVertical: 8, borderRadius: 12 },
   label: { fontFamily: fonts.arcade, letterSpacing: 0.4, textAlign: "center", color: ledger.ink },
   disabled: { opacity: opacity.muted },

@@ -28,6 +28,7 @@ export function QuestCabinet({ quests, layout, justPaid = [] }: QuestCabinetProp
     <ScrollView
       accessibilityLabel="Quest TVs"
       contentContainerStyle={styles.content}
+      role="list"
       style={styles.scroll}
       // The TVs aren't controls, so the cabinet itself takes the keyboard's focus to scroll.
       tabIndex={0}
@@ -58,7 +59,7 @@ export function QuestCabinet({ quests, layout, justPaid = [] }: QuestCabinetProp
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
+  scroll: { flex: 1, outlineColor: "#fff0d1", outlineOffset: -3 },
   content: { flexGrow: 1, alignItems: "center" },
   row: { flexGrow: 1, flexDirection: "row", justifyContent: "center" },
   /** The model's gold frame: lit along the top, and a lip lit along the bottom. */

@@ -8,7 +8,7 @@ import { QuestTv } from "./quest-tv";
 /** The quests on the painted wall's screens, in reading order: the large row, then the two below. */
 export function QuestWall({ quests, wall, justPaid = [] }: { quests: readonly QuestTvData[]; wall: QuestsWall; justPaid?: readonly QuestId[] }) {
   return (
-    <View style={styles.wall} testID="quest-wall">
+    <View accessibilityLabel="Quest TVs" role="list" style={styles.wall} testID="quest-wall">
       {quests.map((quest, index) => {
         const { frame, screen, text } = wall.tvs[index];
         return (
