@@ -2,8 +2,7 @@ import type { QuestId } from "@wordpoker/contracts";
 import { ScrollView, StyleSheet, View } from "react-native";
 
 import type { QuestTvData } from "../quest-tvs";
-import { BULB_STRIP, type QuestsLayout } from "../quests-layout";
-import { BulbStrip } from "./bulb-strip";
+import type { QuestsLayout } from "../quests-layout";
 import { QuestTv } from "./quest-tv";
 import { TableMessage } from "./table-message";
 
@@ -35,9 +34,6 @@ export function QuestCabinet({ quests, layout, justPaid = [] }: QuestCabinetProp
       testID="quest-table"
     >
       <View style={{ width, minHeight: layout.minHeight(rows.length), paddingVertical: gap, paddingHorizontal: padding, rowGap: gap }}>
-        {(["left", "right"] as const).map((edge) => (
-          <BulbStrip key={edge} style={[styles.bulbs, { [edge]: padding - BULB_STRIP - 6 }]} />
-        ))}
         {rows.map((row, index) => {
           const large = index < lead;
           return (
@@ -58,7 +54,6 @@ export function QuestCabinet({ quests, layout, justPaid = [] }: QuestCabinetProp
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { flexGrow: 1, alignItems: "center" },
-  bulbs: { position: "absolute", top: 0, bottom: 0 },
   row: { flexGrow: 1, flexDirection: "row", justifyContent: "center" },
   /** The model's gold frame: lit along the top, and a lip lit along the bottom. */
   frame: {

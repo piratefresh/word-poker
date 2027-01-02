@@ -1,6 +1,6 @@
-"""Quests TV wall: the curved wall of TVs, the wide billboard, and their phone versions.
-python art/club-scenes/quests_wall.py -- <output directory> [samples] wall|board|wall-phone|wall-list|board-phone|board-list
-One unit is 100 CSS px at y = 0, so the page can lay live text over every screen.
+"""Quests TV wall: the whole wall for large windows, and the room and sign that stand over the cabinet.
+blender -b --factory-startup --python-exit-code 1 -P art/club-scenes/quests_wall.py -- <output directory> [samples] wall|room|crown
+One unit is 100 points at y = 0. Each scene also writes <name>-quads.json: its screens' corners in those points.
 """
 import sys
 from pathlib import Path
@@ -21,18 +21,12 @@ def screen(name, x, z, w, h, t=0.055):
             face("frames", [(u, -0.13 - 0.005 * k, v) for u, v in q], col, True)
     QUADS[name] = [here((x + a * w / 2, -0.02, z + b * h)) for a, b in ((-1, 1), (1, 1), (1, 0), (-1, 0))]
 
-def bulb(x, y, z, k, r=0.05):
-    """Every third bulb shares a layer, so the page can dim one set at a time and the light runs."""
-    c = V((x, y - 0.06, z + r))
-    for e, col, d in ((r * 1.25, "ff9a3a", 0), (r, "ffcf5a", 0.004), (r * 0.6, "fff4c4", 0.008)):
-        face("bulbs_%d" % (k % 3), [c + V((e * cos(TAU * i / 12), -d, e * sin(TAU * i / 12))) for i in range(12)], col, True)
-    glow("bulbs_%d_glow" % (k % 3), (x, y - 0.07, z + r), 0.17, 0.17, "ff9a2a", 0.34, n=8)
-
 def column(x, z0, z1, y=-0.05, w=0.2):
+    """A wing's outer edge: a dark pillar with a gold inlay and a cap at each end."""
     slab("set", (x, y + 0.14, (z0 + z1) / 2), (w, 0.34, z1 - z0), "6a1838", 0.03)
-    n = round((z1 - z0) / 0.27)
-    for k in range(n):
-        bulb(x, y - 0.06, z0 + 0.1 + k * (z1 - z0 - 0.2) / (n - 1) - 0.05, k)
+    box("frames", (x, y - 0.04, (z0 + z1) / 2), (0.05, 0.02, z1 - z0 - 0.5), "e0943c", raw=True)
+    for z in (z0 + 0.06, z1 - 0.02):
+        slab("set", (x, y + 0.12, z), (w + 0.08, 0.44, 0.12), COPPER, 0.02)
 
 def star(x, y, z, r):
     for i in range(4):
@@ -141,8 +135,7 @@ def wall():
                 column(sx + s * (W / 2 + 0.1), 0.05, top + 0.28)
                 slab("set", (sx, 0.12, top + 0.14), (W, 0.5, 0.28), RED, 0.04)
                 slab("set", (sx, 0.1, top + 0.3), (W + 0.1, 0.58, 0.06), COPPER, 0.02)
-                for k in range(13):
-                    bulb(sx + (k - 6) * 0.3, -0.18, top + 0.09, k)
+                box("frames", (sx, -0.14, top + 0.14), (W - 0.5, 0.02, 0.045), "e0943c", raw=True)
             slab("set", (sx, 0.05, 0.1), (W + 0.05, 0.8, 0.2), COPPER, 0.03)
     crown(5.7, top + 0.02, 0.98, 0.72)
     plaque(9.6, 0.2, 0.54, -0.9)
@@ -159,115 +152,11 @@ def room_only():
 
 def crown_only():
     crown(1.86, 0, 0.72, 0.4, deco=False, y=0.1)
-    for k in range(7):
-        bulb((k - 3) * 0.28, -0.32, 0.0, k, 0.035)
     front(60, 1, 3)
     view(300, 180, 0.36)
     return ("7a5fd0", 0.95), 1.5
 
-def bulbs_only():
-    """One bulb of the cabinet's side strip, to repeat down the page."""
-    face("strip", [(-0.1, 0.1, -0.5), (0.1, 0.1, -0.5), (0.1, 0.1, 0.5), (-0.1, 0.1, 0.5)], "4c1434", True)
-    for k in range(-2, 3):
-        bulb(0, 0, k * 0.27 - 0.05, 0)
-    box("set", (0, 0.3, 0), (0.01, 0.01, 0.01), DARK)
-    view(20, 27, 0)
-    return ("7a5fd0", 0.95), 1.5
-
-def arc(R, half, z0, z1, n, zfront=-0.05):
-    """The wide curved screen. Its two ends come towards the player."""
-    pt = lambda a, z: V((R * sin(a), zfront - R * (1 - cos(a)), z))
-    As = [-half + 2 * half * i / n for i in range(n + 1)]
-    f = 0.09
-    for a, b in zip(As, As[1:]):
-        face("screen", [pt(a, z0), pt(b, z0), pt(b, z1), pt(a, z1)], ["1c1240", "1c1240", "33205e", "33205e"], True)
-        for lo, hi, col, d in ((z0 - f, z0, "f3b452", 0.12), (z1, z1 + f, COPPER, 0.12), (z0 - 0.34, z0 - f, "6a1838", 0.07), (z1 + f, z1 + 0.34, "6a1838", 0.07), (z0 - 0.4, z0 - 0.34, COPPER, 0.14), (z1 + 0.34, z1 + 0.4, COPPER, 0.14)):
-            o = V((0, -d, 0)); back = V((0, 0.3, 0))
-            A, B, C, E = pt(a, lo), pt(b, lo), pt(b, hi), pt(a, hi)
-            face("set", [A + o, B + o, C + o, E + o], col, jitter=0.01)
-            face("set", [E + o, C + o, C + back, E + back], col, jitter=0.01)
-            face("set", [A + back, B + back, B + o, A + o], col, jitter=0.01)
-        face("set", [pt(b, z0 - 0.4) + V((0, 0.3, 0)), pt(a, z0 - 0.4) + V((0, 0.3, 0)), pt(a, z1 + 0.4) + V((0, 0.3, 0)), pt(b, z1 + 0.4) + V((0, 0.3, 0))], CABINET)
-    for s in (-1, 1):
-        p = pt(s * half, 0)
-        slab("set", (p.x + s * 0.05, p.y, (z0 + z1) / 2), (0.14, 0.36, z1 - z0 + 0.84), COPPER, 0.03)
-    k, m = 0, round(2 * half * R / 0.3)
-    for i in range(m):
-        a = -half + 2 * half * (i + 0.5) / m
-        for z in (z0 - 0.215, z1 + 0.215):
-            p = pt(a, z)
-            bulb(p.x, p.y - 0.11, z - 0.05, i)
-    QUADS["board"] = [pt(a, z1) for a in As] + [pt(a, z0) for a in As[::-1]]
-
-def board():
-    room(lamps=(-6.9, 6.9), lz=7.9)
-    arc(15, 0.445, 3.92, 6.72, 28)
-    slab("set", (0, 0.5, 1.9), (13.1, 0.5, 3.8), CABINET, 0.04)
-    crown(5.7, 7.08, 0.92, 0.66)
-    plaque(10.4, 2.98, 0.5, -0.3)
-    for r, n, z in ((0, 8, 1.72), (1, 7, 0.42)):
-        for k in range(n):
-            with at(0, 0.24):
-                screen("tv_%d" % (r * 8 + k), (k - (n - 1) / 2) * 1.63, z, 1.48, 1.12)
-    slab("set", (0, 0.2, 0.1), (13.2, 1.0, 0.2), COPPER, 0.03)
-    for s in (-1, 1):
-        column(s * 6.62, 0.2, 2.98, y=0.16)
-        with at(s * 6.95, -0.9):
-            plant("set", 11, 1.15, tint="1f9a84")
-        lamp("POINT", (s * 5, -3, 6.5), 90, "c070ff", 0.5)
-    ropes(3.4)
-    front(330)
-    view(1440, 900, 3.6)
-    return ("6a4fc0", 0.62), 1.35
-
-def wall_phone():
-    room(w=12, lamps=(-1.62, 1.62), lz=8.75, high=11)
-    with at(0, 0, 8.3):
-        crown(1.86, 0.84, 0.72, 0.4, deco=False, y=0.1)
-        for k in range(7):
-            bulb((k - 3) * 0.28, -0.32, 0.86, k, 0.035)
-        plaque(3.72, 0.02, 0.72, -0.1)
-    front(60, 9, 3)
-    view(390, 168, 9.1)
-    return ("7a5fd0", 0.95), 1.5
-
-def listing(rows, first):
-    """A tall cabinet that scrolls with its TVs: an optional large screen, then pairs."""
-    def run():
-        z, W = 0.0, 3.9
-        H = (first + 0.17 if first else 0) + sum(h + 0.17 for h in rows) + 0.2
-        grid("set", (-W / 2 - 0.2, 0.06, -H - 0.3), (W + 0.4, 0, 0), (0, 0, H + 0.6), 8, round(H / 0.5), CABINET)
-        z = -0.13
-        if first:
-            z -= first
-            screen("t_0", 0, z, 3.42, first)
-            z -= 0.17
-        i = 1 if first else 0
-        for h in rows:
-            z -= h
-            for x in (-0.875, 0.875):
-                screen("t_%d" % i, x, z, 1.67, h)
-                i += 1
-            z -= 0.17
-        for s in (-1, 1):
-            column(s * 1.86, -H - 0.1, 0.1, y=-0.05, w=0.17)
-        for k in range(max(2, round(H / 2.2))):
-            lamp("AREA", (0, -5, -1 - k * 2.2), 85, "ffd0c8", 2.5, aim=(0, 0, -1.3 - k * 2.2))
-        view(390, round(H * 100), -H / 2, 40)
-        return ("6a4fc0", 0.62), 1.35
-    return run
-
-def board_phone():
-    room(w=12, lamps=(-1.62, 1.62), lz=8.7, high=11)
-    arc(3.6, 0.49, 6.3, 8.44, 20)
-    with at(0, 0, 4.9):
-        crown(1.86, 4.0, 0.72, 0.4, deco=False, y=-0.02)
-        plaque(3.72, 0.2, 0.72, -0.16)
-    front(150, 7.5, 3)
-    view(390, 460, 7.32, 14)
-    return ("7a5fd0", 0.9), 1.45
-
-SCENES = {"wall": wall, "room": room_only, "crown": crown_only, "bulbs": bulbs_only, "board": board, "wall-phone": wall_phone, "wall-list": listing([1.92] * 7, 2.06), "board-phone": board_phone, "board-list": listing([1.02] * 8, 0)}
+SCENES = {"wall": wall, "room": room_only, "crown": crown_only}
 ambient, exposure = SCENES[NAME]()
 W, H, zc, D = VIEW
 px = lambda p: [round(W / 2 + p.x * D / (p.y + D) * 100, 2), round(H / 2 - (p.z - zc) * D / (p.y + D) * 100, 2)]

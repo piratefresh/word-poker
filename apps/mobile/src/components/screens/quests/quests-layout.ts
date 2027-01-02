@@ -32,8 +32,6 @@ const SIGN_GAP = 8;
 /** The sign's top when it has to hang below the controls instead of between them. */
 const STACKED_SIGN = 54;
 const MAX_CABINET = 1760;
-/** The strip of marquee bulbs down each side of the cabinet. */
-export const BULB_STRIP = 20;
 const ROW_HEIGHT = 264;
 
 const clamp = (least: number, value: number, most: number): number => Math.min(most, Math.max(least, value));
@@ -51,7 +49,7 @@ function columnsFor(room: number, { width, height, fontScale }: QuestsLayoutInpu
   if (fits >= 880) return 5;
   if (fits >= 690 && width > height * 0.85) return 4;
   if (fits >= 480) return 3;
-  return fits >= 250 ? 2 : 1;
+  return fits >= 284 ? 2 : 1;
 }
 
 export function questsLayout({ window, insets, walletWidth }: QuestsLayoutInput) {
@@ -82,7 +80,7 @@ export function questsLayout({ window, insets, walletWidth }: QuestsLayoutInput)
 
   const gap = clamp(10, width * 0.0115, 18);
   const cabinet = Math.min(width, MAX_CABINET);
-  const padding = side + BULB_STRIP + clamp(6, width * 0.008, 12);
+  const padding = side + clamp(12, width * 0.018, 26);
 
   return {
     sign: signBox,

@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 
-import { useBulbLights, useNeonDip, type BulbLights } from "../hooks/use-show-lights";
+import { useNeonDip } from "../hooks/use-neon-dip";
 import type { Box, QuestsLayout } from "../quests-layout";
 import type { QuestsWall } from "../quests-wall";
 
@@ -15,12 +15,6 @@ const ART = {
   streak: require("@/assets/images/ui/v2/quests/streak.webp"),
 } as const;
 
-/** The wall with one set of bulbs switched off, each drawn over the still in turn. */
-const BULBS_DARK = [
-  require("@/assets/images/ui/v2/quests/wall-bulbs-0.webp"),
-  require("@/assets/images/ui/v2/quests/wall-bulbs-1.webp"),
-  require("@/assets/images/ui/v2/quests/wall-bulbs-2.webp"),
-] as const;
 /** Where the wall's dark sign was cropped from, as shares of the still. */
 const WALL_SIGN = { left: 800 / 2200, top: 60 / 1100, width: 600 / 2200, height: 240 / 1100 } as const;
 
@@ -32,8 +26,8 @@ const CROWN = { width: 3 / 2.02, height: 1.8 / 0.82 } as const;
  * browser window, and elsewhere the room and sign over a plain cabinet. It is decoration: every word
  * and control is native and sits on top.
  *
- * The camera never moves, so the lights are stills too: the same view with some of them switched off,
- * faded in and out over the lit one.
+ * The camera never moves, so the sign's flicker is a still too: the same view with the neon off, faded
+ * in and out over the lit one.
  */
 export function QuestsBackdrop({ width, height, layout, wall }: { width: number; height: number; layout: QuestsLayout; wall?: QuestsWall }) {
   const { sign, streak, deck } = layout;
@@ -43,7 +37,6 @@ export function QuestsBackdrop({ width, height, layout, wall }: { width: number;
     width: sign.width * CROWN.width,
     height: sign.height * CROWN.height,
   };
-  const lights = useBulbLights();
   const dip = useNeonDip();
   return (
     <View
@@ -56,9 +49,6 @@ export function QuestsBackdrop({ width, height, layout, wall }: { width: number;
       {wall ? (
         <>
           <Image contentFit="fill" source={ART.wall} style={[styles.art, wall.art]} />
-          {BULBS_DARK.map((source, set) => (
-            <DarkBulbs box={wall.art} key={set} lights={lights} set={set} source={source} />
-          ))}
           <DarkSign box={signOn(wall.art)} dip={dip} source={ART.wallDark} />
         </>
       ) : (
@@ -81,15 +71,6 @@ function signOn(art: Box): Box {
     width: WALL_SIGN.width * art.width,
     height: WALL_SIGN.height * art.height,
   };
-}
-
-function DarkBulbs({ lights, set, source, box }: { lights: BulbLights; set: number; source: number; box: Box }) {
-  const shown = useAnimatedStyle(() => ({ opacity: lights.set.value === set ? lights.dim.value : 0 }));
-  return (
-    <Animated.View style={[styles.art, box, shown]}>
-      <Image contentFit="fill" source={source} style={styles.fill} />
-    </Animated.View>
-  );
 }
 
 function DarkSign({ dip, source, box }: { dip: SharedValue<number>; source: number; box: Box }) {
