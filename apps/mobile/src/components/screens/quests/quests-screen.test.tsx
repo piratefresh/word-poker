@@ -175,7 +175,7 @@ test("a new player has every quest untouched; an all-paid one keeps every TV", a
   expect(screen.getAllByText(/^Paid/, { includeHiddenElements: true })).toHaveLength(QUEST_CATALOG.length);
 });
 
-test("a quest the last hand completed switches its TV off once", async () => {
+test("a paid TV waits for its row to enter the cabinet, then switches off once for that award", async () => {
   const paid = { ...quests(2, [{ id: "pot-500", progress: 1, done: true }]), lastCompletions: ["pot-500"] };
   mockQuestsValue = paid;
   mockStill = true;
@@ -189,13 +189,24 @@ test("a quest the last hand completed switches its TV off once", async () => {
     const view = await render(<QuestsScreen />);
     // A screen reader hears the paid quest from the start.
     expect(screen.getByLabelText("Pot snatcher, done, 200 coins paid")).toBeTruthy();
+    const table = screen.getByTestId("quest-table");
+    await fireEvent(table, "layout", { nativeEvent: { layout: { height: 600 } } });
+    await fireEvent(screen.getByTestId("quest-row-pot-500"), "layout", { nativeEvent: { layout: { y: 1000, height: 160 } } });
+    await act(async () => jest.advanceTimersByTime(2000));
     expect(screen.getByTestId("quest-switch-off-pot-500", { includeHiddenElements: true })).toBeTruthy();
+    await fireEvent.scroll(table, { nativeEvent: { contentOffset: { y: 600 } } });
     await act(async () => jest.advanceTimersByTime(2000));
     expect(screen.queryByTestId("quest-switch-off-pot-500", { includeHiddenElements: true })).toBeNull();
 
     await view.unmount();
-    await render(<QuestsScreen />);
+    const again = await render(<QuestsScreen />);
     expect(screen.queryByTestId("quest-switch-off-pot-500", { includeHiddenElements: true })).toBeNull();
+    await again.unmount();
+
+    useSession.mockReturnValue({ data: { user: { ...VERIFIED.data.user, id: "user_2" } } });
+    mockQuestsValue = { ...paid, lastCompletions: ["pot-500"] };
+    await render(<QuestsScreen />);
+    expect(screen.getByTestId("quest-switch-off-pot-500", { includeHiddenElements: true })).toBeTruthy();
   } finally {
     jest.useRealTimers();
   }

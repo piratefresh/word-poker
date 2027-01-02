@@ -1,3 +1,4 @@
+import type { QuestId } from "@wordpoker/contracts";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Platform, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
@@ -25,13 +26,13 @@ interface QuestTvProps {
   readonly text: number;
   /** One of the large TVs the quests in progress get. */
   readonly large?: boolean;
-  /** Its last hand completed it: the open quest shows first, then its screen switches off. */
-  readonly justPaid?: boolean;
+  readonly justPaid: readonly QuestId[];
+  readonly inView?: boolean;
   readonly style?: StyleProp<ViewStyle>;
 }
 
 /** What one TV shows: an open quest, or a paid one with its screen dimmed. */
-export function QuestTv({ quest, text, large = false, justPaid = false, style }: QuestTvProps) {
+export function QuestTv({ quest, text, large = false, justPaid, inView = true, style }: QuestTvProps) {
   const { id, title, description, goal, reward, progress, done } = quest;
   const label = done
     ? `${title}, done, ${formatCoins(reward)} coins paid`
@@ -47,8 +48,8 @@ export function QuestTv({ quest, text, large = false, justPaid = false, style }:
     >
       <Screen large={large} quest={quest} text={text} />
       {done ? (
-        <SwitchOff id={id} play={justPaid}>
-          <Screen large={large} quest={{ ...quest, done: false, progress: goal }} text={text} />
+        <SwitchOff id={id} inView={inView} justPaid={justPaid}>
+          <Screen large={large} lit quest={quest} text={text} />
         </SwitchOff>
       ) : null}
       <LinearGradient
@@ -62,17 +63,18 @@ export function QuestTv({ quest, text, large = false, justPaid = false, style }:
   );
 }
 
-function Screen({ quest, text, large }: { quest: QuestTvData; text: number; large: boolean }) {
+function Screen({ quest, text, large, lit = false }: { quest: QuestTvData; text: number; large: boolean; lit?: boolean }) {
   const { id, title, description, goal, reward, progress, done } = quest;
   const look = QUEST_LOOKS[id];
   const counting = goal > 1;
+  const asleep = done && !lit;
   const titleSize = text * (large ? 1.8 : 1.2);
   return (
     <LinearGradient
       aria-hidden
-      colors={done ? ASLEEP : [look.hue, look.hue, DUSK]}
+      colors={asleep ? ASLEEP : [look.hue, look.hue, DUSK]}
       end={{ x: 0.25, y: 1 }}
-      locations={done ? undefined : [0, 0.1, 0.82]}
+      locations={asleep ? undefined : [0, 0.1, 0.82]}
       start={{ x: 0, y: 0 }}
       style={[styles.screen, done && styles.closed, { padding: text * (large ? 0.9 : 0.62) }]}
     >

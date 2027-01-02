@@ -14,7 +14,7 @@ export function QuestWall({ quests, wall, justPaid = [] }: { quests: readonly Qu
         return (
           <View key={quest.id} style={[styles.frame, frame]}>
             <QuestTv
-              justPaid={justPaid.includes(quest.id)}
+              justPaid={justPaid}
               large={index < WALL_LARGE}
               quest={quest}
               style={[styles.tv, screen]}

@@ -1,38 +1,54 @@
 import type { QuestId } from "@wordpoker/contracts";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 
 import { useReduceMotion } from "@/components/hud/use-reduce-motion";
 
 /** Time to recognise the quest before its TV goes. */
 const HOLD_MS = 900;
 const OFF_MS = 560;
-/** A quest pays once, so its TV switches off once, however often the screen is opened. */
-const played = new Set<QuestId>();
+// Each claim supplies its own immutable completion array. Remember playback
+// across screen visits only while the provider holds that particular award.
+const played = new WeakMap<readonly QuestId[], Set<QuestId>>();
+
+interface SwitchOffProps {
+  readonly id: QuestId;
+  readonly justPaid: readonly QuestId[];
+  readonly inView: boolean;
+  readonly children: ReactNode;
+}
 
 /**
- * The open quest's picture over its paid one, for a quest that has just paid: it holds for a moment,
- * then collapses to a bright line and a dot like an old TV. The paid screen is beneath it all along.
- *
- * `play` counts only as the TV turns paid: the quest's state can arrive before the claim that paid it,
- * and a TV already seen as paid must not light up again.
+ * Only the transition to paid counts. A late claim must not light up an
+ * already dim TV. Only a new award needs a motion listener or animation.
  */
-export function SwitchOff({ id, play, children }: { id: QuestId; play: boolean; children: ReactNode }) {
+export function SwitchOff(props: SwitchOffProps): ReactElement | null {
+  const { id, justPaid } = props;
+  const [award] = useState(() => justPaid.includes(id) && !played.get(justPaid)?.has(id) ? justPaid : null);
+  return award ? <LitScreen {...props} justPaid={award} /> : null;
+}
+
+/** Hold the receipt in colour, then collapse it to a line and a dot over the dim one. */
+function LitScreen({ id, justPaid, inView, children }: SwitchOffProps) {
   const still = useReduceMotion();
-  const [over, setOver] = useState(() => !play || played.has(id));
+  const [over, setOver] = useState(still);
   const off = useSharedValue(0);
-  const running = !over && !still;
+  const running = inView && !over && !still;
+  if (still && !over) setOver(true);
 
   useEffect(() => {
     if (!running) return;
+    const seen = played.get(justPaid) ?? new Set<QuestId>();
+    seen.add(id);
+    played.set(justPaid, seen);
     off.value = withDelay(HOLD_MS, withTiming(1, { duration: OFF_MS, easing: Easing.in(Easing.quad) }));
-    const timer = setTimeout(() => {
-      played.add(id);
-      setOver(true);
-    }, HOLD_MS + OFF_MS);
-    return () => clearTimeout(timer);
-  }, [id, off, running]);
+    const timer = setTimeout(() => setOver(true), HOLD_MS + OFF_MS);
+    return () => {
+      clearTimeout(timer);
+      cancelAnimation(off);
+    };
+  }, [id, justPaid, off, running]);
 
   const picture = useAnimatedStyle(() => ({
     transform: [
@@ -42,7 +58,7 @@ export function SwitchOff({ id, play, children }: { id: QuestId; play: boolean; 
   }));
   const flash = useAnimatedStyle(() => ({ opacity: Math.min(0.9, off.value * 1.5) }));
 
-  if (!running) return null;
+  if (over || still) return null;
   return (
     <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.cover} testID={`quest-switch-off-${id}`}>
       <Animated.View style={[styles.fill, picture]}>
