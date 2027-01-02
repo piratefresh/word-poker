@@ -8,6 +8,7 @@ import { webTestID } from "@/lib/ui/web-id";
 
 import { QUEST_LOOKS, type QuestLook, type QuestTvData } from "../quest-tvs";
 import { QuestCoin } from "./quest-coin";
+import { SwitchOff } from "./switch-off";
 
 const CHIP = require("@/assets/images/ui/v2/quests/chip.webp");
 /** Browsers can even out a description's lines; on a device they wrap as they fall. */
@@ -24,57 +25,25 @@ interface QuestTvProps {
   readonly text: number;
   /** One of the large TVs the quests in progress get. */
   readonly large?: boolean;
+  /** Its last hand completed it: the open quest shows first, then its screen switches off. */
+  readonly justPaid?: boolean;
   readonly style?: StyleProp<ViewStyle>;
 }
 
 /** What one TV shows: an open quest, or a paid one with its screen dimmed. */
-export function QuestTv({ quest, text, large = false, style }: QuestTvProps) {
+export function QuestTv({ quest, text, large = false, justPaid = false, style }: QuestTvProps) {
   const { id, title, description, goal, reward, progress, done } = quest;
-  const look = QUEST_LOOKS[id];
-  const counting = goal > 1;
-  const titleSize = text * (large ? 1.8 : 1.2);
   const label = done
     ? `${title}, done, ${formatCoins(reward)} coins paid`
-    : `${title}. ${description} ${counting ? `${progress} of ${goal}` : "Once"}, pays ${formatCoins(reward)} coins`;
+    : `${title}. ${description} ${goal > 1 ? `${progress} of ${goal}` : "Once"}, pays ${formatCoins(reward)} coins`;
   return (
     <View accessibilityLabel={label} accessible id={webTestID(`quest-row-${id}`)} style={[styles.tv, style]} testID={`quest-row-${id}`}>
-      <LinearGradient
-        colors={done ? ASLEEP : [look.hue, look.hue, DUSK]}
-        end={{ x: 0.25, y: 1 }}
-        locations={done ? undefined : [0, 0.22, 0.88]}
-        start={{ x: 0, y: 0 }}
-        style={[styles.screen, { padding: text * (large ? 0.9 : 0.62) }]}
-      >
-        <Picture look={look} size={text * (large ? 2.25 : 1.2)} />
-        <View style={styles.words}>
-          <Text style={[styles.title, { fontSize: titleSize, lineHeight: titleSize * 1.12 }]}>{title}</Text>
-          {done ? (
-            <View style={[styles.paid, { marginTop: text * 0.4 }]}>
-              <Image contentFit="contain" source={CHIP} style={{ width: titleSize * 1.4, height: titleSize * 1.4 }} />
-              <Text style={[styles.paidText, { fontSize: titleSize * 1.1 }]}>{`Paid +${formatCoins(reward)}`}</Text>
-            </View>
-          ) : (
-            <>
-              <Text style={[styles.description, BALANCED, { fontSize: text * (large ? 1.1 : 1), lineHeight: text * (large ? 1.38 : 1.26) }]}>{unbroken(description)}</Text>
-              {counting ? (
-                <View style={[styles.track, { height: text * (large ? 0.6 : 0.45), marginTop: text * 0.5 }]}>
-                  <LinearGradient
-                    colors={["#ffdc72", "#f8ad31"]}
-                    style={[styles.progress, { width: `${Math.min(100, Math.max(0, (progress / goal) * 100))}%` }]}
-                  />
-                </View>
-              ) : null}
-              <View style={[styles.foot, { marginTop: text * 0.35 }]}>
-                <Text style={[styles.count, { fontSize: text * (large ? 1.1 : 1) }]}>{counting ? `${progress}/${goal}` : "Once"}</Text>
-                <View style={styles.pay}>
-                  <QuestCoin size={text * 1.25} />
-                  <Text style={[styles.reward, { fontSize: text * (large ? 1.5 : 1.2) }]}>{`+${formatCoins(reward)}`}</Text>
-                </View>
-              </View>
-            </>
-          )}
-        </View>
-      </LinearGradient>
+      <Screen large={large} quest={quest} text={text} />
+      {done && justPaid ? (
+        <SwitchOff id={id}>
+          <Screen large={large} quest={{ ...quest, done: false, progress: goal }} text={text} />
+        </SwitchOff>
+      ) : null}
       <LinearGradient
         colors={["rgba(255,255,255,0.13)", "rgba(255,255,255,0.04)", "rgba(255,255,255,0)"]}
         end={{ x: 0.5, y: 0.45 }}
@@ -83,6 +52,52 @@ export function QuestTv({ quest, text, large = false, style }: QuestTvProps) {
         style={styles.glare}
       />
     </View>
+  );
+}
+
+function Screen({ quest, text, large }: { quest: QuestTvData; text: number; large: boolean }) {
+  const { id, title, description, goal, reward, progress, done } = quest;
+  const look = QUEST_LOOKS[id];
+  const counting = goal > 1;
+  const titleSize = text * (large ? 1.8 : 1.2);
+  return (
+    <LinearGradient
+      colors={done ? ASLEEP : [look.hue, look.hue, DUSK]}
+      end={{ x: 0.25, y: 1 }}
+      locations={done ? undefined : [0, 0.22, 0.88]}
+      start={{ x: 0, y: 0 }}
+      style={[styles.screen, { padding: text * (large ? 0.9 : 0.62) }]}
+    >
+      <Picture look={look} size={text * (large ? 2.25 : 1.2)} />
+      <View style={styles.words}>
+        <Text style={[styles.title, { fontSize: titleSize, lineHeight: titleSize * 1.12 }]}>{title}</Text>
+        {done ? (
+          <View style={[styles.paid, { marginTop: text * 0.4 }]}>
+            <Image contentFit="contain" source={CHIP} style={{ width: titleSize * 1.4, height: titleSize * 1.4 }} />
+            <Text style={[styles.paidText, { fontSize: titleSize * 1.1 }]}>{`Paid +${formatCoins(reward)}`}</Text>
+          </View>
+        ) : (
+          <>
+            <Text style={[styles.description, BALANCED, { fontSize: text * (large ? 1.1 : 1), lineHeight: text * (large ? 1.38 : 1.26) }]}>{unbroken(description)}</Text>
+            {counting ? (
+              <View style={[styles.track, { height: text * (large ? 0.6 : 0.45), marginTop: text * 0.5 }]}>
+                <LinearGradient
+                  colors={["#ffdc72", "#f8ad31"]}
+                  style={[styles.progress, { width: `${Math.min(100, Math.max(0, (progress / goal) * 100))}%` }]}
+                />
+              </View>
+            ) : null}
+            <View style={[styles.foot, { marginTop: text * 0.35 }]}>
+              <Text style={[styles.count, { fontSize: text * (large ? 1.1 : 1) }]}>{counting ? `${progress}/${goal}` : "Once"}</Text>
+              <View style={styles.pay}>
+                <QuestCoin size={text * 1.25} />
+                <Text style={[styles.reward, { fontSize: text * (large ? 1.5 : 1.2) }]}>{`+${formatCoins(reward)}`}</Text>
+              </View>
+            </View>
+          </>
+        )}
+      </View>
+    </LinearGradient>
   );
 }
 

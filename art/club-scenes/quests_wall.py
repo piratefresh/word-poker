@@ -22,10 +22,11 @@ def screen(name, x, z, w, h, t=0.055):
     QUADS[name] = [here((x + a * w / 2, -0.02, z + b * h)) for a, b in ((-1, 1), (1, 1), (1, 0), (-1, 0))]
 
 def bulb(x, y, z, k, r=0.05):
+    """Every third bulb shares a layer, so the page can dim one set at a time and the light runs."""
     c = V((x, y - 0.06, z + r))
     for e, col, d in ((r * 1.25, "ff9a3a", 0), (r, "ffcf5a", 0.004), (r * 0.6, "fff4c4", 0.008)):
-        face("bulbs_%d" % (k % 2), [c + V((e * cos(TAU * i / 12), -d, e * sin(TAU * i / 12))) for i in range(12)], col, True)
-    glow("bulb_glow", (x, y - 0.07, z + r), 0.17, 0.17, "ff9a2a", 0.34, n=8)
+        face("bulbs_%d" % (k % 3), [c + V((e * cos(TAU * i / 12), -d, e * sin(TAU * i / 12))) for i in range(12)], col, True)
+    glow("bulbs_%d_glow" % (k % 3), (x, y - 0.07, z + r), 0.17, 0.17, "ff9a2a", 0.34, n=8)
 
 def column(x, z0, z1, y=-0.05, w=0.2):
     slab("set", (x, y + 0.14, (z0 + z1) / 2), (w, 0.34, z1 - z0), "6a1838", 0.03)
@@ -89,7 +90,7 @@ def room(w=22, lamps=(-6.2, 6.2), high=9.5, lz=6.6):
         with at(lx, 1.6, lz):
             tube("set", (0, 0, 0.3), (0, 0, 5), 0.02, col=DARK)
             loft("set", [ring((0, 0, d), r, None, 10) for d, r in ((-0.12, 0.52), (0.12, 0.38), (0.3, 0.12))], "c2506a", caps=(False, True))
-            loft("bulbs_0", [ring((0, 0, d), r, None, 10) for d, r in ((-0.16, 0.2), (-0.11, 0.48))], "ffe9a0", raw=True)
+            loft("lamps", [ring((0, 0, d), r, None, 10) for d, r in ((-0.16, 0.2), (-0.11, 0.48))], "ffe9a0", raw=True)
             glow("lamp_glow", (0, -0.6, -0.15), 1.5, 1.3, "ff9a3a", 0.4)
             lamp("POINT", (0, -0.3, -0.5), 55, "ffb060", 0.3)
 

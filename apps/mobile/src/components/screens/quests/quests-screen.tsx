@@ -6,8 +6,9 @@
  * everywhere else the TVs hang in a tall cabinet that scrolls (`quests-layout.ts`). In-progress quests
  * come first, then untouched ones, then the paid ones with their screens dimmed. `useQuests()` already
  * holds the state — this screen only draws it, and pulls a fresh read on mount so a day's streak
- * credit from an earlier launch is not stuck showing yesterday's. The artwork is a still: every word
- * and control is native.
+ * credit from an earlier launch is not stuck showing yesterday's. The artwork is a still whose
+ * lights move (`use-show-lights.ts`), and a quest the last hand completed switches its TV off once.
+ * Every word and control is native.
  */
 
 import { isAccountEligible } from "@wordpoker/contracts";
@@ -43,7 +44,7 @@ export function QuestsScreen(): ReactElement {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const { data: session } = authClient.useSession();
-  const { coins, state, refresh } = useQuests();
+  const { coins, state, refresh, lastCompletions } = useQuests();
   const [walletWidth, setWalletWidth] = useState(0);
 
   // One pull on the way in: the provider's own read ran at launch, and a day may have turned
@@ -75,7 +76,7 @@ export function QuestsScreen(): ReactElement {
     if (!eligible) return <UnverifiedMessage email={user.email} />;
     if (!state) return <LoadingMessage onRetry={refresh} />;
     const quests = dealQuests(QUEST_CATALOG, state.quests);
-    return wall ? <QuestWall quests={quests} wall={wall} /> : <QuestCabinet layout={layout.tvs} quests={quests} />;
+    return wall ? <QuestWall justPaid={lastCompletions} quests={quests} wall={wall} /> : <QuestCabinet justPaid={lastCompletions} layout={layout.tvs} quests={quests} />;
   }
 
   return (

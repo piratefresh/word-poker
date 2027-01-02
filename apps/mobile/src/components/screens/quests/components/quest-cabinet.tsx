@@ -1,15 +1,20 @@
-import { Image, ScrollView, StyleSheet, View } from "react-native";
+import type { QuestId } from "@wordpoker/contracts";
+import { ScrollView, StyleSheet, View } from "react-native";
 
 import type { QuestTvData } from "../quest-tvs";
 import { BULB_STRIP, type QuestsLayout } from "../quests-layout";
+import { BulbStrip } from "./bulb-strip";
 import { QuestTv } from "./quest-tv";
 import { TableMessage } from "./table-message";
 
-/** One bulb of the strip, rendered from the wall's own model. React Native's Image can repeat it. */
-const BULBS = require("@/assets/images/ui/v2/quests/bulbs.png");
+interface QuestCabinetProps {
+  readonly quests: readonly QuestTvData[];
+  readonly layout: QuestsLayout["tvs"];
+  readonly justPaid?: readonly QuestId[];
+}
 
 /** Every quest in one tall cabinet of TVs, in rows so the reading order is the order on screen. */
-export function QuestCabinet({ quests, layout }: { quests: readonly QuestTvData[]; layout: QuestsLayout["tvs"] }) {
+export function QuestCabinet({ quests, layout, justPaid = [] }: QuestCabinetProps) {
   if (quests.length === 0) return <TableMessage testID="quests-empty" title="No quests available" />;
 
   const { columns, gap, padding, text, width } = layout;
@@ -31,7 +36,7 @@ export function QuestCabinet({ quests, layout }: { quests: readonly QuestTvData[
     >
       <View style={{ width, minHeight: layout.minHeight(rows.length), paddingVertical: gap, paddingHorizontal: padding, rowGap: gap }}>
         {(["left", "right"] as const).map((edge) => (
-          <Image key={edge} resizeMode="repeat" source={BULBS} style={[styles.bulbs, { [edge]: padding - BULB_STRIP - 6 }]} />
+          <BulbStrip key={edge} style={[styles.bulbs, { [edge]: padding - BULB_STRIP - 6 }]} />
         ))}
         {rows.map((row, index) => {
           const large = index < lead;
@@ -39,7 +44,7 @@ export function QuestCabinet({ quests, layout }: { quests: readonly QuestTvData[
             <View key={row[0].id} style={[styles.row, { columnGap: gap }]}>
               {row.map((quest) => (
                 <View key={quest.id} style={[styles.frame, { width: large ? room : tvWidth }]}>
-                  <QuestTv large={large} quest={quest} style={[styles.glass, { minHeight: text * (large ? 11.4 : 10) }]} text={text} />
+                  <QuestTv justPaid={justPaid.includes(quest.id)} large={large} quest={quest} style={[styles.glass, { minHeight: text * (large ? 11.4 : 10) }]} text={text} />
                 </View>
               ))}
             </View>
@@ -53,7 +58,7 @@ export function QuestCabinet({ quests, layout }: { quests: readonly QuestTvData[
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { flexGrow: 1, alignItems: "center" },
-  bulbs: { position: "absolute", top: 0, bottom: 0, width: BULB_STRIP, height: "100%" },
+  bulbs: { position: "absolute", top: 0, bottom: 0 },
   row: { flexGrow: 1, flexDirection: "row", justifyContent: "center" },
   /** The model's gold frame: lit along the top, and a lip lit along the bottom. */
   frame: {

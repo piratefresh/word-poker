@@ -33,7 +33,7 @@ const SIGN_GAP = 8;
 const STACKED_SIGN = 54;
 const MAX_CABINET = 1760;
 /** The strip of marquee bulbs down each side of the cabinet. */
-export const BULB_STRIP = 18;
+export const BULB_STRIP = 20;
 const ROW_HEIGHT = 264;
 
 const clamp = (least: number, value: number, most: number): number => Math.min(most, Math.max(least, value));

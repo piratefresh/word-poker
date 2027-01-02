@@ -19,15 +19,18 @@ import { questsWall } from "./quests-wall";
 jest.mock("expo-router", () => ({
   router: { back: jest.fn(), canGoBack: jest.fn(() => true), push: jest.fn(), replace: jest.fn() },
 }));
+jest.mock("@/motion", () => ({ useLoopsEnabled: () => true }));
+let mockStill = false;
+jest.mock("@/components/hud/use-reduce-motion", () => ({ useReduceMotion: () => mockStill }));
 jest.mock("@/auth/client/auth-client", () => ({
   authClient: { useSession: jest.fn(), sendVerificationEmail: jest.fn() },
 }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
 const mockRefresh = jest.fn();
-let mockQuestsValue: { coins: number | null; state: unknown } = { coins: null, state: null };
+let mockQuestsValue: { coins: number | null; state: unknown; lastCompletions?: readonly string[] } = { coins: null, state: null };
 jest.mock("@/lib/quests/quests-provider", () => ({
-  useQuests: () => ({ ...mockQuestsValue, refresh: mockRefresh }),
+  useQuests: () => ({ lastCompletions: [], ...mockQuestsValue, refresh: mockRefresh }),
 }));
 
 const { router } = jest.requireMock("expo-router");
@@ -44,6 +47,7 @@ const claimed = () => screen.getAllByTestId(/^quest-streak-pip-/).filter((day) =
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockStill = false;
   router.canGoBack.mockReturnValue(true);
   useSession.mockReturnValue(VERIFIED);
   mockQuestsValue = { coins: null, state: null };
@@ -145,6 +149,32 @@ test("a new player has every quest untouched; an all-paid one keeps every TV", a
   mockQuestsValue = quests(7, QUEST_CATALOG.map(({ id, goal }) => ({ id, progress: goal, done: true })));
   await view.rerender(<QuestsScreen />);
   expect(screen.getAllByText(/^Paid/)).toHaveLength(QUEST_CATALOG.length);
+});
+
+test("a quest the last hand completed switches its TV off once", async () => {
+  const paid = { ...quests(2, [{ id: "pot-500", progress: 1, done: true }]), lastCompletions: ["pot-500"] };
+  mockQuestsValue = paid;
+  mockStill = true;
+  const still = await render(<QuestsScreen />);
+  expect(screen.queryByTestId("quest-switch-off-pot-500", { includeHiddenElements: true })).toBeNull();
+  await still.unmount();
+
+  mockStill = false;
+  jest.useFakeTimers();
+  try {
+    const view = await render(<QuestsScreen />);
+    // A screen reader hears the paid quest from the start.
+    expect(screen.getByLabelText("Pot snatcher, done, 200 coins paid")).toBeTruthy();
+    expect(screen.getByTestId("quest-switch-off-pot-500", { includeHiddenElements: true })).toBeTruthy();
+    await act(async () => jest.advanceTimersByTime(2000));
+    expect(screen.queryByTestId("quest-switch-off-pot-500", { includeHiddenElements: true })).toBeNull();
+
+    await view.unmount();
+    await render(<QuestsScreen />);
+    expect(screen.queryByTestId("quest-switch-off-pot-500", { includeHiddenElements: true })).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test("an empty catalog says so", async () => {
