@@ -182,6 +182,7 @@ export function Field({ label, labelEnd, error, hint, secret = false, start, end
               : { ios: "eye", android: "visibility", web: "visibility" }
           }
           size={20}
+          style={look?.tone === "paper" ? styles.paperEye : undefined}
           tintColor={look?.eye ?? paper.body}
         />
       </InputGroupButton>
@@ -352,6 +353,8 @@ const styles = StyleSheet.create({
   field: {
     gap: 6,
   },
+  // Android and web draw the eye as a font glyph. Let it grow with the player's text size.
+  paperEye: { width: "auto", height: "auto", minWidth: 20, minHeight: 20 },
   fieldLabelRow: {
     alignItems: "center",
     flexDirection: "row",

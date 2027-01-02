@@ -15,7 +15,7 @@ import {
   type UniversalTextStyle,
 } from "@expo/ui";
 import { WELCOME_GRANT } from "@wordpoker/contracts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { authClient } from "@/auth/client/auth-client";
 import { EMAIL_VERIFIED_CALLBACK } from "@/constants/links";
@@ -31,10 +31,16 @@ import { formatCoins } from "@/lib/ui/format";
 import { fullWidth } from "@/lib/ui/full-width";
 
 /** The resend button's state, shared by the card and Home's one-line notice. */
-export function useResendVerification(email: string) {
+export function useResendVerification(email: string, retryAfterMs?: number) {
   const [resend, setResend] = useState<"idle" | "sending" | "sent" | "failed">(
     "idle",
   );
+
+  useEffect(() => {
+    if (!retryAfterMs || resend !== "sent") return;
+    const timer = setTimeout(() => setResend("idle"), retryAfterMs);
+    return () => clearTimeout(timer);
+  }, [resend, retryAfterMs]);
 
   const resendVerification = async () => {
     setResend("sending");
@@ -44,10 +50,10 @@ export function useResendVerification(email: string) {
         callbackURL: EMAIL_VERIFIED_CALLBACK,
       });
       setResend(error ? "failed" : "sent");
-      return !error;
+      if (error) return error.status === 429 ? VERIFICATION_LIMIT : RESEND_FAILED;
     } catch {
       setResend("failed");
-      return false;
+      return VERIFICATION_OFFLINE;
     }
   };
 
@@ -56,6 +62,8 @@ export function useResendVerification(email: string) {
 
 export const VERIFY_PROMPT = `Verify your email to claim ${formatCoins(WELCOME_GRANT)} coins`;
 export const RESEND_FAILED = "The email could not be sent. Try again.";
+export const VERIFICATION_LIMIT = "Too many requests. Wait a minute and try again.";
+export const VERIFICATION_OFFLINE = "You're offline. Check your connection and try again.";
 
 export function VerifyEmailCard({
   email,

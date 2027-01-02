@@ -2,7 +2,7 @@ import { Image, type ImageSource } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import type { ComponentProps, ReactNode } from "react";
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { KeyboardAwareScrollView, useKeyboardState } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -19,7 +19,7 @@ const STILLS = {
   stop: [require("@/assets/images/ui/v2/auth/stop-phone.webp"), require("@/assets/images/ui/v2/auth/stop-wide.webp")],
 };
 
-const art = { pointerEvents: "none", importantForAccessibility: "no-hide-descendants" } as const;
+const art = { "aria-hidden": true, pointerEvents: "none", importantForAccessibility: "no-hide-descendants" } as const;
 
 type Action = Omit<ComponentProps<typeof GoldButton>, "variant">;
 
@@ -45,6 +45,18 @@ export function IdCheck({ pose, title, line, children, action, footer, error, st
   const handHeight = handWidth * 440 / 390;
   const grip = card === "check" && width < 360 ? 46 : 60;
   const hand = { width: handWidth, height: handHeight, bottom: grip - handHeight, right: handRight };
+  // Keep the form centred as the keyboard opens. The code card sits against the keypad instead.
+  const centerInWindow = sideways && (keyboard === 0 || card !== "check");
+  // Some landscape keyboards leave barely two rows. Reserve the first for the
+  // active field and use the remaining space for the next tap.
+  const bottomOffset = sideways ? Math.min(52, Math.max(32, visible - safe.top - 78)) : card === "check" ? 86 : 94;
+  const heading = (
+    <>
+      <Text accessibilityRole="header" accessibilityLiveRegion="polite"
+        style={[styles.title, !wide && styles.center, { fontSize: titleSize, lineHeight: titleSize + 6 }]}>{title}</Text>
+      <Text style={[styles.line, !wide && styles.center, { fontSize: lineSize, lineHeight: lineSize + 6 }]}>{line}</Text>
+    </>
+  );
   const footerLink = footer && (
     <Pressable accessibilityRole="link" onPress={footer.onPress} style={({ pressed }) => [styles.footer, pressed && styles.pressed]}>
       <Text style={styles.footerLabel}>{footer.label}</Text>
@@ -54,7 +66,7 @@ export function IdCheck({ pose, title, line, children, action, footer, error, st
   return (
     <View style={styles.canvas} testID="id-check">
       <StatusBar style="light" />
-      <View {...art} aria-hidden style={StyleSheet.absoluteFill}>
+      <View {...art} style={StyleSheet.absoluteFill}>
         <Image source={STILLS[pose][wide ? 1 : 0]} contentFit="cover" contentPosition={wide || (compact && width < 360) ? "center" : { top: "20%" }}
           style={StyleSheet.absoluteFill} testID={`bouncer-${pose}`} />
         {wide && !sideways ? (
@@ -68,28 +80,36 @@ export function IdCheck({ pose, title, line, children, action, footer, error, st
           </>
         )}
       </View>
+      {sideways && (
+        <ScrollView
+          style={{ position: "absolute", left: 0, width: left, height: visible, zIndex: 1 }}
+          contentContainerStyle={{ minHeight: height, paddingTop: top, paddingLeft: safe.left + 16, paddingRight: 14, paddingBottom: bottom }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {heading}
+          {footerLink}
+        </ScrollView>
+      )}
       <KeyboardAwareScrollView
-        bottomOffset={card === "check" ? 86 : 94}
+        bottomOffset={bottomOffset}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
         style={{ maxHeight: height }}
       >
-        <View style={[styles.page, { minHeight: visible, paddingBottom: sideways ? 0 : bottom }, sideways && styles.beside]}>
-          <View style={sideways
-            ? { alignSelf: "stretch", width: left, paddingTop: top, paddingLeft: safe.left + 16, paddingRight: 14, paddingBottom: bottom }
-            : { paddingTop: top, minHeight: Math.max(0, cardTop), paddingBottom: 18, marginLeft: wide ? left : safe.left + 12,
-                marginRight: wide ? safe.right + 20 : safe.right + 12 }}>
-            <Text accessibilityRole="header" accessibilityLiveRegion="polite"
-              style={[styles.title, !wide && styles.center, { fontSize: titleSize, lineHeight: titleSize + 6 }]}>{title}</Text>
-            <Text style={[styles.line, !wide && styles.center, { fontSize: lineSize, lineHeight: lineSize + 6 }]}>{line}</Text>
-            {sideways && footerLink}
-          </View>
-          <View style={{ marginLeft: sideways ? 0 : left, width: column, marginVertical: sideways ? 14 : 0 }}>
-            <Image {...art} aria-hidden source={require("@/assets/images/ui/v2/auth/hand-back.webp")} style={[styles.hand, hand]} />
+        <View style={[styles.page, { minHeight: centerInWindow ? height : visible, paddingBottom: sideways ? 0 : bottom }, sideways && styles.beside]}>
+          {!sideways && (
+            <View style={{ paddingTop: top, minHeight: Math.max(0, cardTop), paddingBottom: 18,
+              marginLeft: wide ? left : safe.left + 12, marginRight: wide ? safe.right + 20 : safe.right + 12 }}>
+              {heading}
+            </View>
+          )}
+          <View style={{ marginLeft: left, width: column, marginVertical: centerInWindow ? 14 : 0 }}>
+            <Image {...art} source={require("@/assets/images/ui/v2/auth/hand-back.webp")} style={[styles.hand, hand]} />
             <LinearGradient colors={paper.gradient} testID="player-id"
               style={[styles.card, { minHeight: cardHeight, paddingBottom: action && !stamp ? 42 : 0 }]}>
-              <View aria-hidden style={styles.band}>
+              <View {...art} style={styles.band}>
                 <Text style={styles.brand}>WORD POKER</Text>
                 <Text style={styles.brand}>PLAYER ID</Text>
               </View>
@@ -104,7 +124,10 @@ export function IdCheck({ pose, title, line, children, action, footer, error, st
                 )}
               </View>
             </LinearGradient>
-            <Image {...art} aria-hidden source={require("@/assets/images/ui/v2/auth/hand-thumb.webp")} style={[styles.hand, hand]} />
+            {/* Android needs pointerEvents on the enclosing View so the clear pixels over the links don't eat taps. */}
+            <View {...art} style={[styles.hand, hand]}>
+              <Image source={require("@/assets/images/ui/v2/auth/hand-thumb.webp")} style={StyleSheet.absoluteFill} />
+            </View>
           </View>
           {!sideways && footerLink && <View style={[styles.foot, { marginLeft: left, paddingTop: compact ? 6 : 16 }]}>{footerLink}</View>}
         </View>
@@ -145,9 +168,9 @@ export function IdHolder({ photo, children }: { photo?: ImageSource; children: R
   return (
     <View style={styles.holder}>
       {photo ? (
-        <Image {...art} aria-hidden source={photo} style={styles.photo} testID="id-photo" />
+        <Image {...art} source={photo} style={styles.photo} testID="id-photo" />
       ) : (
-        <View {...art} aria-hidden style={styles.blank} testID="blank-photo">
+        <View {...art} style={styles.blank} testID="blank-photo">
           <View style={styles.head}><Text allowFontScaling={false} style={styles.question}>?</Text></View>
           <View style={styles.shoulders} />
         </View>
@@ -166,7 +189,7 @@ const styles = StyleSheet.create({
   sideShade: { position: "absolute", right: 0, width: "59.375%", height: "100%" },
   footShade: { position: "absolute", bottom: 0, width: "100%", height: 130 },
   page: { overflow: "hidden" },
-  beside: { flexDirection: "row", alignItems: "center" },
+  beside: { justifyContent: "center" },
   title: { fontFamily: fonts.arcade, color: "#fff0d1", textShadowColor: "#04061c", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
   line: {
     marginTop: 6, fontFamily: fonts.rubikMedium, color: "#e6d3ea",

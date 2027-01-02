@@ -25,13 +25,19 @@ test("the reset button is the http link; the deep link is secondary", () => {
     email.html,
     /href="wordpoker:\/\/reset-password\?token=test-token"[^>]*>Open it in the app<\/a>/,
   );
+  assert.doesNotMatch(email.text + email.html, /10 minutes|verification code/i);
 });
 
-test("verification mail carries its link and the welcome coins", () => {
+test("both versions of the verification mail carry a copyable code, the link and their separate lifetimes", () => {
   const url = "http://localhost:8081/api/auth/verify-email?token=t&callbackURL=%2F";
-  const email = verifyEmailEmail({ name: "Ada", buttonUrl: url, coins: "5,000" });
+  const email = verifyEmailEmail({ name: "Ada", buttonUrl: url, coins: "5,000", code: "012345" });
 
   assert.equal(email.subject, "Confirm your email to claim your 5,000 welcome coins");
+  for (const part of [email.html, email.text]) {
+    assert.match(part, /012345/);
+    assert.match(part, /10 minutes/);
+    assert.match(part, /one hour/);
+  }
   assert.match(email.html, /href="http:\/\/localhost:8081\/api\/auth\/verify-email\?token=t&amp;callbackURL=%2F"[^>]*>Confirm my email<\/a>/);
   assert.ok(email.text.includes(url));
   assert.ok(email.html.includes("Hi Ada"));

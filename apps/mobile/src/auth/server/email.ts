@@ -23,6 +23,7 @@ const DEFAULT_FROM = "Word Poker <hello@wordpoker.app>";
 const RESET_LINK_LIFETIME = "30 minutes";
 /** Better Auth's default `emailVerification.expiresIn`. */
 const VERIFY_LINK_LIFETIME = "one hour";
+export const VERIFICATION_CODE_MINUTES = 10;
 
 export type Email = {
   to: string;
@@ -141,26 +142,32 @@ export function passwordResetEmail({
   return { subject, html, text };
 }
 
-/** The verification mail: one button, and the welcome coins it unlocks. */
+/** Keep the digits in one text run so paste and one-time-code autofill get the leading zero too. */
 export function verifyEmailEmail({
   name,
   buttonUrl,
   coins,
+  code,
 }: {
   name: string;
   /** Better Auth's http(s) verification URL; it verifies, then redirects to the callback. */
   buttonUrl: string;
   /** The welcome grant, already formatted ("5,000"). */
   coins: string;
+  code?: string;
 }): Omit<Email, "to"> {
   const who = escapeHtml(name.trim() || "player");
   const href = escapeHtml(buttonUrl);
   const subject = `Confirm your email to claim your ${coins} welcome coins`;
+  const codeLife = `Your code expires in ${VERIFICATION_CODE_MINUTES} minutes.`;
 
   const text = [
     `Hi ${name.trim() || "player"},`,
     "",
-    `Confirm your email to claim your ${coins} welcome coins (link good for ${VERIFY_LINK_LIFETIME}):`,
+    `Confirm your email to claim your ${coins} welcome coins.`,
+    ...(code ? ["", `Enter this code in Word Poker: ${code}`, codeLife] : []),
+    "",
+    `${code ? "Or use" : "Use"} this link within ${VERIFY_LINK_LIFETIME}.`,
     "",
     buttonUrl,
     "",
@@ -179,6 +186,9 @@ export function verifyEmailEmail({
                 <p style="margin:0;font-family:${sans};font-size:11px;letter-spacing:2.2px;text-transform:uppercase;color:${brand.gold};">Word Poker</p>
                 <h1 style="margin:20px 0 0;font-family:${display};font-size:27px;line-height:34px;font-weight:700;color:${brand.title};">Claim your ${coins} coins.</h1>
                 <p style="margin:12px 0 0;font-family:${sans};font-size:15px;line-height:22px;color:${brand.body};">Hi ${who} — confirm your email and your welcome coins land in your Wallet.</p>
+                ${code ? `<p style="margin:20px 0 0;font-family:${sans};font-size:15px;color:${brand.body};">Enter this code in Word Poker</p>
+                <p style="margin:8px 0;font-family:'Courier New',Courier,monospace;font-weight:bold;font-size:34px;line-height:42px;letter-spacing:5px;color:${brand.gold};">${escapeHtml(code)}</p>
+                <p style="margin:0;font-family:${sans};font-size:14px;line-height:20px;color:${brand.body};">${codeLife} Or use the link below.</p>` : ""}
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0;">
                   <tr>
                     <td style="background:${brand.key};border-bottom:5px solid ${brand.keySide};border-radius:12px;">

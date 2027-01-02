@@ -1,10 +1,10 @@
 import { isPlaceholderEmail, WELCOME_GRANT } from "@wordpoker/contracts";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useEffectEvent, useState } from "react";
-import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View, type TextInput } from "react-native";
 
 import { authClient } from "@/auth/client/auth-client";
-import { RESEND_FAILED, useResendVerification } from "@/components/ui/verify-email-card";
+import { useResendVerification, VERIFICATION_LIMIT, VERIFICATION_OFFLINE } from "@/components/ui/verify-email-card";
 import { fonts, layout } from "@/constants/theme";
 import { rememberDestination } from "@/lib/navigation/pending-destination";
 import { formatCoins } from "@/lib/ui/format";
@@ -15,6 +15,8 @@ import { VerificationCode } from "./verification-code";
 
 const COINS = formatCoins(WELCOME_GRANT);
 const PHOTO = require("@/assets/images/ui/v2/auth/id-photo.webp");
+// Better Auth permits three resend requests per minute.
+const RESEND_INTERVAL_MS = 20_000;
 
 type Player = { handle: string; email: string };
 type Step = "code" | "verified" | "expired" | "attempts" | "spent";
@@ -101,23 +103,27 @@ function LetIn({ player, play }: { player: Player; play: () => void }) {
 
 function CheckAccount({ player, spent, play }: { player: Player; spent: boolean; play: () => void }) {
   const { email, handle } = player;
+  const input = useRef<TextInput>(null);
   const [step, setStep] = useState<Step>(spent ? "spent" : "code");
   const [digits, setDigits] = useState("");
   const [error, setError] = useState<string>();
   const [checking, setChecking] = useState(false);
-  const { resend, resendVerification } = useResendVerification(email);
+  const { resend, resendVerification } = useResendVerification(email, RESEND_INTERVAL_MS);
   const sending = resend === "sending";
   const busy = checking || sending;
-  const sent = resend === "sent" && !digits && !error;
+  const sent = resend === "sent";
+  const resendLabel = sending ? "SENDING…" : checking ? "CHECKING…" : sent ? "SENT" : "SEND IT AGAIN";
 
   const send = async () => {
     if (busy) return;
     setError(undefined);
-    if (await resendVerification()) {
+    const problem = await resendVerification();
+    if (problem) {
+      setError(problem);
+    } else {
       setDigits("");
       setStep("code");
-    } else {
-      setError(RESEND_FAILED);
+      input.current?.focus();
     }
   };
 
@@ -125,20 +131,20 @@ function CheckAccount({ player, spent, play }: { player: Player; spent: boolean;
     if (busy) return;
     setChecking(true);
     try {
-      const { error: problem } = await authClient.emailOtp.verifyEmail({ email, otp });
-      if (!problem) {
-        Keyboard.dismiss();
+      const { data, error: problem } = await authClient.emailOtp.verifyEmail({ email, otp });
+      if (data?.status) {
+        input.current?.blur();
         setStep("verified");
-      } else if (problem.code === "OTP_EXPIRED" || problem.code === "TOO_MANY_ATTEMPTS") {
-        Keyboard.dismiss();
+      } else if (problem?.code === "OTP_EXPIRED" || problem?.code === "TOO_MANY_ATTEMPTS") {
+        input.current?.blur();
         setStep(problem.code === "OTP_EXPIRED" ? "expired" : "attempts");
-      } else if (problem.status === 429) {
-        setError("Too many requests. Wait a minute and try again.");
+      } else if (problem?.status === 429) {
+        setError(VERIFICATION_LIMIT);
       } else {
-        setError(problem.code === "INVALID_OTP" ? "That code doesn't match. Try again." : "Couldn't check that code. Try again.");
+        setError(problem?.code === "INVALID_OTP" ? "That code doesn't match. Try again." : "Couldn't check that code. Try again.");
       }
     } catch {
-      setError("You're offline. Check your connection and try again.");
+      setError(VERIFICATION_OFFLINE);
     } finally {
       setDigits("");
       setChecking(false);
@@ -169,15 +175,13 @@ function CheckAccount({ player, spent, play }: { player: Player; spent: boolean;
         <Text style={[styles.name, styles.small]}>{handle}</Text>
         <Text style={styles.email}>{email}</Text>
       </View>
-      <VerificationCode value={digits} error={error} busy={busy} onComplete={submit}
+      <VerificationCode ref={input} value={digits} error={error} busy={busy} onComplete={submit}
         onChange={(value) => { setDigits(value); setError(undefined); }} />
       {error && <IdError message={error} />}
       <View style={styles.actions}>
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || sent, busy: sending }} disabled={busy || sent}
-          style={styles.link} onPress={send}>
-          <Text style={styles.linkText} accessibilityLiveRegion="polite">
-            {sending ? "SENDING…" : checking ? "CHECKING…" : sent ? "SENT" : "SEND IT AGAIN"}
-          </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={resendLabel} accessibilityLiveRegion="polite"
+          accessibilityState={{ disabled: busy || sent, busy }} disabled={busy || sent} style={styles.link} onPress={send}>
+          <Text style={styles.linkText}>{resendLabel}</Text>
         </Pressable>
         <Pressable accessibilityRole="link" accessibilityHint="Verify later" onPress={play} style={styles.link}>
           <Text style={[styles.linkText, styles.right]}>PLAY NOW</Text>

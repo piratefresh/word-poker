@@ -14,6 +14,7 @@ import {
   WELCOME_GRANT,
   isAccountEligible,
   isFriendCode,
+  isPlaceholderEmail,
   type EligibilityUser,
 } from "@wordpoker/contracts";
 import { countPlayedHands, recordReferral } from "@wordpoker/db";
@@ -27,17 +28,36 @@ interface VerifiedUser {
   readonly name?: string | null;
 }
 
-/** Mails the verification link; a mail that will not send is logged, never a failed sign-up. */
-export async function sendVerificationEmail({ user, url }: { user: VerifiedUser; url: string }): Promise<void> {
+type CreateVerificationOTP = (input: {
+  body: { email: string; type: "email-verification" };
+  request?: Request;
+  asResponse: false;
+}) => Promise<string>;
+
+/** Older builds can only follow a link. Keep that link even if code creation fails. */
+export async function sendVerificationEmail(
+  { user, url }: { user: VerifiedUser; url: string },
+  createVerificationOTP: CreateVerificationOTP,
+  request?: Request,
+): Promise<void> {
+  if (isPlaceholderEmail(user.email)) return;
   if (process.env.NODE_ENV !== "production") {
     // Like the reset flow: the link is visible without an inbox.
     console.log(`[verify-email] ${user.email}\n  button: ${url}`);
   }
 
+  let code: string | undefined;
+  try {
+    // Direct auth.api calls need the originating request to resolve our dynamic base URL.
+    code = await createVerificationOTP({ body: { email: user.email, type: "email-verification" }, request, asResponse: false });
+  } catch {
+    console.error("[verify-email] Could not create a code. Sending the link alone.");
+  }
+
   try {
     await sendEmail({
       to: user.email,
-      ...verifyEmailEmail({ name: user.name ?? "", buttonUrl: url, coins: WELCOME_GRANT.toLocaleString("en-US") }),
+      ...verifyEmailEmail({ name: user.name ?? "", buttonUrl: url, coins: WELCOME_GRANT.toLocaleString("en-US"), code }),
     });
   } catch (error) {
     // The player can ask for another from the store; the account itself is already made.

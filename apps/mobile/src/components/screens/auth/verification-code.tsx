@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 
 import { fonts } from "@/constants/theme";
@@ -8,7 +8,8 @@ import { paper } from "./auth-shell";
 const DIGITS = 6;
 
 /** One real control for paste, autofill and screen readers. The tiles only draw its value. */
-export function VerificationCode({ value, onChange, onComplete, busy, error }: {
+export function VerificationCode({ ref, value, onChange, onComplete, busy, error }: {
+  ref: Ref<TextInput>;
   value: string;
   onChange: (digits: string) => void;
   onComplete: (digits: string) => void;
@@ -26,6 +27,7 @@ export function VerificationCode({ value, onChange, onComplete, busy, error }: {
         ))}
       </View>
       <TextInput
+        ref={ref}
         accessibilityLabel="Six-digit verification code"
         accessibilityHint={error ?? "Verifies automatically after six digits."}
         accessibilityState={{ busy }}
@@ -40,8 +42,10 @@ export function VerificationCode({ value, onChange, onComplete, busy, error }: {
         onFocus={() => setFocused(true)}
         onChangeText={(text) => {
           if (busy) return;
-          // Filtering before truncation also accepts a pasted "012 345" or "012-345".
-          const digits = text.replace(/\D/g, "").slice(0, DIGITS);
+          // A full paste or autofill can be appended to the few digits already typed.
+          const numbers = text.replace(/\D/g, "");
+          const start = numbers.startsWith(value) && numbers.length >= value.length + DIGITS ? value.length : 0;
+          const digits = numbers.slice(start, start + DIGITS);
           onChange(digits);
           if (digits.length === DIGITS) onComplete(digits);
         }}
