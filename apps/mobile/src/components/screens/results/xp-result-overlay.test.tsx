@@ -26,11 +26,11 @@ test("shows the placement, the predicted reward, its breakdown and the pending l
 });
 
 test("the server's answer for its own claim replaces the prediction; another claim's is ignored", async () => {
-  mockOutcomes = { other: { status: "confirmed", xp: 5000, level: 12 } };
+  mockOutcomes = { other: { status: "confirmed", xp: 5000, level: 12, completed: [] } };
   const view = await render(<XpResultOverlay hero={hero} onComplete={jest.fn()} report={{ handToken: "t", baselineXp: 90 }} />);
   expect(view.getByText("XP pending sync")).toBeOnTheScreen();
 
-  mockOutcomes = { t: { status: "confirmed", xp: 120, level: 2 } };
+  mockOutcomes = { t: { status: "confirmed", xp: 120, level: 2, completed: [] } };
   await view.rerender(<XpResultOverlay hero={hero} onComplete={jest.fn()} report={{ handToken: "t", baselineXp: 90 }} />);
   expect(view.queryByText("XP pending sync")).toBeNull();
   expect(view.getByText("163 XP away from Level 3")).toBeOnTheScreen();

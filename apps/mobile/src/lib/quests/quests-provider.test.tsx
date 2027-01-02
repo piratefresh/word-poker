@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
-import type { QuestClaimResponse, QuestStateResponse, WalletResponse } from "@wordpoker/contracts";
+import type { QuestClaimResponse, QuestId, QuestStateResponse, WalletResponse } from "@wordpoker/contracts";
 import { AppState } from "react-native";
 
 import { authClient } from "@/auth/client/auth-client";
@@ -235,7 +235,7 @@ describe("QuestsProvider", () => {
 
   test("reportHand names the claim, freezes the XP baseline, and files the server's answer under its token", async () => {
     questState.mockResolvedValue({ ...EMPTY_STATE, xp: 40 });
-    let answer!: (value: { completed: never[]; duplicate: boolean; xp: number; level: number }) => void;
+    let answer!: (value: { completed: QuestId[]; duplicate: boolean; xp: number; level: number }) => void;
     claim.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
     claim.mockImplementation(() => new Promise(() => {}));
     signedIn();
@@ -252,8 +252,8 @@ describe("QuestsProvider", () => {
     expect(second).toEqual({ handToken: expect.any(String), baselineXp: 77 });
     expect(result.current.claimOutcomes).toEqual({});
 
-    await act(async () => answer({ completed: [], duplicate: false, xp: 77, level: 1 }));
-    expect(result.current.claimOutcomes).toEqual({ [first!.handToken]: { status: "confirmed", xp: 77, level: 1 } });
+    await act(async () => answer({ completed: ["win-word-3"], duplicate: false, xp: 77, level: 1 }));
+    expect(result.current.claimOutcomes).toEqual({ [first!.handToken]: { status: "confirmed", xp: 77, level: 1, completed: ["win-word-3"] } });
   });
 
   test("an unreadable claim is filed as rejected; signed out reports nothing", async () => {

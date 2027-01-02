@@ -83,7 +83,7 @@ jest.mock("@/components/screens/store/use-coin-store", () => ({
   useCoinStore: () => ({ balance: { status: "loading" }, packs: { status: "loading" }, buying: null, canBuy: false, notice: null, buy: jest.fn() }),
 }));
 jest.mock("@/lib/quests/quests-provider", () => ({
-  useQuests: () => ({ reportHand: mockReportHand, lastCompletions: [] }),
+  useQuests: () => ({ reportHand: mockReportHand, claimOutcomes: {} }),
 }));
 
 /**
