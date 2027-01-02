@@ -39,18 +39,18 @@ jest.mock("./results-rating", () => ({
 }));
 
 // The provider is its own surface with its own tests; this one only has to draw whatever
-// `lastCompletions` it holds, and the real module pulls in Better Auth's client, which Jest
+// claim outcomes it holds, and the real module pulls in Better Auth's client, which Jest
 // cannot parse.
-let mockLastCompletions: readonly string[] = [];
+let mockClaimOutcomes: Record<string, unknown> = {};
 jest.mock("@/lib/quests/quests-provider", () => ({
-  useQuests: () => ({ lastCompletions: mockLastCompletions }),
+  useQuests: () => ({ claimOutcomes: mockClaimOutcomes }),
 }));
 
 const reduced = jest.mocked(useReducedMotion);
 const timing = jest.mocked(withTiming);
 
 beforeEach(() => {
-  mockLastCompletions = [];
+  mockClaimOutcomes = {};
 });
 
 beforeEach(() => {
@@ -59,11 +59,12 @@ beforeEach(() => {
 });
 
 /** The surface, over a fixture hand, with the two exits counted. */
-async function renderResults(snapshot = snapshotFixture()) {
+async function renderResults(snapshot = snapshotFixture(), handToken?: string) {
   const onDeal = jest.fn();
   const onExit = jest.fn();
 
-  const view = await render(<ResultsScreen onDeal={onDeal} onExit={onExit} snapshot={snapshot} />);
+  const report = handToken === undefined ? null : { handToken, baselineXp: 0 };
+  const view = await render(<ResultsScreen onDeal={onDeal} onExit={onExit} report={report} snapshot={snapshot} />);
   return { view, onDeal, onExit, snapshot };
 }
 
@@ -281,12 +282,18 @@ describe("<ResultsScreen />", () => {
     expect(onExit).toHaveBeenCalledTimes(2);
   });
 
-  test("shows a chip per completed quest, and none at all when nothing completed", async () => {
-    const { view } = await renderResults();
-    expect(view.queryByTestId("quest-completions")).toBeNull();
+  test("shows a chip per quest this hand completed, and none from an earlier hand", async () => {
+    mockClaimOutcomes = {
+      hand1: { status: "confirmed", xp: 37, level: 1, completed: ["win-word-3"] },
+      hand2: { status: "confirmed", xp: 74, level: 1, completed: [] },
+    };
+    for (const token of [undefined, "hand2", "unanswered"]) {
+      const { view } = await renderResults(snapshotFixture(), token);
+      expect(view.queryByTestId("quest-completions")).toBeNull();
+      await view.unmount();
+    }
 
-    mockLastCompletions = ["win-word-3"];
-    const withCompletion = await renderResults();
+    const withCompletion = await renderResults(snapshotFixture(), "hand1");
     expect(withCompletion.view.getByTestId("quest-complete-win-word-3")).toHaveTextContent(
       "★ TRIPLE THREAT · +75",
     );

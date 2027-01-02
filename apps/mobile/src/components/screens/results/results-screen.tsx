@@ -32,7 +32,7 @@ import {
 } from "@/constants/theme";
 import type { TableSkin } from "@/features/table/table-preferences";
 import { MODAL_ORIENTATIONS } from "@/lib/ui/modal-orientations";
-import { useQuests } from "@/lib/quests/quests-provider";
+import { useQuests, type HandReport } from "@/lib/quests/quests-provider";
 import { useResultsEntrance } from "./use-results-entrance";
 
 import { PondResultsLayer } from "./pond-results-layer";
@@ -47,6 +47,8 @@ import type { ResultsSnapshot } from "./results-types";
 export interface ResultsScreenProps {
   /** The settled hand, mapped once by `buildResultsSnapshot`. */
   readonly snapshot: ResultsSnapshot;
+  /** This hand's quest claim: only the quests it completed are shown. */
+  readonly report?: HandReport | null;
   /** Undefined while the renderer is loading, disabled or unavailable. */
   readonly skin?: TableSkin;
   /** Leaves for the next hand (the engine's own `deal`). */
@@ -62,7 +64,7 @@ export interface ResultsScreenProps {
   readonly onExit: () => void;
 }
 
-export function ResultsScreen({ snapshot, skin: activeSkin, replay, review, nextHand, onShown, onDeal, onExit }: ResultsScreenProps): ReactElement {
+export function ResultsScreen({ snapshot, report, skin: activeSkin, replay, review, nextHand, onShown, onDeal, onExit }: ResultsScreenProps): ReactElement {
   const shown = useRef(onShown);
   useEffect(() => {
     shown.current?.();
@@ -75,7 +77,9 @@ export function ResultsScreen({ snapshot, skin: activeSkin, replay, review, next
   // Keep the same host through GPU fallback so the countdown and rating survive.
   const [{ hand, overPond }] = useState(() => ({ hand: snapshot, overPond: activeSkin === "lily-pad-lounge" }));
   const Layer = overPond ? PondResultsLayer : Modal;
-  const { lastCompletions } = useQuests();
+  const { claimOutcomes } = useQuests();
+  const outcome = report ? claimOutcomes[report.handToken] : undefined;
+  const completed = outcome?.status === "confirmed" ? outcome.completed : [];
 
   const heroWon = hand.seats.some((seat) => seat.isYou && seat.takesPot);
   const { clock, fade, ready } = useResultsEntrance({ heroWon });
@@ -165,9 +169,9 @@ export function ResultsScreen({ snapshot, skin: activeSkin, replay, review, next
 
               {/* The quests this hand completed (STO-525); nothing renders when none did, so
                   `.maestro/offline-hand.yaml` sees the same screen it always has. */}
-              {lastCompletions.length > 0 ? (
+              {completed.length > 0 ? (
                 <View style={styles.questChips} testID="quest-completions">
-                  {lastCompletions.map((id) => {
+                  {completed.map((id) => {
                     const def = QUEST_CATALOG.find((candidate) => candidate.id === id);
                     if (def === undefined) return null;
                     return (

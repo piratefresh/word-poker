@@ -34,7 +34,7 @@ test("pending predicts instantly from the frozen baseline", () => {
 });
 
 test("confirmation takes the server's total; other claims' answers are ignored", () => {
-  const outcomes = { t1: { status: "confirmed", xp: 90, level: 1 }, other: { status: "confirmed", xp: 999, level: 9 } } as const;
+  const outcomes = { t1: { status: "confirmed", xp: 90, level: 1, completed: [] }, other: { status: "confirmed", xp: 999, level: 9, completed: [] } } as const;
   expect(xpView(report, 27, outcomes)).toEqual({ sync: "confirmed", fromXp: 50, toXp: 90 });
   expect(xpView(report, 27, { other: outcomes.other })).toMatchObject({ sync: "pending", toXp: 77 });
 });

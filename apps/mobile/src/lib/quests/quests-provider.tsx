@@ -73,9 +73,9 @@ export interface TierUpBanner {
   readonly coins: number;
 }
 
-/** How the server answered one claim: its totals (a duplicate included), or "never" (unreadable). */
+/** How the server answered one claim: its totals and the quests it paid, or "never" (unreadable). */
 export type ClaimOutcome =
-  | { readonly status: "confirmed"; readonly xp: number; readonly level: number }
+  | { readonly status: "confirmed"; readonly xp: number; readonly level: number; readonly completed: readonly QuestId[] }
   | { readonly status: "rejected" };
 
 /**
@@ -313,7 +313,7 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
           if (!isCurrent()) return;
           setClaimOutcomes((current) => ({
             ...current,
-            [claim.handToken]: { status: "confirmed", xp: result.xp, level: result.level },
+            [claim.handToken]: { status: "confirmed", xp: result.xp, level: result.level, completed: result.completed },
           }));
           const previous = levelRef.current;
           levelRef.current = Math.max(previous ?? 0, result.level);
