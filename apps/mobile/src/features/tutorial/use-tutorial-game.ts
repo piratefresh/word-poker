@@ -33,7 +33,7 @@ import {
   type TutorialRun,
 } from "@wordpoker/game-rules";
 
-import { LESSON_TOUR, type LessonControl } from "@/components/onboarding/tours";
+import { LESSON_TOUR, lessonTour, type LessonControl } from "@/components/onboarding/tours";
 import type { CoachTour } from "@/components/ui/coach";
 import { lessonCoach, lessonLiveControl, type LessonPrepReady } from "./lesson-coach";
 import { useOfflineGame, type OfflineGame, type OfflineSession } from "@/features/offline/use-offline-game";
@@ -71,7 +71,9 @@ export interface TutorialGame extends OfflineGame {
   /** The last move the lesson refused, for the felt to say so; cleared by the next one it takes. */
   divergence: TutorialDivergence | null;
   /** Deals the lesson again from the start: script, deal, drafts, checks, stacks and coach. */
-  restart: () => void;
+  restart: (favorite?: string) => void;
+  /** The word the engine actually dealt, including its fallback. */
+  target: string;
   /** The felt's slider moved: the coach hands the raise to its button once it stands on 60. */
   changeRaise: (amount: number) => void;
   /** The felt's slider opened or closed: the coach hands RAISE's card to the slider's. */
@@ -93,6 +95,8 @@ export function useTutorialGame({
 }): TutorialGame {
   const [requested, setRequested] = useState(0);
   const [runStep, setRunStep] = useState(0);
+  const [target, setTarget] = useState({ word: TUTORIAL_TARGET_WORD, fallback: false });
+  const favorite = useRef("");
   const [divergence, setDivergence] = useState<TutorialDivergence | null>(null);
   // The slider's amount, as the felt last reported it, under the bounds it was set against: the
   // felt re-seeds the slider when they move without reporting it, so an amount from another
@@ -114,7 +118,7 @@ export function useTutorialGame({
       now,
       held,
       open: (nowMs) => {
-        const fresh = startTutorial({ dictionary, nowMs });
+        const fresh = startTutorial({ dictionary, nowMs, favorite: favorite.current });
         run.current = fresh;
         return fresh.state;
       },
@@ -168,17 +172,28 @@ export function useTutorialGame({
   const ready: LessonPrepReady = {
     slider: runStep === RAISE_CHECKPOINT && raiseOpen,
     raise: raiseAmount !== null && raiseAmount >= TUTORIAL_RAISE_TO && raiseAmount <= TUTORIAL_MAX_RAISE_TO,
-    word: game.words?.word === TUTORIAL_TARGET_WORD,
+    word: game.words?.word === target.word,
   };
-  const view = lessonCoach(LESSON_TOUR, requested, runStep, ready);
+  const { privateTiles, community } = game.game;
+  const privateLetters = privateTiles.map((tile) => tile.letter).join(" and ");
+  const flop = community.slice(0, 3).map((tile) => tile?.letter).join(", ");
+  const score = game.words?.score ?? null;
+  const tour = useMemo(
+    () => lessonTour({ ...target, privateLetters, flop, score }),
+    [target, privateLetters, flop, score],
+  );
+  const view = lessonCoach(tour, requested, runStep, ready);
 
-  const restart = useCallback(() => {
+  const restart = useCallback((word = "") => {
+    favorite.current = word;
     setRequested(0);
     setRunStep(0);
     setDivergence(null);
     setRaise(null);
     setRaiseOpen(false);
     offline.newGame();
+    const dealt = run.current?.word ?? TUTORIAL_TARGET_WORD;
+    setTarget({ word: dealt, fallback: word !== "" && word !== dealt });
   }, [offline]);
 
   const coach = useMemo<CoachTour | null>(
@@ -187,20 +202,21 @@ export function useTutorialGame({
         ? null
         : {
             kind: "coach",
-            steps: LESSON_TOUR,
+            steps: tour,
             index: view.index,
             onNext: () => setRequested(view.index + 1),
-            // A step that holds the player offers no way back off it.
-            ...(view.index > 0 && view.step.holds !== true
-              ? { onPrevious: () => setRequested(Math.max(0, view.index - 1)) }
+            // A completed wager cannot be rewound. Only page back through the introduction.
+            ...(view.index > 0 && view.step.checkpoint === undefined
+              ? { onPrevious: () => setRequested(view.index - 1) }
               : {}),
           },
-    [view.index, view.step],
+    [tour, view.index, view.step],
   );
   const liveControl = lessonLiveControl(view.step);
 
   return {
     ...game,
+    target: target.word,
     coach,
     held,
     divergence,
@@ -216,5 +232,6 @@ export function useTutorialGame({
  * lesson last committed; before the first deal is read back, it is the deal itself.
  */
 function runAt(current: TutorialRun | null, state: OfflineState): TutorialRun {
-  return current !== null && current.state === state ? current : { state, step: current?.step ?? 0 };
+  if (current === null) throw new Error("The tutorial must be dealt before its first action.");
+  return current.state === state ? current : { ...current, state };
 }

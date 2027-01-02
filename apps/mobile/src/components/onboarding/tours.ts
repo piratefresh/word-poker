@@ -3,8 +3,7 @@
  *
  * Two tours, as the MVP had (four-in-a-row `wordPokerTours`): the **helper** tour the felt's
  * "How to play" opens over any hand, and the **lesson** — the guided first hand (STO-251), whose
- * steps follow the scripted deal in `@wordpoker/game-rules`' tutorial. The MVP's copy taught a
- * different deal (STRONG, a server-held showdown); this is rewritten against seed 999's hand.
+ * steps follow the scripted deal in `@wordpoker/game-rules`. The controls stay the same for every word.
  *
  * Targets are the `CoachTarget` ids `GameScreen` marks: `community`, `table`, `rack`, `raise`
  * (the RAISE button, or its slider while that is open), `actions` (the whole action row), and
@@ -14,6 +13,9 @@
  * A lesson step that waits on an action leaves only its target live: every other control on the
  * felt is locked (`lessonLiveControl`), so the one thing the player can do is what the card says.
  */
+
+import type { WordScore } from "@wordpoker/contracts";
+import { TUTORIAL_TARGET_WORD } from "@wordpoker/game-rules";
 
 import type { CoachStep } from "@/components/ui/coach";
 
@@ -116,170 +118,190 @@ export interface LessonCoachStep extends CoachStep {
   holds?: boolean;
 }
 
-export const LESSON_TOUR: readonly LessonCoachStep[] = [
-  {
-    id: "lesson-table",
-    voice: require("../../../assets/sounds/coach/lesson-table.mp3"),
-    icon: "A",
-    title: "Your seat",
-    body:
-      "You're on the dealer button with 1,000 practice chips. Ellis posted the small blind (10) " +
-      "and Jay the big blind (20) before anything was dealt.",
-    target: "table",
-    side: "bottom",
-    advance: "next",
-  },
-  {
-    id: "lesson-rack",
-    voice: require("../../../assets/sounds/coach/lesson-rack.mp3"),
-    icon: "B",
-    title: "Your tiles",
-    body:
-      "H and L are your private tiles — only you see them. The H is gold-marked: it scores " +
-      "double. Shared letters join them as the board opens.",
-    target: "rack",
-    side: "top",
-    advance: "next",
-  },
-  {
-    id: "lesson-call",
-    voice: require("../../../assets/sounds/coach/lesson-call.mp3"),
-    icon: "C",
-    title: "Call the blind",
-    body:
-      "Mira folded. Now it's your turn, and Jay's big blind means you owe 20. Tap CALL to stay " +
-      "in the hand.",
-    target: "check",
-    side: "top",
-    advance: "action",
-    checkpoint: "preflop-hero-call",
-    gesture: "tap",
-  },
-  {
-    id: "lesson-flop",
-    voice: require("../../../assets/sounds/coach/lesson-flop.mp3"),
-    icon: "D",
-    title: "The flop",
-    body:
-      "Three shared letters: O, C and T. With your H and L they spell CLOTH — a strong word. " +
-      "You'll lay it out once the betting is done.",
-    target: "community",
-    side: "bottom",
-    advance: "next",
-    checkpoint: "flop-hero-raise",
-  },
-  {
-    id: "lesson-raise-open",
-    voice: require("../../../assets/sounds/coach/lesson-raise-open.mp3"),
-    icon: "E",
-    title: "Raise",
-    body: "Jay bet 20. We have a stronger word, so let's raise: tap RAISE to open the slider.",
-    target: "raise-button",
-    side: "top",
-    advance: "action",
-    checkpoint: "flop-hero-raise",
-    prep: "slider",
-    gesture: "tap",
-  },
-  {
-    id: "lesson-raise-amount",
-    voice: require("../../../assets/sounds/coach/lesson-raise-amount.mp3"),
-    icon: "F",
-    title: "Pick the amount",
-    body:
-      "Slide up to 60, or tap MAX. That's your total for the round, not what you add on top.",
-    target: "raise-slider",
-    side: "top",
-    advance: "action",
-    checkpoint: "flop-hero-raise",
-    prep: "raise",
-    // Up the slider from MIN to the top, along its thumb.
-    gesture: { from: [0.19, 0.92], to: [0.19, 0.1] },
-  },
-  {
-    id: "lesson-raise",
-    voice: require("../../../assets/sounds/coach/lesson-raise.mp3"),
-    icon: "G",
-    title: "Make the raise",
-    body: "Now tap CONFIRM $60 to put your 60 in.",
-    target: "raise-button",
-    side: "top",
-    advance: "action",
-    checkpoint: "flop-hero-raise",
-    gesture: "tap",
-  },
-  {
-    id: "lesson-turn",
-    voice: require("../../../assets/sounds/coach/lesson-turn.mp3"),
-    icon: "H",
-    title: "The turn",
-    body:
-      "Ellis folded and Jay called. Nothing is owed now, so tap CHECK to see the next letter " +
-      "for free.",
-    target: "check",
-    side: "top",
-    advance: "action",
-    checkpoint: "turn-hero-check",
-    gesture: "tap",
-  },
-  {
-    id: "lesson-river",
-    voice: require("../../../assets/sounds/coach/lesson-river.mp3"),
-    icon: "I",
-    title: "The river",
-    body: "The last shared letter is out. Jay checked again — tap CHECK to close the betting.",
-    target: "check",
-    side: "top",
-    advance: "action",
-    checkpoint: "river-hero-check",
-    gesture: "tap",
-  },
-  {
-    id: "lesson-word-build",
-    voice: require("../../../assets/sounds/coach/lesson-word-build.mp3"),
-    icon: "J",
-    title: "Spell your word",
-    body:
-      "Final stage: build your word. Tap C, L, O, T and H, then drag them into that order, " +
-      "left to right. SUBMIT WORD unlocks once your rack spells CLOTH.",
-    target: "rack",
-    side: "top",
-    advance: "action",
-    checkpoint: "window-hero-word",
-    prep: "word",
-    holds: true,
-    // Recorded off `/dev-word-demo` on the web build: the lesson's own tiles, tapped and dragged
-    // into CLOTH. Re-record it there when the strip's look or the deal changes.
-    media: {
-      // Relative, not `@/assets`: Jest maps `@/` to `src/` alone.
-      source: require("../../../assets/images/tutorial/spell-word.gif"),
-      aspectRatio: 412 / 260,
-      label: "Tapping C, L, O, T and H, then dragging C and H into place to spell CLOTH",
+/** Only play a recording naming specific letters when the player actually has that deal. */
+export function lessonTour({
+  word,
+  privateLetters,
+  flop,
+  score,
+  fallback,
+}: {
+  word: string;
+  privateLetters: string;
+  flop: string;
+  score: WordScore | null;
+  fallback: boolean;
+}): readonly LessonCoachStep[] {
+  const original = word === TUTORIAL_TARGET_WORD;
+  return [
+    {
+      id: "lesson-table",
+      ...(!fallback && { voice: require("../../../assets/sounds/coach/lesson-table.mp3") }),
+      icon: "A",
+      title: "Your seat",
+      body: fallback
+        ? `I can’t deal that word for this hand. Let’s play ${word} instead. The blinds of 10 and 20 start the pot.`
+        : "You have 1,000 practice chips. Ellis put in 10 and Jay put in 20. These opening bets are called blinds.",
+      target: "table",
+      side: "bottom",
+      advance: "next",
     },
-  },
-  {
-    id: "lesson-word",
-    voice: require("../../../assets/sounds/coach/lesson-word.mp3"),
-    icon: "K",
-    title: "Lock in your word",
-    body:
-      "Betting is complete. Your rack spells CLOTH. Tap SUBMIT WORD to lock it in. A locked word is final — even if it " +
-      "isn't in the dictionary.",
-    target: "check",
-    side: "top",
-    advance: "action",
-    checkpoint: "window-hero-word",
-    gesture: "tap",
-  },
-  {
-    id: "lesson-showdown",
-    voice: require("../../../assets/sounds/coach/lesson-showdown.mp3"),
-    icon: "L",
-    title: "Showdown",
-    body:
-      "CLOTH scores 19: C 4, L 2, O 1, T 2, H 5×2. When Jay locks in, the best word takes " +
-      "the pot.",
-    advance: "next",
-    checkpoint: "window-jay-word",
-  },
-];
+    {
+      id: "lesson-rack",
+      ...(original && { voice: require("../../../assets/sounds/coach/lesson-rack.mp3") }),
+      icon: "B",
+      title: "Your tiles",
+      body: `Only you can use these two dark tiles, ${privateLetters}. ` +
+        (original ? "The 2× mark doubles the H." : `We’ll use both to spell ${word}.`),
+      target: "rack",
+      side: "top",
+      advance: "next",
+    },
+    {
+      id: "lesson-call",
+      voice: require("../../../assets/sounds/coach/lesson-call.mp3"),
+      icon: "C",
+      title: "Call the blind",
+      tip: "Tap the blue CALL chip. Matching the 20 lets you see the first three shared tiles.",
+      body:
+        "Mira folded. Now it's your turn, and Jay's big blind means you owe 20. Tap CALL to stay " +
+        "in the hand.",
+      target: "check",
+      side: "top",
+      advance: "action",
+      checkpoint: "preflop-hero-call",
+      gesture: "tap",
+    },
+    {
+      id: "lesson-flop",
+      ...(original && { voice: require("../../../assets/sounds/coach/lesson-flop.mp3") }),
+      icon: "D",
+      title: "The flop",
+      body: `Everyone can use ${flop}. ` + (word.length > 5
+        ? `Two more tiles are coming. Watch for the rest of ${word}.`
+        : `With your private tiles, you can already spell ${word}.`),
+      target: "community",
+      side: "bottom",
+      advance: "next",
+      checkpoint: "flop-hero-raise",
+    },
+    {
+      id: "lesson-raise-open",
+      voice: require("../../../assets/sounds/coach/lesson-raise-open.mp3"),
+      icon: "E",
+      title: "Raise",
+      tip: "Tap RAISE next to CALL. You’ll choose the amount before any chips go in.",
+      body: "Jay bet 20. Tap RAISE to open the slider and make a bigger bet.",
+      target: "raise-button",
+      side: "top",
+      advance: "action",
+      checkpoint: "flop-hero-raise",
+      prep: "slider",
+      gesture: "tap",
+    },
+    {
+      id: "lesson-raise-amount",
+      voice: require("../../../assets/sounds/coach/lesson-raise-amount.mp3"),
+      icon: "F",
+      title: "Pick the amount",
+      tip: "Tap MAX at the top of the slider. This practice raise stops at 60.",
+      body:
+        "Slide up to 60 or tap MAX. That’s your total bet for this round.",
+      target: "raise-slider",
+      side: "top",
+      advance: "action",
+      checkpoint: "flop-hero-raise",
+      prep: "raise",
+      // Follow the thumb from MIN to MAX, stopping just below the amount tag.
+      gesture: { from: [0.17, 0.95], to: [0.17, 0.15] },
+    },
+    {
+      id: "lesson-raise",
+      voice: require("../../../assets/sounds/coach/lesson-raise.mp3"),
+      icon: "G",
+      title: "Make the raise",
+      tip: "Tap the gold CONFIRM button. Jay will have to match your 60 to stay in.",
+      body: "Tap CONFIRM to raise to $60.",
+      target: "raise-button",
+      side: "top",
+      advance: "action",
+      checkpoint: "flop-hero-raise",
+      gesture: "tap",
+    },
+    {
+      id: "lesson-turn",
+      voice: require("../../../assets/sounds/coach/lesson-turn.mp3"),
+      icon: "H",
+      title: "The turn",
+      tip: "Tap the blue CHECK chip. You stay in without putting more chips into the pot.",
+      body:
+        "Ellis folded and Jay called. Nothing is owed now, so tap CHECK to see the next letter " +
+        "for free.",
+      target: "check",
+      side: "top",
+      advance: "action",
+      checkpoint: "turn-hero-check",
+      gesture: "tap",
+    },
+    {
+      id: "lesson-river",
+      voice: require("../../../assets/sounds/coach/lesson-river.mp3"),
+      icon: "I",
+      title: "The river",
+      tip: "Tap CHECK to finish betting. All five shared letters are now on the table.",
+      body: "The last shared letter is out. Jay checked again — tap CHECK to close the betting.",
+      target: "check",
+      side: "top",
+      advance: "action",
+      checkpoint: "river-hero-check",
+      gesture: "tap",
+    },
+    {
+      id: "lesson-word-build",
+      ...(original && { voice: require("../../../assets/sounds/coach/lesson-word-build.mp3") }),
+      icon: "J",
+      title: `Spell ${word}`,
+      tip: `Tap a tile again to remove it. Once you have the letters for ${word}, drag or tap Move to put them in order.`,
+      body: `Tap ${[...word.slice(0, -1)].join(", ")} and ${word.slice(-1)}. Drag the tiles to read ${word} from left to right.`,
+      target: "rack",
+      side: "top",
+      advance: "action",
+      checkpoint: "window-hero-word",
+      prep: "word",
+      holds: true,
+    },
+    {
+      id: "lesson-word",
+      ...(original && { voice: require("../../../assets/sounds/coach/lesson-word.mp3") }),
+      icon: "K",
+      title: "Lock in your word",
+      tip: `Tap the gold SUBMIT WORD button to play ${word} against Jay.`,
+      body: `${word} is ready. Tap SUBMIT WORD. You can’t change it after that, even if it’s misspelled.`,
+      target: "check",
+      side: "top",
+      advance: "action",
+      checkpoint: "window-hero-word",
+      gesture: "tap",
+    },
+    {
+      id: "lesson-showdown",
+      ...(original && { voice: require("../../../assets/sounds/coach/lesson-showdown.mp3") }),
+      icon: "L",
+      title: "Showdown",
+      body: (score ? `${word} scores ${score.total} points. ` : "") +
+        (score?.fullRackBonus ? `That includes ${score.fullRackBonus} for using all seven tiles. ` : "") +
+        "Let’s see what Jay played. The higher score wins the pot.",
+      advance: "next",
+      checkpoint: "window-jay-word",
+    },
+  ];
+}
+
+/** The checkpoint sequence is identical for every deal. */
+export const LESSON_TOUR = lessonTour({
+  word: TUTORIAL_TARGET_WORD,
+  privateLetters: "H and L",
+  flop: "O, C and T",
+  score: null,
+  fallback: false,
+});

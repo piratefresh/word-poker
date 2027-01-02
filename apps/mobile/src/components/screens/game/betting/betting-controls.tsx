@@ -130,6 +130,11 @@ export function BettingControls({
     height: Math.round(tile * 0.8),
     width: LANDSCAPE_BUTTON_WIDTH[tile] ?? Math.round(tile * 1.5),
   };
+  // An amount adds a second line. Keep it clear of the bevel and measure the taller target too.
+  const landscapeRaise = landscapeButton && {
+    height: dirty ? Math.max(40, landscapeButton.height) : landscapeButton.height,
+    minWidth: landscapeButton.width,
+  };
   const wagerButton = (
     // Landscape's disc takes a tile of the row and lets its artwork's clear room overhang it.
     <CoachTarget
@@ -180,25 +185,25 @@ export function BettingControls({
         id="raise"
         // Landscape's width is a floor: CONFIRM $1.2K or ALL IN run longer than RAISE, and the
         // button grows to its label rather than eliding it.
-        style={landscapeButton ? { height: landscapeButton.height, minWidth: landscapeButton.width } : styles.action}
+        style={landscapeRaise || styles.action}
       >
-      <CoachTarget id="raise-button">
-      {/* Not flattened, like the slider's origin: Android can measure a flattened view at 0,0. */}
-      <View ref={raiseRef} collapsable={false} onLayout={measureRaise}>
-      <GameButton
-        amount={raise.amount}
-        disabled={raise.disabled}
-        label={raise.label}
-        horizontalPadding={8}
-        onPress={raise.onPress}
-        compact
-        scale={buttonScale}
-        style={landscapeButton ? { height: landscapeButton.height } : short && styles.actionShort}
-        testID={raise.id}
-        variant={raise.variant}
-      />
-      </View>
-      </CoachTarget>
+        <CoachTarget id="raise-button">
+          {/* Android can measure a flattened view at 0,0. */}
+          <View ref={raiseRef} collapsable={false} onLayout={measureRaise}>
+            <GameButton
+              amount={raise.amount}
+              disabled={raise.disabled}
+              label={raise.label}
+              horizontalPadding={8}
+              onPress={raise.onPress}
+              compact
+              scale={buttonScale}
+              style={landscapeRaise || (short && !dirty && styles.actionShort)}
+              testID={raise.id}
+              variant={raise.variant}
+            />
+          </View>
+        </CoachTarget>
       </CoachTarget>
     </CoachTarget>
   );

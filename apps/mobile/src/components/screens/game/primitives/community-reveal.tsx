@@ -91,6 +91,7 @@ export function CommunityReveal({
   const reduceMotion = useReducedMotion();
   const progress = useSharedValue(reduceMotion ? 1 : 0);
   const [enlarged, setEnlarged] = useState(!reduceMotion);
+  const [landed, setLanded] = useState(false);
 
   // iOS scales the already drawn glyphs. Start with twice the pixels for the pop,
   // then return to native size under the flash, before the letter becomes visible again.
@@ -109,7 +110,12 @@ export function CommunityReveal({
         withTiming(1, { duration: TOTAL, easing: Easing.linear }),
       ),
     );
-    return () => cancelAnimation(progress);
+    // If the native flip gets interrupted on a transparent frame, the letter still has to show.
+    const end = setTimeout(() => setLanded(true), delayMs + TOTAL);
+    return () => {
+      clearTimeout(end);
+      cancelAnimation(progress);
+    };
   }, [delayMs, progress, reduceMotion]);
 
   const lift = -height * 1.15;
@@ -168,6 +174,7 @@ export function CommunityReveal({
     };
   });
 
+  if (landed) return <>{children(1)}</>;
   return (
     <View style={styles.root}>
       <Animated.View pointerEvents="none" style={[styles.ring, ringStyle]} />

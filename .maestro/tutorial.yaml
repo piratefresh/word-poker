@@ -1,9 +1,44 @@
 url: "${typeof WEB_URL === 'undefined' ? 'http://localhost:8081' : WEB_URL}"
-name: Tutorial coach and first action
+name: Favorite word through a first win and replay
 tags: [web, tutorial]
 ---
 - runFlow: sign-in.yaml
 - openLink: "${typeof WEB_URL === 'undefined' ? 'http://localhost:8081' : WEB_URL}/tutorial"
+- extendedWaitUntil:
+    visible:
+      id: "tutorial-word"
+    timeout: 90000
+- tapOn:
+    id: "tutorial-word"
+- inputText: "POKER"
+- tapOn:
+    id: "tutorial-deal"
+- assertVisible: "Spell POKER"
+# These ids follow the letters, wherever the shuffle put them. Tap P twice to undo it.
+- tapOn:
+    id: "word-builder-tile-warm-up-0"
+- tapOn:
+    id: "word-builder-tile-warm-up-0"
+- tapOn:
+    id: "word-builder-tile-warm-up-0"
+- tapOn:
+    id: "word-builder-tile-warm-up-1"
+- tapOn:
+    id: "word-builder-tile-warm-up-2"
+- tapOn:
+    id: "word-builder-tile-warm-up-3"
+- tapOn:
+    id: "word-builder-tile-warm-up-4"
+- repeat:
+    times: 4
+    while:
+      visible:
+        id: "tutorial-move"
+    commands:
+      - tapOn:
+          id: "tutorial-move"
+- tapOn:
+    id: "warm-up-done"
 - extendedWaitUntil:
     visible: "Your seat"
     timeout: 90000
@@ -22,3 +57,50 @@ tags: [web, tutorial]
 - extendedWaitUntil:
     visible: "The flop"
     timeout: 20000
+- tapOn:
+    id: "coach-next"
+- tapOn:
+    id: "action-raise"
+- tapOn:
+    id: "wager-preset-maximum"
+- tapOn:
+    id: "action-wager"
+- extendedWaitUntil:
+    visible: "The turn"
+    timeout: 20000
+- tapOn:
+    id: "action-check-call"
+- extendedWaitUntil:
+    visible: "The river"
+    timeout: 20000
+- tapOn:
+    id: "action-check-call"
+- extendedWaitUntil:
+    visible: "Spell POKER"
+    timeout: 20000
+- tapOn:
+    id: "word-builder-tile-P-1"
+- tapOn:
+    id: "word-builder-tile-O-1"
+- tapOn:
+    id: "word-builder-tile-K-1"
+- tapOn:
+    id: "word-builder-tile-E-1"
+- tapOn:
+    id: "word-builder-tile-R-1"
+- tapOn:
+    id: "tutorial-move"
+- assertVisible: "Lock in your word"
+- tapOn:
+    id: "action-check-call"
+- assertVisible: "Showdown"
+- tapOn:
+    id: "coach-next"
+- extendedWaitUntil:
+    visible: "You won!"
+    timeout: 20000
+- assertVisible: "13 points"
+- tapOn:
+    id: "tutorial-replay"
+- assertVisible:
+    id: "tutorial-word"

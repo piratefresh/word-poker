@@ -28,14 +28,14 @@ import {
   type ReactNode,
 } from "react";
 import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewProps, type ViewStyle } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 
 import { duration, palette } from "@/constants/theme";
 
 import { CoachCard, type CoachKind, type CoachMedia } from "./coach-card";
 import { CoachHand } from "./coach-hand";
 import { useCoachVoice } from "./coach-voice";
-import { placeCoachCard, type CoachSide, type Rect, type Size } from "./placement";
+import { coachCardWidth, placeCoachCard, type CoachSide, type Rect, type Size } from "./placement";
 
 /** One step of a tour. */
 export interface CoachStep {
@@ -45,6 +45,8 @@ export interface CoachStep {
   icon?: string;
   title: string;
   body: ReactNode;
+  /** Shorter, more specific instruction to show after a pause. */
+  tip?: string;
   /** The `CoachTarget` the card points at; absent, the card is centered with no arrow. */
   target?: string;
   /** The side the card prefers; it flips when that side has no room. Defaults to `top`. */
@@ -70,6 +72,9 @@ export type CoachGesture =
 /** The tour on screen, or `null` for none. */
 export interface CoachTour {
   kind: CoachKind;
+  portrait?: ReactNode;
+  /** Tours with no idle sequence show the spotlight and gesture immediately. */
+  hint?: "prompt" | "highlight" | "demonstrate" | "explain";
   steps: readonly CoachStep[];
   /** 0-based index into `steps`. */
   index: number;
@@ -144,6 +149,7 @@ export function CoachProvider({
   const targets = useRef(new Map<string, View[]>());
   const [tick, moved] = useReducer((count: number) => count + 1, 0);
   const window = useWindowDimensions();
+  const reduced = useReducedMotion();
   const [container, setContainer] = useState<Size | null>(null);
   const [anchor, setAnchor] = useState<{ id: string; rect: Rect } | null>(null);
   const [cardHeight, setCardHeight] = useState<number | null>(null);
@@ -175,12 +181,14 @@ export function CoachProvider({
     const host = root.current;
     setAbsent(target === undefined ? targetId : null);
     if (target === undefined || host === null) return;
+    let active = true;
     host.measureInWindow((rootX, rootY) => {
       target.measureInWindow((x, y, width, height) => {
-        setAnchor({ id: targetId, rect: { x: x - rootX, y: y - rootY, width, height } });
+        if (active) setAnchor({ id: targetId, rect: { x: x - rootX, y: y - rootY, width, height } });
       });
     });
-  }, [targetId, tick, window.width, window.height]);
+    return () => { active = false; };
+  }, [targetId, step?.id, tick, window.width, window.height]);
 
   // The helper tour runs over any table, so a step whose control is missing is read centered. A
   // lesson keeps waiting: its controls are on their way.
@@ -207,8 +215,8 @@ export function CoachProvider({
         {children}
         {tour !== null && step !== undefined ? (
           <View pointerEvents="box-none" style={styles.overlay}>
-            {rect !== null && container !== null ? <Shade container={container} rect={rect} /> : null}
-            {rect !== null && step.gesture !== undefined ? (
+            {rect && container && tour.hint !== "prompt" ? <Shade container={container} rect={rect} /> : null}
+            {rect && step.gesture && tour.hint !== "prompt" && tour.hint !== "highlight" ? (
               <GestureHand gesture={step.gesture} key={`hand-${step.id}`} rect={rect} />
             ) : null}
             {/* Measured hidden, then placed. The fade is on a view of its own, mounted once the
@@ -220,37 +228,31 @@ export function CoachProvider({
               style={[
                 styles.card,
                 placement === null
-                  ? { opacity: 0, width: container === null ? undefined : Math.min(340, container.width - 32) }
+                  ? { opacity: 0, width: container === null ? undefined : coachCardWidth(container.width) }
                   : { left: placement.left, top: placement.top, width: placement.width },
               ]}
             >
               <Animated.View
-                entering={FadeIn.duration(duration.base)}
+                entering={reduced ? undefined : FadeIn.duration(duration.base)}
                 key={placement === null ? "measuring" : "placed"}
               >
                 <CoachCard
                   advance={step.advance}
-                  body={step.body}
+                  body={tour.hint === "explain" ? step.tip ?? step.body : step.body}
                   index={tour.index}
                   kind={tour.kind}
+                  portrait={tour.portrait}
                   title={step.title}
                   total={tour.steps.length}
                   {...(step.icon === undefined ? {} : { icon: step.icon })}
                   {...(step.media === undefined ? {} : { media: step.media })}
-                  {...(step.voice === undefined ? {} : { voice })}
+                  {...(step.voice === undefined && tour.portrait == null ? {} : { voice })}
                   {...(tour.onNext === undefined ? {} : { onNext: tour.onNext })}
                   {...(tour.onPrevious === undefined ? {} : { onPrevious: tour.onPrevious })}
                   {...(tour.onClose === undefined ? {} : { onClose: tour.onClose })}
                 />
                 {placement?.arrowX != null && placement.side !== null ? (
-                  <View
-                    pointerEvents="none"
-                    style={[
-                      styles.arrow,
-                      { left: placement.arrowX - ARROW / 2 },
-                      placement.side === "top" ? styles.arrowBelow : styles.arrowAbove,
-                    ]}
-                  />
+                  <CoachArrow side={placement.side} x={placement.arrowX} />
                 ) : null}
               </Animated.View>
             </View>
@@ -258,6 +260,20 @@ export function CoachProvider({
         ) : null}
       </View>
     </CoachContext.Provider>
+  );
+}
+
+/** A card above or below a control points at its center, unless placement moved it sideways. */
+export function CoachArrow({ side, x }: { side: CoachSide; x?: number }): ReactElement {
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.arrow,
+        x == null ? { alignSelf: "center" } : { left: x - ARROW / 2 },
+        side === "top" ? styles.arrowBelow : styles.arrowAbove,
+      ]}
+    />
   );
 }
 

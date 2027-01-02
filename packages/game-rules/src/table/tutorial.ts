@@ -1,14 +1,14 @@
 /**
- * tutorial.ts — the guided lesson's hand: one authored Classic deal, its script, and the
+ * tutorial.ts — the guided lesson's hand: a Classic deal, its script, and the
  * scripted opponents who play it (STO-271).
  *
- * The lesson is an ordinary offline hand, not a second engine. `startTutorial` deals it through
- * `startHand` from a probed seed with the table's ordinary settings (`scripts/probe-tutorial.ts`
- * found it), and every move — the hero's and the bots' — goes through `reduce`. What this file
+ * The lesson is an ordinary offline hand. `startTutorial` deals it through `startHand` from a
+ * favorite word or the fallback seed found by `scripts/probe-tutorial.ts`. Every move, including
+ * the hero's and the bots', goes through `reduce`. What this file
  * adds is the script: the moves the lesson expects, in order, each a checkpoint that names its
  * actor and the table it expects to find.
  *
- * Seed 999 seats four — the offline table's own roster — with the hero on the button holding H²
+ * The fallback, seed 999, seats four — the offline table's own roster — with the hero on the button holding H²
  * and L. Pre-flop Mira, first to act, folds, and the hero owes the big blind and calls; the flop
  * (O C T) already spells CLOTH, Jay bets into it and the hero raises; the turn and the river
  * are checked through. In §19's window the hero confirms CLOTH (19) and Jay OCTET (10), so the
@@ -25,10 +25,14 @@
 
 import type { OfflineAction, PlayerId, RoundPhase, WordSubmission } from "@wordpoker/contracts";
 
+import { topWords } from "../bot/bot-word";
 import { bettingBounds } from "../money/betting";
 import { OfflineActionError } from "../core/errors";
+import { COMMUNITY_TILE_COUNT, PRIVATE_TILES_PER_PLAYER } from "../tiles/deal";
+import { fixedDeal } from "../tiles/fixed-deal";
 import { evaluateWord } from "../words/building";
 import type { Dictionary } from "../words/dictionary";
+import { scoreWord } from "../words/scoring";
 import { availableTiles, reduce, startHand, type HandResult, type OfflineState } from "./offline";
 
 /** The tutorial's seats, in seat order: the hero holds the dealer button. */
@@ -97,8 +101,8 @@ function bot(id: string, phase: RoundPhase, revealed: number, action: OfflineAct
   return { id, phase, revealed, window: action.type === "confirmWord", actor: action.playerId, action };
 }
 
-/** The lesson, move by move. The bots' moves are exactly what they play. */
-export const TUTORIAL_SCRIPT: readonly TutorialStep[] = [
+/** Every lesson plays the same streets. Only the two submissions depend on the deal. */
+const BETTING_STEPS = [
   bot("preflop-mira-fold", "preflop", 0, { type: "fold", playerId: "mira" }),
   hero("preflop-hero-call", "preflop", 0, { type: "call" }),
   bot("preflop-ellis-call", "preflop", 0, { type: "call", playerId: "ellis" }),
@@ -116,18 +120,24 @@ export const TUTORIAL_SCRIPT: readonly TutorialStep[] = [
   hero("turn-hero-check", "turn", 4, { type: "check" }),
   bot("river-jay-check", "river", 5, { type: "check", playerId: "jay" }),
   hero("river-hero-check", "river", 5, { type: "check" }),
-  hero("window-hero-word", "river", 5, {
-    type: "confirmWord",
-    word: TUTORIAL_TARGET_WORD,
-    target: TARGET_SUBMISSION,
-  }),
-  bot("window-jay-word", "river", 5, { type: "confirmWord", playerId: "jay", submission: JAY_SUBMISSION }),
 ];
+
+function scriptFor(word: string, target: WordSubmission, jay: WordSubmission): readonly TutorialStep[] {
+  return [
+    ...BETTING_STEPS,
+    hero("window-hero-word", "river", 5, { type: "confirmWord", word, target }),
+    bot("window-jay-word", "river", 5, { type: "confirmWord", playerId: "jay", submission: jay }),
+  ];
+}
+
+export const TUTORIAL_SCRIPT = scriptFor(TUTORIAL_TARGET_WORD, TARGET_SUBMISSION, JAY_SUBMISSION);
 
 /** A lesson in progress: the table, and how far through the script it is. */
 export interface TutorialRun {
   readonly state: OfflineState;
-  /** The next checkpoint, by index into `TUTORIAL_SCRIPT`; its length once the hand has paid out. */
+  readonly word: string;
+  readonly script: readonly TutorialStep[];
+  /** The next checkpoint, by index into the script, or its length after payout. */
   readonly step: number;
 }
 
@@ -155,28 +165,72 @@ export interface StartTutorialOptions {
   dictionary: Dictionary;
   nowMs: number;
   turnDurationMs?: number;
+  /** An optional warm-up word. An infeasible word gets the verified seed instead. */
+  favorite?: string;
 }
 
 /**
- * Deals the lesson: the probed seed, the three seats, the ordinary Classic table. Also the
- * restart — a fresh run carries nothing over, so the script, the deal, the drafts, the word
- * checks and the stacks all start again.
+ * Put the last letter first, so one drag can finish the word. Filler letters never duplicate a
+ * target letter. Jay always gets I and N, a low-scoring option even against a short favorite.
+ * One fixed deal and a search of one seven-tile rack bound the work independently of the word list.
+ */
+function favoriteDeal(word: string, dictionary: Dictionary) {
+  const size = PRIVATE_TILES_PER_PLAYER + COMMUNITY_TILE_COUNT;
+  if (word.length < 3 || word.length > size || !/^[A-Z]+$/.test(word) || !dictionary.isWord(word)) return null;
+  const filler = [..."EARTOSUL"].filter((letter) => !word.includes(letter)).slice(0, size - word.length);
+  let deal: ReturnType<typeof fixedDeal>;
+  try {
+    deal = fixedDeal({
+      seed: TUTORIAL_SEED,
+      playerCount: TUTORIAL_PLAYERS.length,
+      spec: {
+        hands: { 0: [word.slice(-1), word.charAt(0)], 2: ["I", "N"] },
+        board: [...word.slice(1, -1), ...filler],
+      },
+    });
+  } catch (error) {
+    // Dictionary words such as JAZZ can ask for more copies than the bag contains.
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
+
+  const available = [...(deal.privateTiles[0] ?? []), ...deal.community];
+  const ordered = [...available.slice(1, word.length), ...available.slice(0, 1)];
+  const target = { plays: ordered.map((tile) => ({ tileId: tile.id })) };
+  const hero = evaluateWord({ available, submission: target, dictionary });
+  if (!hero.valid || hero.word !== word) return null;
+  const score = scoreWord(hero.tiles).total;
+  const replies = topWords({
+    available: [...(deal.privateTiles[2] ?? []), ...deal.community],
+    dictionary,
+  }, Number.MAX_SAFE_INTEGER);
+  const jay = replies.find((reply) => reply.score < score);
+  return jay ? { deal, script: scriptFor(word, target, jay.submission) } : null;
+}
+
+/**
+ * Deals a fresh four-seat Classic hand. Restarting clears the script progress, the drafts,
+ * the word checks and the stacks.
  *
  * @throws {OfflineActionError} When the dictionary does not take the lesson's authored words
  *   from the tiles the deal gave their seats — a lesson that would coach a word the engine
  *   scores 0 is not dealt.
  */
-export function startTutorial({ dictionary, nowMs, turnDurationMs }: StartTutorialOptions): TutorialRun {
+export function startTutorial({ dictionary, nowMs, turnDurationMs, favorite }: StartTutorialOptions): TutorialRun {
+  const word = favorite?.trim().toUpperCase() ?? "";
+  const custom = word && word !== TUTORIAL_TARGET_WORD ? favoriteDeal(word, dictionary) : null;
+  const script = custom?.script ?? TUTORIAL_SCRIPT;
   const state = startHand({
     seed: TUTORIAL_SEED,
     players: TUTORIAL_PLAYERS,
     nowMs,
     dictionary,
     dealerSeat: 0,
+    ...(custom ? { deal: custom.deal } : {}),
     ...(turnDurationMs === undefined ? {} : { turnDurationMs }),
   });
 
-  for (const step of TUTORIAL_SCRIPT) {
+  for (const step of script) {
     const submission = authoredWord(step);
     if (submission === null) continue;
     const seat = state.seats.findIndex((candidate) => candidate.id === step.actor);
@@ -186,7 +240,7 @@ export function startTutorial({ dictionary, nowMs, turnDurationMs }: StartTutori
     }
   }
 
-  return { state, step: 0 };
+  return { state, step: 0, word: custom ? word : TUTORIAL_TARGET_WORD, script };
 }
 
 function authoredWord(step: TutorialStep): WordSubmission | null {
@@ -197,7 +251,7 @@ function authoredWord(step: TutorialStep): WordSubmission | null {
 /** Where the lesson stands at `nowMs`: the checkpoint it waits on, done, or off the script. */
 export function tutorialCheckpoint(run: TutorialRun, nowMs: number): TutorialCheckpoint {
   const { state } = run;
-  const step = TUTORIAL_SCRIPT[run.step];
+  const step = run.script[run.step];
 
   if (step === undefined) {
     return state.phase === "payout" && state.result !== null
@@ -286,7 +340,7 @@ export function applyTutorialAction(run: TutorialRun, action: OfflineAction, now
     return { ok: false, divergence: { stepId: step.id, expected: describeStep(step), found } };
   }
 
-  return { ok: true, run: { state: reduce(run.state, action, nowMs), step: run.step + 1 } };
+  return { ok: true, run: { ...run, state: reduce(run.state, action, nowMs), step: run.step + 1 } };
 }
 
 function matches(step: TutorialStep, action: OfflineAction): boolean {

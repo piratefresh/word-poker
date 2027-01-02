@@ -1,10 +1,12 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 import { Dimensions, Text } from "react-native";
+import * as Reanimated from "react-native-reanimated";
 
 import { FREE_PLAY, type BalanceView } from "@/components/hud";
 
 import { FOUR_PLAYER_FLOP_FIXTURE } from "./game-fixtures";
 import { GameScreen, type GameScreenProps } from "./game-screen";
+import { CommunityReveal, communityRevealDelayMs, FLOP_SETTLED_MS } from "./primitives/community-reveal";
 
 // `useSafeAreaInsets` throws without a provider, and the shipped provider needs native
 // views. The library's own mock stands in, with zero insets.
@@ -51,6 +53,23 @@ async function renderScreen(props: Partial<GameScreenProps> = {}) {
 
 afterEach(() => {
   jest.useRealTimers();
+});
+
+test("the final flop letter remains readable when its native flip stalls", async () => {
+  jest.useFakeTimers();
+  const stuck = jest.spyOn(Reanimated, "interpolate").mockReturnValue(0);
+  try {
+    const view = await render(
+      <CommunityReveal delayMs={communityRevealDelayMs(2)} width={34} height={44}>
+        {() => <Text>T</Text>}
+      </CommunityReveal>,
+    );
+    expect(view.getByText("T")).not.toBeVisible();
+    await act(() => { jest.advanceTimersByTime(FLOP_SETTLED_MS); });
+    expect(view.getByText("T")).toBeVisible();
+  } finally {
+    stuck.mockRestore();
+  }
 });
 
 test("shows one header, the HUD's own, and none of the header it replaced", async () => {
@@ -449,6 +468,8 @@ test("walks a lesson's raise one live control at a time (STO-1108)", async () =>
 
   // CONFIRM $60 alone, and it raises — no all-in sheet, the stack is far from spent.
   await rerender("raise-button");
+  // Android can still deliver the tail of the drag after the coach locks the slider.
+  await fireEvent(view.getByTestId("wager-slider"), "responderMove", { nativeEvent: { locationY: 260 } });
   expect(view.queryByTestId("all-in-button")).toBeNull();
   expect(view.getByTestId("action-wager")).toHaveTextContent(/CONFIRM/);
   await fireEvent.press(view.getByTestId("action-wager"));
