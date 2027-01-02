@@ -30,6 +30,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -180,8 +181,10 @@ function mintHandToken(): string {
 
 export function QuestsProvider({ children }: { children: ReactNode }): ReactElement {
   const { data: session } = authClient.useSession();
-  const authorized = isAccountEligible(session?.user);
-  const userId = authorized ? (session?.user.id ?? null) : null;
+  const userId = isAccountEligible(session?.user) ? (session?.user.id ?? null) : null;
+  const [account, setAccount] = useState({ userId });
+  const active = useRef<typeof account | null>(account);
+  const isCurrent = useCallback(() => active.current === account, [account]);
 
   const [coins, setCoins] = useState<number | null>(null);
   const [state, setState] = useState<QuestStateResponse | null>(null);
@@ -210,20 +213,49 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
   // Stored claims with a request out — so overlapping flushes don't send one twice.
   const inFlight = useRef(new Set<string>());
 
+  // Clear the old player's data before rendering children. Keying the provider
+  // instead would also remount its navigation stack and lose the current route.
+  if (account.userId !== userId) {
+    setAccount({ userId });
+    setCoins(null);
+    setState(null);
+    setLastCompletions([]);
+    setStreakBanner(null);
+    setLevelUp(null);
+    setClaimOutcomes({});
+    setVip(null);
+    setTierUp(null);
+  }
+
+  // A response belongs to the login that started it, even across A → B → A.
+  useLayoutEffect(() => {
+    active.current = account;
+    return () => {
+      active.current = null;
+      levelRef.current = null;
+      tierRef.current = null;
+    };
+  }, [account]);
+
   const readWallet = useCallback(
-    () =>
-      fetchWallet()
+    () => {
+      if (!isCurrent()) return Promise.resolve(null);
+      return fetchWallet()
         .then((wallet) => {
+          if (!isCurrent()) return null;
           setCoins(wallet.coins);
           return wallet.coins;
         })
-        .catch(() => null),
-    [],
+        .catch(() => null);
+    },
+    [isCurrent],
   );
 
   const refresh = useCallback(() => {
+    if (userId === null || !isCurrent()) return;
     fetchQuestState()
       .then((next) => {
+        if (!isCurrent()) return;
         const previous = levelRef.current;
         levelRef.current = next.level;
         setState(next);
@@ -240,25 +272,11 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
       })
       .catch(() => {});
     readWallet();
-  }, [readWallet, seeVip]);
+  }, [isCurrent, readWallet, seeVip, userId]);
 
   useEffect(() => {
-    if (!authorized) {
-      setCoins(null);
-      setState(null);
-      setLastCompletions([]);
-      setStreakBanner(null);
-      setLevelUp(null);
-      setClaimOutcomes({});
-      setVip(null);
-      setTierUp(null);
-      levelRef.current = null;
-      tierRef.current = null;
-      return;
-    }
-
     refresh();
-  }, [authorized, refresh]);
+  }, [refresh]);
 
   const send = useCallback(
     (claim: QueuedClaim) => {
@@ -266,6 +284,7 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
       sendQuestHandClaim({ handToken: claim.handToken, facts: claim.facts })
         .then((result) => {
           dropClaim(claim.handToken);
+          if (!isCurrent()) return;
           setClaimOutcomes((current) => ({
             ...current,
             [claim.handToken]: { status: "confirmed", xp: result.xp, level: result.level },
@@ -281,27 +300,30 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
           if (result.completed.length > 0) setLastCompletions(result.completed);
           readWallet();
           fetchQuestState()
-            .then(setState)
+            .then((next) => {
+              if (isCurrent()) setState(next);
+            })
             .catch(() => {});
         })
         .catch((error: unknown) => {
           // Unreadable never succeeds; offline, 5xx, 401 and 403 stay stored for a later flush.
           if (error instanceof QuestClaimRejectedError) {
             dropClaim(claim.handToken);
+            if (!isCurrent()) return;
             setClaimOutcomes((current) => ({ ...current, [claim.handToken]: { status: "rejected" } }));
           }
         })
         .finally(() => inFlight.current.delete(claim.handToken));
     },
-    [readWallet],
+    [isCurrent, readWallet],
   );
 
   const flush = useCallback(() => {
-    if (userId === null) return;
+    if (userId === null || !isCurrent()) return;
     for (const claim of readClaims()) {
       if (claim.userId === userId && !inFlight.current.has(claim.handToken)) send(claim);
     }
-  }, [send, userId]);
+  }, [isCurrent, send, userId]);
 
   // Authorizing (app start, sign-in) and every return to the foreground send what is stored.
   useEffect(() => {
@@ -316,7 +338,7 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
 
   const reportHand = useCallback(
     (facts: QuestHandFacts | null): HandReport | null => {
-      if (userId === null || facts === null) return null;
+      if (userId === null || facts === null || !isCurrent()) return null;
 
       // Frozen before this claim joins the queue, so a later hand's preview starts above it.
       const queuedXp = readClaims()
@@ -329,7 +351,7 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
 
       return { handToken, baselineXp };
     },
-    [flush, state, userId],
+    [flush, isCurrent, state, userId],
   );
 
   const dismissStreakBanner = useCallback(() => setStreakBanner(null), []);

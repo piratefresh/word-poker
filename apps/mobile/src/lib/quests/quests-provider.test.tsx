@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
+import type { QuestClaimResponse, QuestStateResponse, WalletResponse } from "@wordpoker/contracts";
 import { AppState } from "react-native";
 
 import { authClient } from "@/auth/client/auth-client";
@@ -76,17 +77,20 @@ describe("QuestsProvider", () => {
     const { result } = await hook();
 
     expect(result.current.coins).toBeNull();
+    await act(() => result.current.refresh());
     expect(questState).not.toHaveBeenCalled();
+    expect(wallet).not.toHaveBeenCalled();
 
-    await act(() => reportHandNoop());
+    expect(result.current.reportHand(FACTS)).toBeNull();
     expect(claim).not.toHaveBeenCalled();
   });
 
   test("reads nothing while signed in but unverified", async () => {
     signedIn(false);
-    await hook();
+    const { result } = await hook();
 
-    await act(() => reportHandNoop());
+    await act(() => result.current.refresh());
+    expect(result.current.reportHand(FACTS)).toBeNull();
     expect(questState).not.toHaveBeenCalled();
     expect(wallet).not.toHaveBeenCalled();
   });
@@ -97,6 +101,52 @@ describe("QuestsProvider", () => {
 
     await waitFor(() => expect(result.current.coins).toBe(1000));
     expect(result.current.state).toEqual(EMPTY_STATE);
+  });
+
+  test("switching verified accounts clears the previous reading and starts one for the new player", async () => {
+    signedIn();
+    questState.mockResolvedValueOnce({ ...EMPTY_STATE, streak: { current: 3, creditedToday: 100 } });
+    const { result, rerender } = await hook();
+    await waitFor(() => expect(result.current.coins).toBe(1000));
+
+    questState.mockReturnValueOnce(new Promise(() => {}));
+    wallet.mockReturnValueOnce(new Promise(() => {}));
+    signedIn(true, "user_2");
+    await rerender({});
+    expect(questState).toHaveBeenCalledTimes(2);
+    expect(wallet).toHaveBeenCalledTimes(2);
+    expect(result.current.state).toBeNull();
+    expect(result.current.coins).toBeNull();
+    expect(result.current.streakBanner).toBeNull();
+  });
+
+  test("late reads and a settled claim cannot cross accounts", async () => {
+    const oldQuests = Promise.withResolvers<QuestStateResponse>();
+    const oldWallet = Promise.withResolvers<WalletResponse>();
+    const oldClaim = Promise.withResolvers<QuestClaimResponse>();
+    questState.mockReturnValueOnce(oldQuests.promise);
+    wallet.mockReturnValueOnce(oldWallet.promise);
+    claim.mockReturnValueOnce(oldClaim.promise);
+    signedIn();
+    const { result, rerender } = await hook();
+    await act(() => result.current.reportHand(FACTS));
+    signedIn(true, "user_2");
+    await rerender({});
+    await waitFor(() => expect(result.current.coins).toBe(1000));
+    await act(async () => {
+      oldClaim.resolve({ completed: ["win-word-3"], duplicate: false, level: 4, xp: 437 });
+      oldQuests.resolve({ ...EMPTY_STATE, xp: 400, level: 4, streak: { current: 5, creditedToday: 150 } });
+      oldWallet.resolve({ coins: 98765, welcomed: true });
+    });
+    expect(storedClaims()).toEqual([]);
+    expect(result.current.state).toEqual(EMPTY_STATE);
+    expect(result.current.coins).toBe(1000);
+    expect(result.current.levelUp).toBeNull();
+    expect(result.current.streakBanner).toBeNull();
+    expect(result.current.lastCompletions).toEqual([]);
+    expect(result.current.claimOutcomes).toEqual({});
+    expect(questState).toHaveBeenCalledTimes(2);
+    expect(wallet).toHaveBeenCalledTimes(2);
   });
 
   test("shows the streak banner when the read credits today, and dismiss clears it", async () => {
@@ -275,8 +325,3 @@ describe("QuestsProvider", () => {
     await waitFor(() => expect(claim).toHaveBeenCalledTimes(3), undefined); // the retry, then the new claim
   });
 });
-
-async function reportHandNoop(): Promise<void> {
-  // Lets pending microtasks settle in tests that assert nothing was fetched.
-  await Promise.resolve();
-}
