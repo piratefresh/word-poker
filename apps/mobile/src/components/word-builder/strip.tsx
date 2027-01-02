@@ -63,7 +63,7 @@ export interface StripEntry {
 }
 
 /** The ids a list of entries is ordered by. */
-const idsOf = (entries: readonly StripEntry[]): readonly string[] =>
+export const idsOf = (entries: readonly StripEntry[]): readonly string[] =>
   entries.map((entry) => entry.tile.id);
 
 /** Fisher–Yates over a copy: every arrangement equally likely, the caller's list untouched. */

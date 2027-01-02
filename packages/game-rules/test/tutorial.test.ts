@@ -37,14 +37,14 @@ const LOT = word("L-1", "O-1", "T-3");
 const HTOLC = word("H-1", "T-3", "O-1", "L-1", "C-2");
 
 /** The hero's coached move at a checkpoint, with the word it confirms swappable. */
-function heroAction(step: TutorialStep, submission: WordSubmission): OfflineAction {
+function heroAction(step: TutorialStep, submission?: WordSubmission): OfflineAction {
   assert.ok("move" in step);
   const move = step.move;
   switch (move.type) {
     case "raise":
       return { type: "raise", playerId: TUTORIAL_HERO, amount: move.amount };
     case "confirmWord":
-      return { type: "confirmWord", playerId: TUTORIAL_HERO, submission };
+      return { type: "confirmWord", playerId: TUTORIAL_HERO, submission: submission ?? move.target };
     default:
       return { type: move.type, playerId: TUTORIAL_HERO };
   }
@@ -75,8 +75,8 @@ interface Visit {
  * Plays the lesson to its end, one beat per action, and records each checkpoint as it is met.
  * The bots' moves come only from `nextScriptedAction`; each beat applies exactly one.
  */
-function replay(heroWord: WordSubmission = CLOTH): { run: TutorialRun; visits: Visit[] } {
-  let run = startTutorial({ dictionary, nowMs: NOW });
+function replay(heroWord?: WordSubmission, favorite = ""): { run: TutorialRun; visits: Visit[] } {
+  let run = startTutorial({ dictionary, nowMs: NOW, favorite });
   let now = NOW;
   const visits: Visit[] = [];
   for (;;) {
@@ -185,6 +185,33 @@ describe("tutorial scenario (STO-271)", () => {
 
   it("replays the same hand every time", () => {
     assert.deepEqual(cloneState(replay().run.state), cloneState(replay().run.state));
+  });
+
+  for (const favorite of ["TEA", "QUIZ", "POKER", "BANANA", "MONSTER"]) {
+    it(`deals ${favorite} reproducibly and wins outright against a legal submission`, () => {
+      const { run, visits } = replay(undefined, favorite);
+      const { state } = run;
+      assert.equal(run.word, favorite);
+      assert.equal(state.result?.winner, TUTORIAL_HERO);
+      const [hero, jay] = state.result?.standings ?? [];
+      assert.ok(hero && jay && jay.word && dictionary.isWord(jay.word));
+      assert.equal(hero.word, favorite);
+      assert.ok(hero.score > jay.score && jay.score > 0);
+      assert.equal(state.seats[0]?.stack, 1100);
+      assert.deepEqual(visits, replay().visits);
+      const tiles = state.seats.flatMap((seat) => seat.privateTiles).concat(state.community);
+      assert.equal(new Set(tiles.map((tile) => tile.id)).size, 13);
+      assert.deepEqual(cloneState(replay(undefined, favorite.toLowerCase()).run.state), cloneState(state));
+    });
+  }
+
+  it("falls back for skipped, invalid, oversized, over-bag and tied favorites", () => {
+    const standard = startTutorial({ dictionary, nowMs: NOW });
+    for (const favorite of ["", "IN", "NO-WAY", "ELEPHANT", "ZZZZ", "JAZZ", "PIZZA"]) {
+      assert.deepEqual(startTutorial({ dictionary, nowMs: NOW, favorite }), standard);
+    }
+    const tied = { ...dictionary, isWord: (word: string) => ["CLOTH", "OCTET", "TEA", "TEN"].includes(word) };
+    assert.equal(startTutorial({ dictionary: tied, nowMs: NOW, favorite: "TEA" }).word, TUTORIAL_TARGET_WORD);
   });
 
   it("keeps the actual result of a word the lesson did not coach", () => {

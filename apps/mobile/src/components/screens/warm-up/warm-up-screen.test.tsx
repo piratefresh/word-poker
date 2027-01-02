@@ -48,7 +48,7 @@ describe("<WarmUpScreen />", () => {
   it("skips straight to the tutorial", async () => {
     await render(<WarmUpScreen />);
     await fireEvent.press(screen.getByText("SKIP"));
-    expect(router.replace).toHaveBeenCalledWith("/tutorial");
+    expect(router.replace).toHaveBeenCalledWith("/tutorial?stage=hand");
   });
 
   it("refuses a word the dictionary does not hold", async () => {
@@ -72,7 +72,7 @@ describe("<WarmUpScreen />", () => {
     expect(screen.getByText("That's POKER.")).toBeOnTheScreen();
     expect(screen.queryByTestId("coach-hand")).toBeNull();
     await fireEvent.press(screen.getByText("START THE TUTORIAL"));
-    expect(router.replace).toHaveBeenCalledWith("/tutorial");
+    expect(router.replace).toHaveBeenCalledWith("/tutorial?stage=hand");
   });
 
   it("asks for a drag once every tile is in but out of order", async () => {

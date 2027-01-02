@@ -36,10 +36,14 @@ export interface CoachMedia {
 
 export interface CoachCardProps {
   kind: CoachKind;
+  /** A dealer can speak directly from the card, in place of the stamp and letter. */
+  portrait?: ReactNode;
   /** The badge's letter or number; omitted, the title sits alone. */
   icon?: string;
   title: string;
   body: ReactNode;
+  /** Keep a rack below an inline card still when its hint gets shorter. */
+  reserveLines?: number;
   /** 0-based. */
   index: number;
   total: number;
@@ -55,9 +59,11 @@ export interface CoachCardProps {
 
 export function CoachCard({
   kind,
+  portrait,
   icon,
   title,
   body,
+  reserveLines = 1,
   media,
   voice,
   index,
@@ -76,17 +82,27 @@ export function CoachCard({
       accessibilityLabel={`${coach ? "Coach" : "Helper"}: ${title}`}
       aria-live="polite"
       id={webTestID("coach-card")}
-      style={styles.card}
+      style={[styles.card, portrait != null && styles.compact]}
       testID="coach-card"
     >
       <View style={styles.stampRow}>
-        <Text style={styles.stamp}>{coach ? "COACH" : "HELPER"}</Text>
+        {portrait != null ? (
+          <>
+            {portrait}
+            <Text accessibilityRole="header" style={styles.title}>
+              {title}
+            </Text>
+          </>
+        ) : (
+          <Text style={styles.stamp}>{coach ? "COACH" : "HELPER"}</Text>
+        )}
         <View style={styles.stampEnd}>
           {voice === undefined ? null : (
             <Pressable
               accessibilityLabel={voice.on ? "Mute the coach's voice" : "Turn on the coach's voice"}
               accessibilityRole="switch"
               accessibilityState={{ checked: voice.on }}
+              aria-checked={voice.on}
               hitSlop={10}
               onPress={voice.toggle}
               testID="coach-voice"
@@ -102,7 +118,9 @@ export function CoachCard({
               />
             </Pressable>
           )}
-          {coach ? (
+          {portrait != null && onClose ? (
+            <CoachButton label="Skip" onPress={onClose} testID="coach-close" tone="quiet" />
+          ) : coach && portrait == null ? (
             <Text style={[styles.stamp, styles.stampCount]} testID="coach-count">
               {`${index + 1}/${total}`}
             </Text>
@@ -110,16 +128,18 @@ export function CoachCard({
         </View>
       </View>
 
-      <View style={styles.titleRow}>
-        {icon ? (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{icon}</Text>
-          </View>
-        ) : null}
-        <Text accessibilityRole="header" style={styles.title}>
-          {title}
-        </Text>
-      </View>
+      {portrait == null ? (
+        <View style={styles.titleRow}>
+          {icon ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{icon}</Text>
+            </View>
+          ) : null}
+          <Text accessibilityRole="header" style={styles.title}>
+            {title}
+          </Text>
+        </View>
+      ) : null}
 
       {media === undefined ? null : (
         <Image
@@ -132,34 +152,43 @@ export function CoachCard({
         />
       )}
 
-      {typeof body === "string" ? <Text style={styles.body}>{body}</Text> : body}
+      {typeof body === "string" ? (
+        <Text style={[styles.body, { minHeight: reserveLines * styles.body.lineHeight }]}>{body}</Text>
+      ) : body}
 
       {coach ? (
-        <View style={styles.track}>
-          <View style={[styles.fill, { width: `${progress * 100}%` }]} />
+        <View style={styles.progress}>
+          <View style={styles.track}>
+            <View style={[styles.fill, { width: `${progress * 100}%` }]} />
+          </View>
+          {portrait != null ? (
+            <Text style={styles.stamp} testID="coach-count">{`${index + 1}/${total}`}</Text>
+          ) : null}
         </View>
       ) : null}
 
-      <View style={styles.controls}>
-        {index > 0 && onPrevious ? (
-          <CoachButton label="Previous" onPress={onPrevious} testID="coach-previous" tone="quiet" />
-        ) : onClose ? (
-          <CoachButton label={coach ? "Skip" : "Close"} onPress={onClose} testID="coach-close" tone="quiet" />
-        ) : (
-          <View style={styles.slot} />
-        )}
-        <Text style={styles.footer}>{`${index + 1} of ${total}`}</Text>
-        {advance === "next" && onNext ? (
-          <CoachButton
-            label={last ? "Finish" : "Next"}
-            onPress={onNext}
-            testID="coach-next"
-            tone={last ? "felt" : "gold"}
-          />
-        ) : (
-          <View style={styles.slot} />
-        )}
-      </View>
+      {portrait == null || advance === "next" ? (
+        <View style={styles.controls}>
+          {index > 0 && onPrevious ? (
+            <CoachButton label="Previous" onPress={onPrevious} testID="coach-previous" tone="quiet" />
+          ) : onClose && portrait == null ? (
+            <CoachButton label={coach ? "Skip" : "Close"} onPress={onClose} testID="coach-close" tone="quiet" />
+          ) : (
+            <View style={styles.slot} />
+          )}
+          {portrait == null ? <Text style={styles.footer}>{`${index + 1} of ${total}`}</Text> : null}
+          {advance === "next" && onNext ? (
+            <CoachButton
+              label={last ? "Finish" : "Next"}
+              onPress={onNext}
+              testID="coach-next"
+              tone={last ? "felt" : "gold"}
+            />
+          ) : (
+            <View style={styles.slot} />
+          )}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -214,9 +243,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
   },
+  compact: {
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
   stampRow: {
     alignItems: "center",
     flexDirection: "row",
+    gap: spacing.sm,
     justifyContent: "space-between",
     marginBottom: spacing.xs,
   },
@@ -224,6 +258,7 @@ const styles = StyleSheet.create({
     color: palette.gold500,
     fontFamily: fonts.monoBold,
     fontSize: fontSize.micro,
+    lineHeight: 12,
     letterSpacing: 1.8,
   },
   stampCount: {
@@ -232,7 +267,7 @@ const styles = StyleSheet.create({
   stampEnd: {
     alignItems: "center",
     flexDirection: "row",
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   titleRow: {
     alignItems: "center",
@@ -271,11 +306,17 @@ const styles = StyleSheet.create({
     fontSize: fontSize.small,
     lineHeight: 19,
   },
+  progress: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
   track: {
     backgroundColor: "rgba(43,24,16,0.1)",
     borderRadius: radius.pill,
+    flex: 1,
     height: 4,
-    marginTop: spacing.md,
     overflow: "hidden",
   },
   fill: {
@@ -307,8 +348,8 @@ const styles = StyleSheet.create({
     borderWidth: border.hairline,
     justifyContent: "center",
     minHeight: 32,
-    minWidth: 76,
-    paddingHorizontal: spacing.md,
+    minWidth: 54,
+    paddingHorizontal: spacing.sm,
   },
   buttonGold: {
     backgroundColor: palette.gold400,
