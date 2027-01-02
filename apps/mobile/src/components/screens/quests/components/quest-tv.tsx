@@ -1,0 +1,132 @@
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
+import { Platform, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+
+import { fonts, gradients, tileMaterial } from "@/constants/theme";
+import { formatCoins } from "@/lib/ui/format";
+import { webTestID } from "@/lib/ui/web-id";
+
+import { QUEST_LOOKS, type QuestLook, type QuestTvData } from "../quest-tvs";
+import { QuestCoin } from "./quest-coin";
+
+const CHIP = require("@/assets/images/ui/v2/quests/chip.webp");
+/** Browsers can even out a description's lines; on a device they wrap as they fall. */
+const BALANCED = (Platform.OS === "web" ? { textWrap: "balance" } : null) as TextStyle | null;
+/** Keeps “5-letter” in one piece there too. */
+const unbroken = (text: string): string => (Platform.OS === "web" ? text.replace(/-(?=\w)/g, "-\u2060") : text);
+/** Away from the screen's light. */
+const DUSK = "#2a1157";
+const ASLEEP = ["#3a1d70", "#21103f"] as const;
+
+interface QuestTvProps {
+  readonly quest: QuestTvData;
+  /** The description's size; the rest of the screen is set from it. */
+  readonly text: number;
+  /** One of the large TVs the quests in progress get. */
+  readonly large?: boolean;
+  readonly style?: StyleProp<ViewStyle>;
+}
+
+/** What one TV shows: an open quest, or a paid one with its screen dimmed. */
+export function QuestTv({ quest, text, large = false, style }: QuestTvProps) {
+  const { id, title, description, goal, reward, progress, done } = quest;
+  const look = QUEST_LOOKS[id];
+  const counting = goal > 1;
+  const titleSize = text * (large ? 1.8 : 1.2);
+  const label = done
+    ? `${title}, done, ${formatCoins(reward)} coins paid`
+    : `${title}. ${description} ${counting ? `${progress} of ${goal}` : "Once"}, pays ${formatCoins(reward)} coins`;
+  return (
+    <View accessibilityLabel={label} accessible id={webTestID(`quest-row-${id}`)} style={[styles.tv, style]} testID={`quest-row-${id}`}>
+      <LinearGradient
+        colors={done ? ASLEEP : [look.hue, look.hue, DUSK]}
+        end={{ x: 0.25, y: 1 }}
+        locations={done ? undefined : [0, 0.22, 0.88]}
+        start={{ x: 0, y: 0 }}
+        style={[styles.screen, { padding: text * (large ? 0.9 : 0.62) }]}
+      >
+        <Picture look={look} size={text * (large ? 2.25 : 1.2)} />
+        <View style={styles.words}>
+          <Text style={[styles.title, { fontSize: titleSize, lineHeight: titleSize * 1.12 }]}>{title}</Text>
+          {done ? (
+            <View style={[styles.paid, { marginTop: text * 0.4 }]}>
+              <Image contentFit="contain" source={CHIP} style={{ width: titleSize * 1.4, height: titleSize * 1.4 }} />
+              <Text style={[styles.paidText, { fontSize: titleSize * 1.1 }]}>{`Paid +${formatCoins(reward)}`}</Text>
+            </View>
+          ) : (
+            <>
+              <Text style={[styles.description, BALANCED, { fontSize: text * (large ? 1.1 : 1), lineHeight: text * (large ? 1.38 : 1.26) }]}>{unbroken(description)}</Text>
+              {counting ? (
+                <View style={[styles.track, { height: text * (large ? 0.6 : 0.45), marginTop: text * 0.5 }]}>
+                  <LinearGradient
+                    colors={["#ffdc72", "#f8ad31"]}
+                    style={[styles.progress, { width: `${Math.min(100, Math.max(0, (progress / goal) * 100))}%` }]}
+                  />
+                </View>
+              ) : null}
+              <View style={[styles.foot, { marginTop: text * 0.35 }]}>
+                <Text style={[styles.count, { fontSize: text * (large ? 1.1 : 1) }]}>{counting ? `${progress}/${goal}` : "Once"}</Text>
+                <View style={styles.pay}>
+                  <QuestCoin size={text * 1.25} />
+                  <Text style={[styles.reward, { fontSize: text * (large ? 1.5 : 1.2) }]}>{`+${formatCoins(reward)}`}</Text>
+                </View>
+              </View>
+            </>
+          )}
+        </View>
+      </LinearGradient>
+      <LinearGradient
+        colors={["rgba(255,255,255,0.13)", "rgba(255,255,255,0.04)", "rgba(255,255,255,0)"]}
+        end={{ x: 0.5, y: 0.45 }}
+        locations={[0, 0.5, 0.52]}
+        start={{ x: 0, y: 0 }}
+        style={styles.glare}
+      />
+    </View>
+  );
+}
+
+/** The quest's picture: its word in letter tiles, or its number. */
+function Picture({ look: { tiles, figure }, size }: { look: QuestLook; size: number }) {
+  return (
+    <View aria-hidden importantForAccessibility="no-hide-descendants" style={[styles.picture, { height: size * 1.25, gap: size * 0.13 }]}>
+      {tiles ? (
+        tiles.split("").map((letter, index) => (
+          <LinearGradient
+            colors={gradients.tile.colors}
+            end={gradients.tile.end}
+            key={index}
+            start={gradients.tile.start}
+            style={[styles.tile, { width: size, height: size * 1.1, borderRadius: size * 0.16, borderBottomWidth: Math.max(1.5, size * 0.1) }]}
+          >
+            <Text allowFontScaling={false} style={[styles.letter, { fontSize: size * 0.72, lineHeight: size * 0.95 }]}>{letter}</Text>
+          </LinearGradient>
+        ))
+      ) : (
+        <Text allowFontScaling={false} style={[styles.figure, { fontSize: size * 1.3, lineHeight: size * 1.4 }]}>{figure}</Text>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  tv: { overflow: "hidden", backgroundColor: ASLEEP[1] },
+  screen: { flexGrow: 1 },
+  glare: { ...StyleSheet.absoluteFill, pointerEvents: "none" },
+  picture: { flexDirection: "row", alignItems: "center" },
+  // A seven-letter word narrows its tiles rather than leave a phone's screen.
+  tile: { flexShrink: 1, minWidth: 0, alignItems: "center", justifyContent: "center", borderBottomColor: tileMaterial.slab },
+  letter: { fontFamily: fonts.arcade, color: tileMaterial.ink },
+  figure: { fontFamily: fonts.arcade, color: "#fff6e7" },
+  words: { flexGrow: 1, justifyContent: "flex-end", paddingTop: 4 },
+  title: { fontFamily: fonts.arcade, color: "#fff6e7" },
+  description: { marginTop: 3, fontFamily: fonts.rubikMedium, color: "#fff6e7" },
+  track: { overflow: "hidden", borderRadius: 99, backgroundColor: "rgba(28,11,38,0.69)" },
+  progress: { height: "100%", borderRadius: 99 },
+  foot: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 8 },
+  count: { fontFamily: fonts.rubikSemiBold, color: "#fff6e7", fontVariant: ["tabular-nums"] },
+  pay: { flexDirection: "row", alignItems: "center", gap: 5, marginLeft: "auto" },
+  reward: { fontFamily: fonts.arcade, color: "#ffd25c" },
+  paid: { flexDirection: "row", alignItems: "center", gap: 7 },
+  paidText: { flexShrink: 1, fontFamily: fonts.arcade, color: "#a4ffd4" },
+});
