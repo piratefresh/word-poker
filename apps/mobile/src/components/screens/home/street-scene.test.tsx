@@ -41,6 +41,16 @@ const scene = (width = 390, height = 844, covered = false, storeOpen = false) =>
 );
 const hidden = { includeHiddenElements: true };
 
+test("a direct Friends visit leaves the Home street on its still until Home is visible", async () => {
+  mockSegments = ["(tabs)", "friends"];
+  const view = await render(scene());
+  expect(mockCanvas).toBeNull();
+  expect(view.getByTestId("home-street", hidden)).toBeOnTheScreen();
+  mockSegments = ["(tabs)"];
+  await view.rerender(scene());
+  expect(mockCanvas).not.toBeNull();
+});
+
 beforeEach(() => {
   mockSegments = ["(tabs)"];
   mockReduced = false;

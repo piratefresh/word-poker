@@ -1,12 +1,10 @@
 import { auth } from "@/auth/server/auth";
-import { normalizePasswordResetRequest } from "@/auth/server/auth-request";
+import { isPhone, normalizePasswordResetRequest } from "@/auth/server/auth-request";
 import {
   deepLinkInterstitial,
   webResetPasswordPage,
 } from "@/auth/server/reset-password-web";
-
-/** Phones (and tablets) run the native app; everything else is treated as desktop. */
-const MOBILE_UA = /android|iphone|ipad|ipod|mobile/i;
+import { RESET_PASSWORD_DEEP_LINK } from "@/constants/links";
 
 /** The reset token is the final path segment: `/api/auth/reset-password/<token>`. */
 function tokenFromRequest(request: Request): string | null {
@@ -23,14 +21,14 @@ function tokenFromRequest(request: Request): string | null {
  * - Phone: let Better Auth validate the token and produce its `wordpoker://`
  *   redirect (repairing the Gmail-mangled query first), then serve that as an
  *   interstitial so the app reliably opens.
- * - Desktop: there is no app to open, so serve a web form that resets over the
- *   same API endpoint.
+ * - Desktop: open the same card on the web. Keep the standalone form for links
+ *   without the app's callback.
  */
 export const GET = async (request: Request): Promise<Response> => {
-  const isMobile = MOBILE_UA.test(request.headers.get("user-agent") ?? "");
-
-  if (isMobile) {
-    const response = await auth.handler(normalizePasswordResetRequest(request));
+  const normalized = normalizePasswordResetRequest(request);
+  const phone = isPhone(request);
+  if (phone || new URL(normalized.url).searchParams.get("callbackURL") === RESET_PASSWORD_DEEP_LINK) {
+    const response = await auth.handler(normalized);
     const location = response.headers.get("location");
 
     // Better Auth answers a valid (or invalid) token with a 3xx to the app's
@@ -41,7 +39,14 @@ export const GET = async (request: Request): Promise<Response> => {
       location &&
       !/^https?:/i.test(location)
     ) {
-      return deepLinkInterstitial(location);
+      if (phone) return deepLinkInterstitial(location);
+      const params = new URL(location).searchParams;
+      const token = params.get("token");
+      const outcome = token && !params.has("error") ? `token=${encodeURIComponent(token)}` : "error=INVALID_TOKEN";
+      return new Response(null, {
+        status: 303,
+        headers: { location: `/reset-password?${outcome}`, "cache-control": "no-store", "referrer-policy": "no-referrer" },
+      });
     }
 
     return response;
@@ -50,7 +55,7 @@ export const GET = async (request: Request): Promise<Response> => {
   const token = tokenFromRequest(request);
 
   if (!token) {
-    return auth.handler(normalizePasswordResetRequest(request));
+    return auth.handler(normalized);
   }
 
   return webResetPasswordPage(token);

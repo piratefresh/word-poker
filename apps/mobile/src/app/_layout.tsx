@@ -190,6 +190,8 @@ export function RootLayout() {
                 {/* Outside the guards: the emailed reset link may land while a stale
                     session is still on the device, and the reset has to win. */}
                 <Stack.Screen name="reset-password" />
+                {/* So is the verification link: it may be opened where nobody is signed in. */}
+                <Stack.Screen name="verify-email" options={{ animation: 'fade' }} />
                 <Stack.Screen name="delete-account" />
                 <Stack.Screen name="privacy" />
                 <Stack.Screen name="beta" />
@@ -227,7 +229,7 @@ export function RootLayout() {
 const WEB_LAUNCH_URL = typeof document === "undefined" ? null : document.URL;
 
 function needsAccount(destination: Destination): boolean {
-  return destination.pathname === "/friends" || destination.pathname === "/hosted";
+  return destination.pathname === "/friends" || destination.pathname === "/hosted" || destination.pathname === "/verify-email";
 }
 
 function DeepLinks({

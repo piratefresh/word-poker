@@ -260,6 +260,59 @@ describe("platform-auth plugin", { skip: !serverUrl && "no TEST_DATABASE_URL" },
     assert.notEqual((await sessionOf({ cookie: cookieOf(await restore("player-1")) })).user.id, adaId);
   });
 
+  it("pays one welcome grant when the player uses both the link and the code, in either order", async (t) => {
+    // Use the existing Postgres schema, including the wallet_event welcome-once index.
+    const { WELCOME_GRANT } = await import("@wordpoker/contracts");
+    const { afterEmailVerification } = await import("./auth-verification.ts");
+    const { verificationCodes } = await import("./verification-codes.ts");
+    const payments = [];
+    const previous = process.env;
+    process.env = { ...previous, REVENUECAT_PROJECT_ID: "test", REVENUECAT_SECRET_API_KEY: "test" };
+    t.after(() => { process.env = previous; });
+    t.mock.method(globalThis, "fetch", async (url, init) => {
+      assert.match(url, /\/virtual_currencies\/transactions$/);
+      payments.push(JSON.parse(init.body).adjustments.COIN);
+      return Response.json({ items: [{ currency_code: "COIN", balance: WELCOME_GRANT }] });
+    });
+    let link;
+    let otp;
+    const instance = await makeAuth({}, {
+      plugins: [verificationCodes],
+      emailVerification: {
+        sendOnSignUp: true,
+        async sendVerificationEmail({ user, url }) {
+          link = url;
+          otp = await instance.api.createVerificationOTP({ body: { email: user.email, type: "email-verification" } });
+        },
+        afterEmailVerification,
+      },
+    });
+    for (const first of ["code", "link"]) {
+      const email = `${first}-first@example.test`;
+      const signup = await call(instance, "/sign-up/email", {
+        name: "Ada", email, password: "fixture-password", callbackURL: "/verify-email?result=verified",
+      });
+      assert.equal(signup.status, 200);
+      const { user } = await signup.json();
+      const follow = async () => {
+        const response = await instance.handler(new Request(link));
+        assert.equal(response.headers.get("location"), "/verify-email?result=verified");
+      };
+      const submit = async () => {
+        const response = await call(instance, "/email-otp/verify-email", { email, otp });
+        assert.equal(response.status, 200);
+      };
+      const count = payments.length;
+      const steps = first === "code" ? [submit, follow] : [follow, submit];
+      for (const step of steps) {
+        await step();
+        assert.deepEqual(payments.slice(count), [WELCOME_GRANT]);
+      }
+      const rows = await pool.query("select amount, status from wallet_event where user_id = $1 and kind = 'welcome'", [user.id]);
+      assert.deepEqual(rows.rows, [{ amount: WELCOME_GRANT, status: "applied" }]);
+    }
+  });
+
   it("a provider without a verifier is disabled, and limits hold in the database", async () => {
     const disabled = await makeAuth({});
     const refused = await call(disabled, "/platform-auth/begin", { provider: "game-center", intent: "sign-in" });

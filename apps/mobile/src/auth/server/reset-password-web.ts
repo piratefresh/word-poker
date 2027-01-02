@@ -14,20 +14,7 @@
  *   that resets the password over the same API the app would call.
  */
 
-const brand = {
-  felt: "#051410",
-  card: "#060d06",
-  border: "rgba(212,175,55,0.24)",
-  gold: "#d4af37",
-  onGold: "#1a1208",
-  cream: "#f4e4c1",
-  dim: "rgba(232,220,192,0.6)",
-  faint: "rgba(232,220,192,0.35)",
-  danger: "#e08a7a",
-} as const;
-
-const sans = "'Helvetica Neue',Helvetica,Arial,sans-serif";
-const serif = "Georgia,'Times New Roman',serif";
+import { brand, display, sans } from "./sign-look";
 
 /** Better Auth's default `minPasswordLength`; mirror it for a friendly message. */
 const MIN_PASSWORD_LENGTH = 8;
@@ -49,6 +36,7 @@ const pageShell = (title: string, main: string, script = ""): string => `<!docty
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${title}</title>
     <style>
+      @font-face { font-family: "Lilita One"; src: url("/auth/lilita-one.ttf") format("truetype"); font-display: swap; }
       *, *::before, *::after { box-sizing: border-box; }
       body {
         margin: 0;
@@ -57,17 +45,32 @@ const pageShell = (title: string, main: string, script = ""): string => `<!docty
         align-items: center;
         justify-content: center;
         padding: 24px;
-        background: ${brand.felt};
-        color: ${brand.cream};
+        background: ${brand.night} url("/auth/courtyard.webp") 72% 50% / cover no-repeat;
+        color: ${brand.title};
         font-family: ${sans};
       }
       main {
         width: 100%;
-        max-width: 400px;
-        background: ${brand.card};
-        border: 1px solid ${brand.border};
-        border-radius: 14px;
-        padding: 32px;
+        max-width: 440px;
+        /* The marquee: a strip of bulbs along each side of the orange frame, over the dark face. */
+        --bulb: radial-gradient(circle, #fff3c4 0 3px, #ffc45c 3.5px 5px, #c8702f 5.5px 6.5px, rgba(255,184,84,0.55) 7px, transparent 11px);
+        background:
+          var(--bulb) top / 34px 22px round no-repeat,
+          var(--bulb) bottom / 34px 22px round no-repeat,
+          var(--bulb) left / 22px 34px no-repeat round,
+          var(--bulb) right / 22px 34px no-repeat round;
+        background-color: #a03a44;
+        box-shadow: inset 0 0 0 2px #ed7958, 0 0 40px rgba(255,100,34,0.35), 0 18px 40px rgba(0,0,0,0.5);
+        border-radius: 17px;
+        padding: 22px;
+      }
+      /* Beside the club where there is room, like the app's own sign. */
+      @media (min-width: 900px) { body { justify-content: flex-start; padding-left: 5vw; background-position: 100% 50%; } }
+      .face {
+        padding: 22px 20px 24px;
+        background: linear-gradient(#351b48, #180d2a);
+        border: 3px solid ${brand.rim};
+        border-radius: 10px;
       }
       .eyebrow {
         margin: 0;
@@ -77,29 +80,29 @@ const pageShell = (title: string, main: string, script = ""): string => `<!docty
         color: ${brand.gold};
       }
       h1 {
-        margin: 20px 0 0;
-        font-family: ${serif};
-        font-size: 24px;
-        line-height: 32px;
-        font-weight: 700;
+        margin: 10px 0 0;
+        font-family: ${display};
+        font-size: 27px;
+        line-height: 34px;
+        font-weight: 400;
       }
-      p.sub { margin: 12px 0 0; font-size: 15px; line-height: 22px; color: ${brand.dim}; }
-      label { display: block; margin: 24px 0 8px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: ${brand.gold}; }
+      p.sub { margin: 12px 0 0; font-size: 15px; line-height: 22px; color: ${brand.body}; }
+      label { display: block; margin: 24px 0 8px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: ${brand.body}; }
       /* The bordered frame is a row: the input, then the eye, each with its own room. */
       .pw {
         display: flex;
         align-items: stretch;
-        background: rgba(0,0,0,0.25);
-        border: 1px solid ${brand.border};
-        border-radius: 8px;
+        background: #0d0a22;
+        border: 1.5px solid ${brand.rim};
+        border-radius: 10px;
       }
-      .pw:focus-within { border-color: ${brand.gold}; box-shadow: 0 0 0 3px rgba(212,175,55,0.25); }
+      .pw:focus-within { border-color: ${brand.gold}; box-shadow: 0 0 0 3px rgba(255,215,122,0.3); }
       .pw input {
         flex: 1;
         min-width: 0;
         padding: 13px 0 13px 14px;
         font-size: 15px;
-        color: ${brand.cream};
+        color: ${brand.title};
         background: none;
         border: none;
       }
@@ -109,18 +112,21 @@ const pageShell = (title: string, main: string, script = ""): string => `<!docty
         width: 100%;
         margin-top: 24px;
         padding: 14px 28px;
-        font-family: ${sans};
-        font-size: 14px;
-        font-weight: 700;
-        letter-spacing: 0.5px;
+        font-family: ${display};
+        font-size: 20px;
+        font-weight: 400;
+        letter-spacing: 0.8px;
         text-align: center;
         text-decoration: none;
         color: ${brand.onGold};
-        background: ${brand.gold};
+        background: linear-gradient(#ffdd6c, #f4a634);
         border: none;
-        border-radius: 8px;
+        border-radius: 12px;
+        box-shadow: inset 0 0 0 2px #fff0b8, 0 5px 0 ${brand.keySide};
         cursor: pointer;
       }
+      button:active, a.btn:active { transform: translateY(3px); box-shadow: inset 0 0 0 2px #fff0b8, 0 2px 0 ${brand.keySide}; }
+      button:focus-visible, a.btn:focus-visible { outline: 3px solid ${brand.title}; outline-offset: 3px; }
       button:disabled { opacity: 0.5; cursor: default; }
       button.eye {
         display: flex;
@@ -129,8 +135,9 @@ const pageShell = (title: string, main: string, script = ""): string => `<!docty
         width: auto;
         margin: 0;
         padding: 0 12px;
-        color: ${brand.dim};
+        color: ${brand.faint};
         background: none;
+        box-shadow: none;
       }
       button.eye:hover, button.eye:focus-visible { color: ${brand.gold}; }
       button.eye svg { width: 20px; height: 20px; }
@@ -143,7 +150,7 @@ const pageShell = (title: string, main: string, script = ""): string => `<!docty
     </style>
   </head>
   <body>
-    <main>${main}</main>
+    <main><div class="face">${main}</div></main>
     ${script ? `<script>${script}</script>` : ""}
   </body>
 </html>`;

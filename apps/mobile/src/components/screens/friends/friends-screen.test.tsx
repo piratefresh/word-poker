@@ -8,15 +8,22 @@ import { router } from "expo-router";
 import { FriendsScreen } from "./friends-screen";
 
 let mockGuest = false;
+let mockFocused = true;
+let mockReduced = false;
+jest.mock("@/components/hud/use-reduce-motion", () => ({ useReduceMotion: () => mockReduced }));
 let mockParams: { add?: string; tab?: string } = {};
 let mockRoom: string | null = null;
-const mockNavigation = { setParams: jest.fn() };
+const mockNavigation = { setParams: jest.fn(), setOptions: jest.fn() };
+const mockStack = { setOptions: jest.fn() };
 jest.mock("@/auth/client/auth-client", () => ({ authClient: { useSession: () => ({ data: { user: { id: "caller", isAnonymous: mockGuest } } }) } }));
 jest.mock("expo-router", () => ({
   router: { dismissTo: jest.fn(), navigate: jest.fn(), push: jest.fn() },
   useLocalSearchParams: () => mockParams,
-  useNavigation: () => mockNavigation,
-  useFocusEffect: (callback: () => () => void) => { mockUseEffect(callback, [callback]); },
+  useNavigation: (parent?: string) => parent === "/" ? mockStack : mockNavigation,
+  useFocusEffect: (callback: () => () => void) => {
+    const focused = mockFocused;
+    mockUseEffect(() => focused ? callback() : undefined, [focused, callback]);
+  },
 }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock("@/features/online/room-session", () => ({ useActiveRoomId: () => mockRoom }));
@@ -36,6 +43,8 @@ afterEach(() => jest.restoreAllMocks());
 beforeEach(() => {
   jest.resetAllMocks();
   mockGuest = false;
+  mockFocused = true;
+  mockReduced = false;
   mockParams = { add: "ABCD2345" };
   mockRoom = null;
   jest.mocked(getFriends).mockResolvedValue(PAGE);
@@ -280,4 +289,96 @@ test("back drops the board, then returns Home", async () => {
   await act(async () => { jest.advanceTimersByTime(400); });
   expect(router.navigate).toHaveBeenCalledWith("/");
   jest.useRealTimers();
+});
+
+test("a failed first read can be retried, then a failed refresh keeps the same rows and tab", async () => {
+  mockParams = {};
+  jest.mocked(getFriends).mockRejectedValueOnce(new Error("Temporarily offline"));
+  const view = await render(<FriendsScreen />);
+  await waitFor(() => expect(view.getByText("Temporarily offline")).toBeTruthy());
+  await press(view, "friends-retry");
+  await waitFor(() => expect(view.getByTestId("friend-row-friend")).toBeTruthy());
+  await press(view, "friends-tab-requests");
+  jest.mocked(getFriends).mockRejectedValueOnce(new Error("Couldn't refresh"));
+  const refresh = () => view.getByTestId("friends-paper").props.refreshControl.props.onRefresh();
+  await act(async () => refresh());
+  expect(view.getByText("Couldn't refresh")).toBeTruthy();
+  expect(view.getByTestId("friend-accept-incoming")).toBeTruthy();
+  jest.mocked(getFriends).mockResolvedValueOnce({ ...PAGE, incoming: [], outgoing: [] });
+  await press(view, "friends-retry");
+  expect(view.getByText("No requests.")).toBeTruthy();
+  expect(mockNavigation.setOptions).toHaveBeenLastCalledWith({ tabBarBadge: undefined });
+});
+
+test("Friends allows a fixed landscape board and returns the portrait lock to Home", async () => {
+  mockGuest = true;
+  const view = await render(<FriendsScreen />);
+  expect(mockStack.setOptions).toHaveBeenLastCalledWith({ orientation: "default" });
+  await view.unmount();
+  expect(mockStack.setOptions).toHaveBeenLastCalledWith({ orientation: "portrait" });
+});
+
+test("loading has a heading and does not show private actions before the first page", async () => {
+  mockParams = {};
+  jest.mocked(getFriends).mockReturnValueOnce(new Promise(() => {}));
+  const view = await render(<FriendsScreen />);
+  expect(view.getByText("Loading friends…")).toBeTruthy();
+  expect(view.getAllByRole("header", { name: "Friends" })).toHaveLength(1);
+  expect(view.queryByTestId("friends-add")).toBeNull();
+  expect(view.queryByTestId("friends-invite")).toBeNull();
+});
+
+test("the next visit chooses the initial list from fresh presence rather than the cached roster", async () => {
+  mockParams = {};
+  const view = await render(<FriendsScreen />);
+  await waitFor(() => expect(view.getByTestId("friends-tab-all").props.accessibilityState.selected).toBe(true));
+  mockFocused = false;
+  await view.rerender(<FriendsScreen />);
+  jest.mocked(getFriends).mockResolvedValueOnce({ ...PAGE, friends: [{ userId: "new", name: "Mo", status: "online" }] });
+  mockFocused = true;
+  await view.rerender(<FriendsScreen />);
+  await waitFor(() => expect(view.getByTestId("friends-tab-online").props.accessibilityState.selected).toBe(true));
+});
+
+test("a default list stays selected as presence changes and the badge follows incoming requests", async () => {
+  mockParams = {};
+  const view = await render(<FriendsScreen />);
+  await waitFor(() => expect(view.getByTestId("friend-row-friend")).toBeTruthy());
+  expect(mockNavigation.setOptions).toHaveBeenLastCalledWith({ tabBarBadge: 1 });
+  jest.mocked(getFriends).mockResolvedValueOnce({ ...PAGE, friends: [{ userId: "new", name: "Mo", status: "online" }], incoming: [] });
+  await act(async () => view.getByTestId("friends-paper").props.refreshControl.props.onRefresh());
+  expect(view.getByTestId("friends-tab-all").props.accessibilityState.selected).toBe(true);
+  expect(view.getByTestId("friend-row-new")).toBeTruthy();
+  expect(mockNavigation.setOptions).toHaveBeenLastCalledWith({ tabBarBadge: undefined });
+});
+
+test("a dismissed friend link stays closed, and a refused manual request stays editable", async () => {
+  const view = await render(<FriendsScreen />);
+  await waitFor(() => expect(view.getByTestId("friends-add-code")).toBeTruthy());
+  await press(view, "friends-add-close");
+  await press(view, "friends-tab-requests");
+  expect(view.queryByTestId("friends-add-code")).toBeNull();
+  await press(view, "friends-add");
+  expect(view.getByTestId("friends-add-code").props.value).toBe("");
+  jest.mocked(addFriend).mockRejectedValueOnce(new Error("Unknown player"));
+  await act(async () => { fireEvent.changeText(view.getByTestId("friends-add-code"), "efgh2345"); });
+  await press(view, "friend-add");
+  expect(view.getByText("Unknown player")).toBeTruthy();
+  expect(view.getByTestId("friends-add-code").props.value).toBe("EFGH2345");
+});
+
+test("a pending invitation stays unconfirmed and can only be sent once", async () => {
+  mockRoom = "room1";
+  mockParams = {};
+  jest.mocked(getFriends).mockResolvedValue({ ...PAGE, friends: [{ userId: "lobby", name: "Mo", status: "online" }] });
+  let finish!: () => void;
+  jest.mocked(inviteFriend).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  const view = await render(<FriendsScreen />);
+  await waitFor(() => expect(view.getByTestId("friend-invite-lobby")).toBeTruthy());
+  await press(view, "friend-invite-lobby");
+  await press(view, "friend-invite-lobby");
+  expect(inviteFriend).toHaveBeenCalledTimes(1);
+  expect(view.queryByText("Invited ✓")).toBeNull();
+  await act(async () => finish());
+  expect(view.getByText("Invited ✓")).toBeTruthy();
 });

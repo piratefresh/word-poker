@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import { SymbolView } from "expo-symbols";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode, type Ref } from "react";
 import {
   AccessibilityInfo,
   Platform,
@@ -13,6 +13,7 @@ import {
   Text,
   View,
   type StyleProp,
+  type TextInput,
   type TextInputProps,
   type TextStyle,
   type ViewStyle,
@@ -140,6 +141,7 @@ export type FieldLook = {
 
 export type FieldProps = TextInputProps & {
   label: string;
+  ref?: Ref<TextInput>;
   /** Sits at the far end of the label's line: the account sheet's "✓ SAVED". */
   labelEnd?: ReactNode;
   /** Shown under the field after a submit; turns its frame red. */
@@ -180,6 +182,7 @@ export function Field({ label, labelEnd, error, hint, secret = false, start, end
               : { ios: "eye", android: "visibility", web: "visibility" }
           }
           size={20}
+          style={look?.tone === "paper" ? styles.paperEye : undefined}
           tintColor={look?.eye ?? paper.body}
         />
       </InputGroupButton>
@@ -222,21 +225,24 @@ export function GoldButton({
   pendingLabel,
   onPress,
   pending = false,
+  variant = "paper",
 }: {
   label: string;
   pendingLabel?: string;
   onPress: () => void;
   pending?: boolean;
+  variant?: "paper" | "id";
 }) {
+  const id = variant === "id";
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ busy: pending, disabled: pending }}
       disabled={pending}
       onPress={onPress}
-      style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed, pending && styles.ctaPending]}
+      style={({ pressed }) => [styles.cta, id && styles.idCta, pressed && styles.ctaPressed, pending && styles.ctaPending]}
     >
-      <LinearGradient colors={["#ffd877", "#e6a73e"]} style={styles.ctaFace}>
+      <LinearGradient colors={id ? ["#ffdd6c", "#f4a634"] : ["#ffd877", "#e6a73e"]} style={styles.ctaFace}>
         <Text style={styles.ctaLabel}>{pending && pendingLabel ? pendingLabel : label}</Text>
       </LinearGradient>
     </Pressable>
@@ -347,6 +353,8 @@ const styles = StyleSheet.create({
   field: {
     gap: 6,
   },
+  // Android and web draw the eye as a font glyph. Let it grow with the player's text size.
+  paperEye: { width: "auto", height: "auto", minWidth: 20, minHeight: 20 },
   fieldLabelRow: {
     alignItems: "center",
     flexDirection: "row",
@@ -382,9 +390,15 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 2,
     boxShadow: "0px 5px 0px #8a4f14",
-    height: 54,
+    minHeight: 54,
     marginBottom: 5,
     overflow: "hidden",
+  },
+  idCta: {
+    borderColor: "#fff0b8",
+    boxShadow: "0px 4px 0px #ac521c",
+    minHeight: 52,
+    marginBottom: 0,
   },
   ctaPressed: {
     boxShadow: "0px 2px 0px #8a4f14",
@@ -395,7 +409,7 @@ const styles = StyleSheet.create({
   },
   ctaFace: {
     alignItems: "center",
-    flex: 1,
+    flexGrow: 1,
     justifyContent: "center",
   },
   ctaLabel: {
@@ -403,6 +417,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.arcade,
     fontSize: 19,
     letterSpacing: 0.8,
+    textAlign: "center",
   },
   footer: {
     gap: 16,

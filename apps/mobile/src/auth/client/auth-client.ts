@@ -1,5 +1,5 @@
 import { expoClient } from "@better-auth/expo/client";
-import { anonymousClient, inferAdditionalFields, usernameClient } from "better-auth/client/plugins";
+import { anonymousClient, emailOTPClient, inferAdditionalFields, usernameClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import * as SecureStore from "expo-secure-store";
 
@@ -12,6 +12,7 @@ export const authClient = createAuthClient({
   baseURL: apiBaseURL,
   plugins: [
     anonymousClient(),
+    emailOTPClient(),
     usernameClient(),
     lastLoginClient(),
     platformAuthClient(),

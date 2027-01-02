@@ -17,6 +17,7 @@ import { passwordResetEmail, sendEmail } from "./email";
 import { gameCenterVerifier } from "./game-center";
 import { platformAuth } from "./platform-auth";
 import { userFields } from "./user-fields";
+import { verificationCodes } from "./verification-codes";
 
 // `dotenv` leaves pre-existing variables untouched by default, so a shell that
 // carries stale copies of these names would silently win over this app's `.env`.
@@ -158,6 +159,7 @@ export const auth = betterAuth({
   plugins: [
     expo(),
     bearer(),
+    verificationCodes,
     // The handle (STO-961): stored lowercase in `username` so it is unique across case, shown
     // uppercase from `displayUsername`. Accounts from before handles have neither and sign in by email.
     username({ minUsernameLength: MIN_HANDLE_LENGTH, maxUsernameLength: MAX_HANDLE_LENGTH, usernameValidator: isValidHandle }),
@@ -225,7 +227,8 @@ export const auth = betterAuth({
   // Verifying pays the Wallet's welcome grant (STO-346); signing in does not wait on it.
   emailVerification: {
     sendOnSignUp: true,
-    sendVerificationEmail,
+    sendVerificationEmail: (data, request): Promise<void> =>
+      sendVerificationEmail(data, auth.api.createVerificationOTP, request),
     afterEmailVerification,
   },
   emailAndPassword: {

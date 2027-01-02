@@ -62,7 +62,7 @@ env:
     visible: "Pull up a chair."
     timeout: 30000
 - tapOn:
-    text: "YOURHANDLE"
+    text: "Your handle"
 - inputText: ${output.handle}
 - tapOn:
     text: "you@mail.com"
@@ -73,8 +73,18 @@ env:
 - tapOn:
     text: "CREATE ACCOUNT"
 
-# Registered: Better Auth creates the account and the session together, so the
-# guard lets the fresh user through to the home screen.
+# A new account can go straight through the ID check to the word warm-up.
+- extendedWaitUntil:
+    visible: "Read me the six numbers."
+    timeout: 60000
+- tapOn:
+    text: "PLAY NOW"
+- extendedWaitUntil:
+    visible: "Pick a word you love."
+    timeout: 30000
+
+# The tutorial has its own flow. Check this account on Home without opening the email.
+- openLink: "${typeof WEB_URL === 'undefined' ? 'http://localhost:8081' : WEB_URL}/"
 - extendedWaitUntil:
     visible:
       id: "home-slab-online"

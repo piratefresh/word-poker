@@ -1,3 +1,8 @@
+/** Phones and tablets run the native app; everything else is treated as a computer. */
+export function isPhone(request: Request): boolean {
+  return /android|iphone|ipad|ipod|mobile/i.test(request.headers.get("user-agent") ?? "");
+}
+
 const RESET_PASSWORD_PATH = /^\/api\/auth\/reset-password\/[^/]+\/?$/;
 const CALLBACK_QUERY_PREFIX = "callbackURL=";
 

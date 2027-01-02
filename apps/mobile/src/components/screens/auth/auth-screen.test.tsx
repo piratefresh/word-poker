@@ -231,9 +231,9 @@ describe("create account", () => {
     await waitFor(() => expect(mockSignUpEmail).toHaveBeenCalled());
   }
 
-  it("lands a new account in the word builder warm-up (STO-1205, STO-1208)", async () => {
+  it("tells a new account to check its email, with the word builder warm-up next (STO-1205, STO-1208)", async () => {
     await submitFreshAccount();
-    await waitFor(() => expect(takeDestination()).toEqual({ pathname: "/warm-up" }));
+    await waitFor(() => expect(takeDestination()).toEqual({ pathname: "/verify-email", params: { next: "warm-up" } }));
   });
 
   it("lets a link that was waiting for the sign-up win over the tutorial", async () => {
@@ -285,9 +285,14 @@ describe("forgot password", () => {
     mockRequestPasswordReset.mockResolvedValue({ error: null });
     await render(<ForgotPasswordScreen />);
     await typeInto("Email", "a@b.co");
+    expect(screen.getByText("It happens. Put your email on your card.")).toBeTruthy();
+    expect(screen.getByTestId("blank-photo", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId("id-photo", { includeHiddenElements: true })).toBeNull();
     await fireEvent.press(screen.getByText("SEND RESET LINK"));
 
     expect(await screen.findByText("If a@b.co has an account, we sent it a reset link. It expires in 30 minutes.")).toBeTruthy();
+    expect(screen.getByTestId("blank-photo", { includeHiddenElements: true })).toBeTruthy();
+    expect(mockRequestPasswordReset).toHaveBeenCalledWith({ email: "a@b.co", redirectTo: "wordpoker://reset-password" });
 
     await fireEvent.press(screen.getByText("TRY AGAIN"));
 

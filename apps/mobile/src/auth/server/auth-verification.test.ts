@@ -85,24 +85,46 @@ describe("afterEmailVerification", () => {
 });
 
 describe("sendVerificationEmail", () => {
-  test("mails the link with the welcome coins", async () => {
+  test("mails one code and the link together with the welcome coins", async () => {
     const url = "http://localhost:8081/api/auth/verify-email?token=t";
+    const create = jest.fn(async () => "012345");
+    const request = new Request(url);
 
-    await sendVerificationEmail({ user: USER, url });
+    await sendVerificationEmail({ user: USER, url }, create, request);
 
+    expect(create).toHaveBeenCalledWith({
+      body: { email: USER.email, type: "email-verification" }, request, asResponse: false,
+    });
+    expect(send).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({
         to: "ada@example.com",
         subject: "Confirm your email to claim your 5,000 welcome coins",
         text: expect.stringContaining(url),
+        html: expect.stringContaining("012345"),
       }),
     );
+  });
+
+  test("still sends the link if issuing a code fails", async () => {
+    const url = "https://auth.test/verify-email?token=link";
+    await sendVerificationEmail({ user: USER, url }, async () => { throw new Error("unavailable"); });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0].text).toContain(url);
+    expect(send.mock.calls[0][0].html).not.toContain("10 minutes");
+  });
+
+  test("never issues or mails a code for an internal address", async () => {
+    const create = jest.fn(async () => "012345");
+    await sendVerificationEmail({ user: { ...USER, email: "guest@placeholder.invalid" }, url: "https://auth.test" }, create);
+    expect(create).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
   test("logs a mail that will not send instead of failing the sign-up", async () => {
     send.mockRejectedValue(new Error("Missing environment variable: RESEND_API_KEY"));
 
-    await expect(sendVerificationEmail({ user: USER, url: "http://x" })).resolves.toBeUndefined();
+    await expect(sendVerificationEmail({ user: USER, url: "http://x" }, async () => "123456")).resolves.toBeUndefined();
     expect(console.error).toHaveBeenCalled();
   });
 });
