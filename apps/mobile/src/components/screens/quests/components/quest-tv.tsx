@@ -69,12 +69,14 @@ function Screen({ quest, text, large, lit = false }: { quest: QuestTvData; text:
   const counting = goal > 1;
   const asleep = done && !lit;
   const titleSize = text * (large ? 1.8 : 1.2);
+  // Android retains old gradient stops when locations becomes undefined.
+  // Give both states two explicit stops so a newly paid TV actually dims.
   return (
     <LinearGradient
       aria-hidden
-      colors={asleep ? ASLEEP : [look.hue, look.hue, DUSK]}
+      colors={asleep ? ASLEEP : [look.hue, DUSK]}
       end={{ x: 0.25, y: 1 }}
-      locations={asleep ? undefined : [0, 0.1, 0.82]}
+      locations={asleep ? [0, 1] : [0.1, 0.82]}
       start={{ x: 0, y: 0 }}
       style={[styles.screen, done && styles.closed, { padding: text * (large ? 0.9 : 0.62) }]}
     >
@@ -143,7 +145,8 @@ const styles = StyleSheet.create({
   tv: { overflow: "hidden", backgroundColor: ASLEEP[1] },
   screen: { flexGrow: 1 },
   closed: { justifyContent: "center", alignItems: "center" },
-  receipt: { maxWidth: "100%", alignItems: "center" },
+  // A title measured to its own width can lose its last word to pixel rounding in Yoga.
+  receipt: { alignSelf: "stretch" },
   center: { textAlign: "center" },
   glare: { ...StyleSheet.absoluteFill, pointerEvents: "none" },
   picture: { flexDirection: "row", maxWidth: "100%", alignItems: "center" },
@@ -160,6 +163,6 @@ const styles = StyleSheet.create({
   count: { fontFamily: fonts.rubikSemiBold, color: "#fff6e7", fontVariant: ["tabular-nums"] },
   pay: { flexDirection: "row", alignItems: "center", gap: 5, marginLeft: "auto" },
   reward: { fontFamily: fonts.arcade, color: "#ffd25c" },
-  paid: { flexDirection: "row", alignItems: "center", gap: 7 },
+  paid: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7 },
   paidText: { flexShrink: 1, fontFamily: fonts.arcade, textAlign: "center", color: "#a4ffd4" },
 });
