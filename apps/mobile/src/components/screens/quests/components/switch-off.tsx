@@ -14,10 +14,13 @@ const played = new Set<QuestId>();
 /**
  * The open quest's picture over its paid one, for a quest that has just paid: it holds for a moment,
  * then collapses to a bright line and a dot like an old TV. The paid screen is beneath it all along.
+ *
+ * `play` counts only as the TV turns paid: the quest's state can arrive before the claim that paid it,
+ * and a TV already seen as paid must not light up again.
  */
-export function SwitchOff({ id, children }: { id: QuestId; children: ReactNode }) {
+export function SwitchOff({ id, play, children }: { id: QuestId; play: boolean; children: ReactNode }) {
   const still = useReduceMotion();
-  const [over, setOver] = useState(() => played.has(id));
+  const [over, setOver] = useState(() => !play || played.has(id));
   const off = useSharedValue(0);
   const running = !over && !still;
 

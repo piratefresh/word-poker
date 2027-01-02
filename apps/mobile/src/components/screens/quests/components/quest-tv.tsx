@@ -39,8 +39,8 @@ export function QuestTv({ quest, text, large = false, justPaid = false, style }:
   return (
     <View accessibilityLabel={label} accessible id={webTestID(`quest-row-${id}`)} style={[styles.tv, style]} testID={`quest-row-${id}`}>
       <Screen large={large} quest={quest} text={text} />
-      {done && justPaid ? (
-        <SwitchOff id={id}>
+      {done ? (
+        <SwitchOff id={id} play={justPaid}>
           <Screen large={large} quest={{ ...quest, done: false, progress: goal }} text={text} />
         </SwitchOff>
       ) : null}

@@ -177,6 +177,15 @@ test("a quest the last hand completed switches its TV off once", async () => {
   }
 });
 
+test("a TV already seen as paid never lights up again", async () => {
+  const paid = quests(2, [{ id: "tile-draw", progress: 1, done: true }]);
+  mockQuestsValue = paid;
+  const view = await render(<QuestsScreen />);
+  mockQuestsValue = { ...paid, lastCompletions: ["tile-draw"] };
+  await view.rerender(<QuestsScreen />);
+  expect(screen.queryByTestId("quest-switch-off-tile-draw", { includeHiddenElements: true })).toBeNull();
+});
+
 test("an empty catalog says so", async () => {
   const layout = questsLayout({ window: { width: 390, height: 844, fontScale: 1 }, insets: { top: 0, right: 0, bottom: 0, left: 0 }, walletWidth: 0 });
   await render(<QuestCabinet layout={layout.tvs} quests={[]} />);
