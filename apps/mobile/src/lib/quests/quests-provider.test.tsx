@@ -125,6 +125,27 @@ describe("QuestsProvider", () => {
     expect(result.current.streakBanner).toEqual({ day: 1, reward: 50 });
   });
 
+  test("a queued hand settling during sign-in keeps the full entry read", async () => {
+    signedIn();
+    writeItem("quest-claims", JSON.stringify([{ userId: "user_1", handToken: "t1", facts: FACTS }]));
+    const first = Promise.withResolvers<QuestStateResponse>();
+    const latest = {
+      ...EMPTY_STATE,
+      xp: 37,
+      vip: { points: 5, tier: 0, playToday: 5 },
+      streak: { current: 1, creditedToday: 50 },
+    };
+    questState.mockReturnValueOnce(first.promise).mockResolvedValueOnce(latest);
+    claim.mockResolvedValueOnce({ completed: [], duplicate: false, xp: 37, level: 1 });
+    const { result } = await hook();
+    await waitFor(() => expect(result.current.state).toEqual(latest));
+    await act(async () => first.resolve(EMPTY_STATE));
+    expect(result.current.state).toEqual(latest);
+    expect(result.current.streakBanner).toEqual({ day: 1, reward: 50 });
+    expect(result.current.vip).toEqual(latest.vip);
+    expect(questState).toHaveBeenCalledTimes(2);
+  });
+
   test("reports a read failure, clears it on retry and keeps a successful reading through later failures", async () => {
     signedIn();
     questState.mockRejectedValueOnce(new Error("offline"));

@@ -94,7 +94,7 @@ export interface QuestsValue {
   readonly state: QuestStateResponse | null;
   /** Last read failed. Keep any previous reading visible while another is pending. */
   readonly readFailed?: boolean;
-  /** What the most recently answered claim completed; cleared by the next `reportHand`. */
+  /** The latest claim to complete quests for this player. Its identity marks the award. */
   readonly lastCompletions: readonly QuestId[];
   readonly streakBanner: StreakBanner | null;
   readonly dismissStreakBanner: () => void;
@@ -191,7 +191,7 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
   const [coins, setCoins] = useState<number | null>(null);
   const [state, setState] = useState<QuestStateResponse | null>(null);
   const [readFailed, setReadFailed] = useState(false);
-  const pending = useRef<Promise<QuestStateResponse> | null>(null);
+  const pending = useRef<{ entry: boolean } | null>(null);
   const walletRead = useRef(0);
   const [lastCompletions, setLastCompletions] = useState<readonly QuestId[]>([]);
   const [streakBanner, setStreakBanner] = useState<StreakBanner | null>(null);
@@ -260,21 +260,27 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
   );
 
   const refresh = useCallback((source?: "mount" | "claim") => {
-    if (userId === null || !isCurrent() || (source === "mount" && pending.current)) return;
+    if (userId === null || !isCurrent()) return;
+    if (source === "mount" && pending.current) {
+      pending.current.entry = true;
+      return;
+    }
     setReadFailed(false);
-    const request = fetchQuestState();
+    // A queued hand can settle during sign-in. Its fresher read must also
+    // finish the entry work (streak, reminder and standing) it supersedes.
+    const request = { entry: source !== "claim" || pending.current?.entry === true };
     pending.current = request;
-    request
+    fetchQuestState()
       .then((next) => {
         if (!isCurrent()) return;
         // A slow read may be the one that credited today, even if a retry
         // has since supplied fresher progress.
-        if (source !== "claim" && next.streak.creditedToday !== null) {
+        if (request.entry && next.streak.creditedToday !== null) {
           setStreakBanner({ day: next.streak.current, reward: next.streak.creditedToday });
         }
         if (pending.current !== request) return;
         setState(next);
-        if (source === "claim") return;
+        if (!request.entry) return;
         const previous = levelRef.current;
         levelRef.current = next.level;
         seeVip(next.vip);
