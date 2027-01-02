@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 
-import { useBulbBeat, useNeonDip } from "../hooks/use-show-lights";
+import { useBulbLights, useNeonDip, type BulbLights } from "../hooks/use-show-lights";
 import type { Box, QuestsLayout } from "../quests-layout";
 import type { QuestsWall } from "../quests-wall";
 
@@ -43,7 +43,7 @@ export function QuestsBackdrop({ width, height, layout, wall }: { width: number;
     width: sign.width * CROWN.width,
     height: sign.height * CROWN.height,
   };
-  const beat = useBulbBeat();
+  const lights = useBulbLights();
   const dip = useNeonDip();
   return (
     <View
@@ -57,7 +57,7 @@ export function QuestsBackdrop({ width, height, layout, wall }: { width: number;
         <>
           <Image contentFit="fill" source={ART.wall} style={[styles.art, wall.art]} />
           {BULBS_DARK.map((source, set) => (
-            <DarkBulbs beat={beat} box={wall.art} key={set} set={set} source={source} />
+            <DarkBulbs box={wall.art} key={set} lights={lights} set={set} source={source} />
           ))}
           <DarkSign box={signOn(wall.art)} dip={dip} source={ART.wallDark} />
         </>
@@ -83,8 +83,8 @@ function signOn(art: Box): Box {
   };
 }
 
-function DarkBulbs({ beat, set, source, box }: { beat: SharedValue<number>; set: number; source: number; box: Box }) {
-  const shown = useAnimatedStyle(() => ({ opacity: beat.value === set ? 1 : 0 }));
+function DarkBulbs({ lights, set, source, box }: { lights: BulbLights; set: number; source: number; box: Box }) {
+  const shown = useAnimatedStyle(() => ({ opacity: lights.set.value === set ? lights.dim.value : 0 }));
   return (
     <Animated.View style={[styles.art, box, shown]}>
       <Image contentFit="fill" source={source} style={styles.fill} />

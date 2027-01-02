@@ -3,7 +3,7 @@ import { useState } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
-import { BULB_SETS, useBulbBeat, useShowLights } from "../hooks/use-show-lights";
+import { BULB_SETS, useBulbLights, useShowLights } from "../hooks/use-show-lights";
 import { BULB_STRIP } from "../quests-layout";
 
 /** Six bulbs, and the same six with every third one switched off, rendered from the wall's model. */
@@ -12,14 +12,14 @@ const DARK = require("@/assets/images/ui/v2/quests/bulb-strip-off.png");
 const LENGTH = { height: 162, bulbs: 6 } as const;
 const SPACING = LENGTH.height / LENGTH.bulbs;
 
-/** The marquee bulbs beside the cabinet. One dark bulb in three steps down the strip. */
+/** The marquee bulbs beside the cabinet. One dim bulb in three steps down the strip. */
 export function BulbStrip({ style }: { style?: StyleProp<ViewStyle> }) {
   const moving = useShowLights();
-  const beat = useBulbBeat();
+  const { set, dim } = useBulbLights();
   const [height, setHeight] = useState(0);
   const step = useAnimatedStyle(() => ({
-    opacity: beat.value < 0 ? 0 : 1,
-    transform: [{ translateY: Math.max(0, beat.value) * SPACING }],
+    opacity: dim.value,
+    transform: [{ translateY: set.value * SPACING }],
   }));
   return (
     <View onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)} style={[styles.strip, style]}>

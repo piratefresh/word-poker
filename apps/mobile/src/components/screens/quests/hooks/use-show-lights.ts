@@ -4,10 +4,16 @@ import { useSharedValue, withSequence, withTiming, type SharedValue } from "reac
 import { useReduceMotion } from "@/components/hud/use-reduce-motion";
 import { useLoopsEnabled } from "@/motion";
 
-/** One bulb in this many is dark at a time. The artwork and the strip's tile are made for it. */
+/** One bulb in this many dims at a time. The artwork and the strip's lengths are made for it. */
 export const BULB_SETS = 3;
-/** How long a bulb stays dark. Each one blinks well under three times a second. */
-const BEAT_MS = 420;
+/** A set dims, holds and lights again, softly. */
+const FADE_MS = 450;
+const HOLD_MS = 300;
+const STEP_MS = FADE_MS * 2 + HOLD_MS;
+/** Every bulb stays lit this long between passes. */
+const REST_MS = 9000;
+/** Dimmed rather than out. */
+const DIMMED = 0.7;
 const FLICKER_MS = 9000;
 
 /** Whether the lights move: not under reduced motion, and not behind another screen or app. */
@@ -16,23 +22,38 @@ export function useShowLights(): boolean {
   return useLoopsEnabled() && !still;
 }
 
-/** Which set of bulbs is dark, moving along one at a time; -1 while the lights hold still, all lit. */
-export function useBulbBeat(): SharedValue<number> {
+export interface BulbLights {
+  /** The set that is dimming. */
+  readonly set: SharedValue<number>;
+  /** How far it has dimmed: 0 is fully lit. */
+  readonly dim: SharedValue<number>;
+}
+
+/** The marquee's light: now and then a slow dim passes along the bulbs once, then they all stay lit. */
+export function useBulbLights(): BulbLights {
   const moving = useShowLights();
-  const beat = useSharedValue(-1);
+  const set = useSharedValue(0);
+  const dim = useSharedValue(0);
   useEffect(() => {
     if (!moving) return;
-    let set = 0;
-    const timer = setInterval(() => {
-      set = (set + 1) % BULB_SETS;
-      beat.value = set;
-    }, BEAT_MS);
-    return () => {
-      clearInterval(timer);
-      beat.value = -1;
+    let timer: ReturnType<typeof setTimeout>;
+    const step = (next: number) => {
+      set.value = next;
+      dim.value = withSequence(
+        withTiming(DIMMED, { duration: FADE_MS }),
+        withTiming(DIMMED, { duration: HOLD_MS }),
+        withTiming(0, { duration: FADE_MS }),
+      );
+      const last = next === BULB_SETS - 1;
+      timer = setTimeout(() => step(last ? 0 : next + 1), last ? STEP_MS + REST_MS : STEP_MS);
     };
-  }, [beat, moving]);
-  return beat;
+    timer = setTimeout(() => step(0), REST_MS / 3);
+    return () => {
+      clearTimeout(timer);
+      dim.value = 0;
+    };
+  }, [dim, moving, set]);
+  return { set, dim };
 }
 
 /** How far the neon has dipped: 0 is lit. Two short dips now and then, like a tired tube. */
