@@ -1,125 +1,200 @@
 import { isPlaceholderEmail, WELCOME_GRANT } from "@wordpoker/contracts";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { AuthSign, FooterLine, FooterLines, SignNote, SignSubmit } from "./auth-sign";
 import { authClient } from "@/auth/client/auth-client";
 import { RESEND_FAILED, useResendVerification } from "@/components/ui/verify-email-card";
+import { fonts, layout } from "@/constants/theme";
 import { rememberDestination } from "@/lib/navigation/pending-destination";
 import { formatCoins } from "@/lib/ui/format";
 
+import { paper } from "./auth-shell";
+import { IdCheck, IdError, IdHolder, IdNote } from "./id-check";
+import { VerificationCode } from "./verification-code";
+
 const COINS = formatCoins(WELCOME_GRANT);
+const PHOTO = require("@/assets/images/ui/v2/auth/id-photo.webp");
 
-/** A new player still owes the warm-up a visit, even if the mailed link reopened this screen meanwhile. */
-let warmUpNext = false;
+type Player = { handle: string; email: string };
+type Step = "code" | "verified" | "expired" | "attempts" | "spent";
 
-function play() {
-  const next = warmUpNext ? "/warm-up" : "/";
-  warmUpNext = false;
-  router.replace(next);
-}
+/** Keep the new player's warm-up across a verification deep link, even if it remounts this route. */
+let warmUpEmail: string | null = null;
 
-/** Lands back here after the sign-in, where the account's own address can be mailed. */
 function signInToResend() {
   rememberDestination({ pathname: "/verify-email", params: { error: "expired" } });
   router.replace("/sign-in");
 }
 
-const RESEND = {
-  idle: { text: "Nothing there?", cta: "RESEND" },
-  sending: { text: "Nothing there?", cta: "SENDING…" },
-  sent: { text: "Look in spam too.", cta: "SENT" },
-  failed: { text: "Nothing there?", cta: "TRY AGAIN" },
-} as const;
-
-/**
- * Where a new account is told about the verification mail, and where that mail's link lands
- * (`?result=verified`, or `?error=…` for a link that is too old or broken). Playing never waits on
- * it: only the welcome coins do.
- */
 export function VerifyEmailScreen() {
   const { result, error, next } = useLocalSearchParams<{ result?: string; error?: string; next?: string }>();
   const { data: session, refetch } = authClient.useSession();
-  const email = session && !isPlaceholderEmail(session.user.email) ? session.user.email : null;
-  const sessionVerified = !!email && session?.user.emailVerified === true;
+  const user = session?.user;
+  const email = user && !user.isAnonymous && !isPlaceholderEmail(user.email) ? user.email : null;
   const arrivedVerified = result === "verified" && !error;
-  const { resend, resendVerification } = useResendVerification(email ?? "");
 
   useEffect(() => {
-    if (next === "warm-up") warmUpNext = true;
-  }, [next]);
+    if (next === "warm-up" && email) warmUpEmail = email;
+  }, [next, email]);
 
-  // The link was followed outside this session, so its own copy still says unverified.
-  const stale = arrivedVerified && !!email && !sessionVerified;
+  // A link can be opened on another device, or while signed into a different account.
+  const refresh = useEffectEvent(() => { void refetch(); });
+  const stale = arrivedVerified && !!email && !user?.emailVerified;
   useEffect(() => {
-    if (stale) void refetch();
-    // Once per arrival: a link for another account leaves this session unverified for good.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (stale) refresh();
   }, [stale]);
 
-  if (sessionVerified || arrivedVerified) {
-    return (
-      <AuthSign
-        greeting="You're verified."
-        sub={
-          session
-            ? `Your ${COINS} welcome coins are on their way to your Wallet.`
-            : `Your ${COINS} welcome coins are on their way. Go back to Word Poker, or sign in here.`
-        }
-      >
-        <SignSubmit
-          label={session ? "PLAY NOW" : "SIGN IN"}
-          onPress={session ? play : () => router.replace("/sign-in")}
-        />
-      </AuthSign>
+  if (!email || !user) {
+    return arrivedVerified ? (
+      <IdCheck pose="in" title="You're in." line="Go on through."
+        action={{ label: "SIGN IN", onPress: () => router.replace("/sign-in") }}>
+        <IdHolder><IdNote>{`Your ${COINS} welcome coins are on their way. Go back to Word Poker, or sign in here.`}</IdNote></IdHolder>
+      </IdCheck>
+    ) : (
+      <IdCheck pose="stop" title={error ? "That link is spent." : "Verify your email."} line="I need to see your ID."
+        action={{ label: "SIGN IN", onPress: signInToResend }}>
+        <IdHolder><IdNote>{"Sign in and we'll send you a new link."}</IdNote></IdHolder>
+      </IdCheck>
     );
   }
 
-  if (!email) {
+  const player = { handle: user.displayUsername || user.name, email };
+  const play = () => {
+    const destination = warmUpEmail === email ? "/warm-up" : "/";
+    warmUpEmail = null;
+    router.replace(destination);
+  };
+
+  if (user.emailVerified) return <LetIn player={player} play={play} />;
+  if (arrivedVerified) {
+    // The link doesn't identify its owner. Only stamp this player's ID once the session confirms it.
     return (
-      <AuthSign
-        greeting={error ? "That link is spent." : "Verify your email."}
-        sub="Sign in and we'll send you a new link."
-      >
-        <SignSubmit label="SIGN IN" onPress={signInToResend} />
-      </AuthSign>
+      <IdCheck pose="in" title="You're in." line="Go on through." action={{ label: "PLAY NOW", onPress: play }}>
+        <IdHolder photo={PHOTO}>
+          <IdNote>{`The ${COINS} welcome coins go to the account whose email you verified.`}</IdNote>
+        </IdHolder>
+      </IdCheck>
     );
   }
+  return <CheckAccount key={`${email}:${error ?? ""}`} player={player} spent={!!error} play={play} />;
+}
 
-  if (error && resend !== "sent") {
+function PlayerDetails({ player, verified = false }: { player: Player; verified?: boolean }) {
+  return (
+    <IdHolder photo={PHOTO}>
+      <Text style={styles.name}>{player.handle}</Text>
+      <Text style={styles.email}>{player.email}</Text>
+      <Text style={styles.coins}>{verified ? `+${COINS} coins` : `${COINS} coins waiting`}</Text>
+    </IdHolder>
+  );
+}
+
+function LetIn({ player, play }: { player: Player; play: () => void }) {
+  return (
+    <IdCheck pose="in" title="You're in." line={`Go on through, ${player.handle}.`}
+      action={{ label: "PLAY NOW", onPress: play }} stamp="VERIFIED">
+      <PlayerDetails player={player} verified />
+    </IdCheck>
+  );
+}
+
+function CheckAccount({ player, spent, play }: { player: Player; spent: boolean; play: () => void }) {
+  const { email, handle } = player;
+  const [step, setStep] = useState<Step>(spent ? "spent" : "code");
+  const [digits, setDigits] = useState("");
+  const [error, setError] = useState<string>();
+  const [checking, setChecking] = useState(false);
+  const { resend, resendVerification } = useResendVerification(email);
+  const sending = resend === "sending";
+  const busy = checking || sending;
+  const sent = resend === "sent" && !digits && !error;
+
+  const send = async () => {
+    if (busy) return;
+    setError(undefined);
+    if (await resendVerification()) {
+      setDigits("");
+      setStep("code");
+    } else {
+      setError(RESEND_FAILED);
+    }
+  };
+
+  const submit = async (otp: string) => {
+    if (busy) return;
+    setChecking(true);
+    try {
+      const { error: problem } = await authClient.emailOtp.verifyEmail({ email, otp });
+      if (!problem) {
+        Keyboard.dismiss();
+        setStep("verified");
+      } else if (problem.code === "OTP_EXPIRED" || problem.code === "TOO_MANY_ATTEMPTS") {
+        Keyboard.dismiss();
+        setStep(problem.code === "OTP_EXPIRED" ? "expired" : "attempts");
+      } else if (problem.status === 429) {
+        setError("Too many requests. Wait a minute and try again.");
+      } else {
+        setError(problem.code === "INVALID_OTP" ? "That code doesn't match. Try again." : "Couldn't check that code. Try again.");
+      }
+    } catch {
+      setError("You're offline. Check your connection and try again.");
+    } finally {
+      setDigits("");
+      setChecking(false);
+    }
+  };
+
+  if (step === "verified") return <LetIn player={player} play={play} />;
+  if (step !== "code") {
+    const link = step === "spent";
     return (
-      <AuthSign
-        footer={<FooterLines><FooterLine cta="PLAY NOW" onPress={play} text="Do it later?" /></FooterLines>}
-        greeting="That link is spent."
-        sub={`Verification links last one hour. We'll send a new one to ${email}.`}
+      <IdCheck
+        pose="stop"
+        title={link ? "That link is spent." : step === "expired" ? "That code's expired." : "Too many tries."}
+        line={link ? "Verification links last one hour." : "Not a problem. I'll send a fresh one."}
+        stamp="EXPIRED"
+        action={{ label: link ? "SEND A NEW LINK" : "SEND A NEW CODE", onPress: send, pending: sending, pendingLabel: "SENDING…" }}
+        error={error}
+        footer={{ label: "PLAY NOW, VERIFY LATER", onPress: play }}
       >
-        {resend === "failed" ? <SignNote error>{RESEND_FAILED}</SignNote> : null}
-        <SignSubmit
-          label="SEND A NEW LINK"
-          onPress={resendVerification}
-          pending={resend === "sending"}
-          pendingLabel="SENDING…"
-        />
-      </AuthSign>
+        <PlayerDetails player={player} />
+      </IdCheck>
     );
   }
 
   return (
-    <AuthSign
-      footer={
-        <FooterLines>
-          <FooterLine
-            {...RESEND[resend]}
-            disabled={resend === "sending" || resend === "sent"}
-            onPress={resendVerification}
-          />
-        </FooterLines>
-      }
-      greeting="Check your email."
-      sub={`We sent a link to ${email}. Open it within an hour to claim ${COINS} coins.`}
-    >
-      {resend === "failed" ? <SignNote error>{RESEND_FAILED}</SignNote> : null}
-      <SignSubmit label="PLAY NOW" onPress={play} />
-    </AuthSign>
+    <IdCheck pose="check" title="Check your email." line="Read me the six numbers.">
+      <View style={styles.account}>
+        <Text style={[styles.name, styles.small]}>{handle}</Text>
+        <Text style={styles.email}>{email}</Text>
+      </View>
+      <VerificationCode value={digits} error={error} busy={busy} onComplete={submit}
+        onChange={(value) => { setDigits(value); setError(undefined); }} />
+      {error && <IdError message={error} />}
+      <View style={styles.actions}>
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || sent, busy: sending }} disabled={busy || sent}
+          style={styles.link} onPress={send}>
+          <Text style={styles.linkText} accessibilityLiveRegion="polite">
+            {sending ? "SENDING…" : checking ? "CHECKING…" : sent ? "SENT" : "SEND IT AGAIN"}
+          </Text>
+        </Pressable>
+        <Pressable accessibilityRole="link" accessibilityHint="Verify later" onPress={play} style={styles.link}>
+          <Text style={[styles.linkText, styles.right]}>PLAY NOW</Text>
+        </Pressable>
+      </View>
+    </IdCheck>
   );
 }
+
+const styles = StyleSheet.create({
+  name: { maxWidth: "100%", fontFamily: fonts.arcade, fontSize: 27, lineHeight: 32, textTransform: "uppercase", color: paper.ink },
+  small: { fontSize: 20, lineHeight: 23 },
+  email: { maxWidth: "100%", fontFamily: fonts.rubikMedium, fontSize: 14, lineHeight: 18, color: paper.ink },
+  coins: { fontFamily: fonts.rubikSemiBold, fontSize: 16, lineHeight: 20, marginTop: 10, color: paper.ink },
+  account: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", columnGap: 10, marginBottom: -3 },
+  actions: { flexDirection: "row", justifyContent: "space-between", marginTop: -5, paddingBottom: 16 },
+  link: { minHeight: layout.minTouch, justifyContent: "center", maxWidth: "45%" },
+  linkText: { fontFamily: fonts.arcade, color: "#7c1f33", fontSize: 16 },
+  right: { textAlign: "right" },
+});

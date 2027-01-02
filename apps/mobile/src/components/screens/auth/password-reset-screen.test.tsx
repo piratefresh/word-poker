@@ -27,7 +27,7 @@ async function submit(password: string, confirm: string) {
   await render(<ResetPasswordScreen />);
   await fireEvent.changeText(screen.getByLabelText("New password"), password);
   await fireEvent.changeText(screen.getByLabelText("Confirm password"), confirm);
-  await fireEvent.press(screen.getByText("UPDATE PASSWORD"));
+  await fireEvent.press(screen.getByText("SAVE PASSWORD"));
 }
 
 it.each([
@@ -62,11 +62,30 @@ it("saves the new password with the link's token, then leads to sign-in", async 
   expect(router.replace).toHaveBeenCalledWith("/sign-in");
 });
 
+it("shows the listening bouncer and keeps each password hidden until revealed", async () => {
+  await render(<ResetPasswordScreen />);
+  expect(screen.getByRole("header", { name: "Pick a new password." })).toBeTruthy();
+  expect(screen.getByText("Whisper it. I won't tell anyone.")).toBeTruthy();
+  expect(screen.getByLabelText("New password").props.secureTextEntry).toBe(true);
+  await fireEvent.press(screen.getAllByLabelText("Show password")[0]);
+  expect(screen.getByLabelText("New password").props.secureTextEntry).toBe(false);
+  expect(screen.getByLabelText("Confirm password").props.secureTextEntry).toBe(true);
+  await fireEvent.press(screen.getByRole("link", { name: "CANCEL" }));
+  expect(router.replace).toHaveBeenCalledWith("/sign-in");
+});
+
+it("offers a fresh link when a token expires between opening and saving", async () => {
+  mockReset.mockResolvedValue({ error: { code: "INVALID_TOKEN" } });
+  await submit("wordpoker1", "wordpoker1");
+  expect(await screen.findByText("That link is spent.")).toBeTruthy();
+  expect(screen.queryByLabelText("New password")).toBeNull();
+});
+
 it("shows the server's reason, or that it could not be reached", async () => {
   mockReset.mockResolvedValueOnce({ error: { message: "Invalid token" } }).mockRejectedValueOnce(new Error("offline"));
   await submit("wordpoker1", "wordpoker1");
   expect(await screen.findByText("Invalid token")).toBeTruthy();
 
-  await fireEvent.press(screen.getByText("UPDATE PASSWORD"));
+  await fireEvent.press(screen.getByText("SAVE PASSWORD"));
   expect(await screen.findByText("Could not reach the server — check your connection and try again.")).toBeTruthy();
 });

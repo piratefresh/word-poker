@@ -44,8 +44,10 @@ export function useResendVerification(email: string) {
         callbackURL: EMAIL_VERIFIED_CALLBACK,
       });
       setResend(error ? "failed" : "sent");
+      return !error;
     } catch {
       setResend("failed");
+      return false;
     }
   };
 

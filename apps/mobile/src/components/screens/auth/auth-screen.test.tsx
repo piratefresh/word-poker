@@ -285,9 +285,14 @@ describe("forgot password", () => {
     mockRequestPasswordReset.mockResolvedValue({ error: null });
     await render(<ForgotPasswordScreen />);
     await typeInto("Email", "a@b.co");
+    expect(screen.getByText("It happens. Put your email on your card.")).toBeTruthy();
+    expect(screen.getByTestId("blank-photo", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId("id-photo", { includeHiddenElements: true })).toBeNull();
     await fireEvent.press(screen.getByText("SEND RESET LINK"));
 
     expect(await screen.findByText("If a@b.co has an account, we sent it a reset link. It expires in 30 minutes.")).toBeTruthy();
+    expect(screen.getByTestId("blank-photo", { includeHiddenElements: true })).toBeTruthy();
+    expect(mockRequestPasswordReset).toHaveBeenCalledWith({ email: "a@b.co", redirectTo: "wordpoker://reset-password" });
 
     await fireEvent.press(screen.getByText("TRY AGAIN"));
 
