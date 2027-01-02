@@ -103,6 +103,44 @@ describe("QuestsProvider", () => {
     expect(result.current.state).toEqual(EMPTY_STATE);
   });
 
+  test("entry shares the initial read, but retry can supersede a slow one", async () => {
+    const first = Promise.withResolvers<QuestStateResponse>();
+    const balance = Promise.withResolvers<WalletResponse>();
+    questState.mockReturnValueOnce(first.promise);
+    wallet.mockReturnValueOnce(balance.promise);
+    signedIn();
+    const { result } = await hook();
+    await act(() => result.current.refresh("mount"));
+    expect(questState).toHaveBeenCalledTimes(1);
+    expect(wallet).toHaveBeenCalledTimes(1);
+
+    await act(() => result.current.refresh());
+    expect(result.current.state).toEqual(EMPTY_STATE);
+    await act(async () => {
+      first.resolve({ ...EMPTY_STATE, xp: 10, streak: { current: 1, creditedToday: 50 } });
+      balance.resolve({ coins: 500, welcomed: true });
+    });
+    expect(result.current.state).toEqual(EMPTY_STATE);
+    expect(result.current.coins).toBe(1000);
+    expect(result.current.streakBanner).toEqual({ day: 1, reward: 50 });
+  });
+
+  test("reports a read failure, clears it on retry and keeps a successful reading through later failures", async () => {
+    signedIn();
+    questState.mockRejectedValueOnce(new Error("offline"));
+    const { result } = await hook();
+    await waitFor(() => expect(result.current.readFailed).toBe(true));
+    expect(result.current.state).toBeNull();
+
+    await act(() => result.current.refresh());
+    expect(result.current.readFailed).toBe(false);
+    expect(result.current.state).toEqual(EMPTY_STATE);
+    questState.mockRejectedValueOnce(new Error("offline"));
+    await act(() => result.current.refresh());
+    expect(result.current.readFailed).toBe(true);
+    expect(result.current.state).toEqual(EMPTY_STATE);
+  });
+
   test("switching verified accounts clears the previous reading and starts one for the new player", async () => {
     signedIn();
     questState.mockResolvedValueOnce({ ...EMPTY_STATE, streak: { current: 3, creditedToday: 100 } });

@@ -92,6 +92,8 @@ export interface QuestsValue {
   /** The Wallet's balance, read alongside quest state; `null` until the first read lands. */
   readonly coins: number | null;
   readonly state: QuestStateResponse | null;
+  /** Last read failed. Keep any previous reading visible while another is pending. */
+  readonly readFailed?: boolean;
   /** What the most recently answered claim completed; cleared by the next `reportHand`. */
   readonly lastCompletions: readonly QuestId[];
   readonly streakBanner: StreakBanner | null;
@@ -106,8 +108,8 @@ export interface QuestsValue {
    * signed-out or unverified account: both return `null`, nothing was queued.
    */
   readonly reportHand: (facts: QuestHandFacts | null) => HandReport | null;
-  /** Re-reads the streak and quest state — the quests screen's own pull on mount. */
-  readonly refresh: () => void;
+  /** Entry can share a pending read. An explicit retry always starts a new one. */
+  readonly refresh: (source?: "mount") => void;
   /**
    * Re-reads only the Wallet's coins — the lobby's pull, after a purchase or a cash-out. Resolves
    * with the coins read, or null when the read failed.
@@ -188,6 +190,9 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
 
   const [coins, setCoins] = useState<number | null>(null);
   const [state, setState] = useState<QuestStateResponse | null>(null);
+  const [readFailed, setReadFailed] = useState(false);
+  const pending = useRef<Promise<QuestStateResponse> | null>(null);
+  const walletRead = useRef(0);
   const [lastCompletions, setLastCompletions] = useState<readonly QuestId[]>([]);
   const [streakBanner, setStreakBanner] = useState<StreakBanner | null>(null);
   const [levelUp, setLevelUp] = useState<LevelUpBanner | null>(null);
@@ -219,6 +224,7 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
     setAccount({ userId });
     setCoins(null);
     setState(null);
+    setReadFailed(false);
     setLastCompletions([]);
     setStreakBanner(null);
     setLevelUp(null);
@@ -232,6 +238,7 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
     active.current = account;
     return () => {
       active.current = null;
+      pending.current = null;
       levelRef.current = null;
       tierRef.current = null;
     };
@@ -240,10 +247,11 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
   const readWallet = useCallback(
     () => {
       if (!isCurrent()) return Promise.resolve(null);
+      const request = ++walletRead.current;
       return fetchWallet()
         .then((wallet) => {
           if (!isCurrent()) return null;
-          setCoins(wallet.coins);
+          if (request === walletRead.current) setCoins(wallet.coins);
           return wallet.coins;
         })
         .catch(() => null);
@@ -251,31 +259,43 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
     [isCurrent],
   );
 
-  const refresh = useCallback(() => {
-    if (userId === null || !isCurrent()) return;
-    fetchQuestState()
+  const refresh = useCallback((source?: "mount" | "claim") => {
+    if (userId === null || !isCurrent() || (source === "mount" && pending.current)) return;
+    setReadFailed(false);
+    const request = fetchQuestState();
+    pending.current = request;
+    request
       .then((next) => {
         if (!isCurrent()) return;
+        // A slow read may be the one that credited today, even if a retry
+        // has since supplied fresher progress.
+        if (source !== "claim" && next.streak.creditedToday !== null) {
+          setStreakBanner({ day: next.streak.current, reward: next.streak.creditedToday });
+        }
+        if (pending.current !== request) return;
+        setState(next);
+        if (source === "claim") return;
         const previous = levelRef.current;
         levelRef.current = next.level;
-        setState(next);
         seeVip(next.vip);
         // Today is credited, so the reminder moves to tomorrow (STO-1191).
         scheduleStreakReminder(next.streak.current).catch(() => {});
-        if (next.streak.creditedToday !== null) {
-          setStreakBanner({ day: next.streak.current, reward: next.streak.creditedToday });
-        }
         // A level the server paid while we were away (the heal on GET) celebrates here.
         if (previous !== null && next.level > previous) {
           setLevelUp({ level: next.level, reward: crossingReward(previous, next.level) });
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (pending.current === request) setReadFailed(true);
+      })
+      .finally(() => {
+        if (pending.current === request) pending.current = null;
+      });
     readWallet();
   }, [isCurrent, readWallet, seeVip, userId]);
 
   useEffect(() => {
-    refresh();
+    refresh("mount");
   }, [refresh]);
 
   const send = useCallback(
@@ -298,12 +318,7 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
             setLevelUp({ level: result.level, reward: crossingReward(previous, result.level) });
           }
           if (result.completed.length > 0) setLastCompletions(result.completed);
-          readWallet();
-          fetchQuestState()
-            .then((next) => {
-              if (isCurrent()) setState(next);
-            })
-            .catch(() => {});
+          refresh("claim");
         })
         .catch((error: unknown) => {
           // Unreadable never succeeds; offline, 5xx, 401 and 403 stay stored for a later flush.
@@ -315,7 +330,7 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
         })
         .finally(() => inFlight.current.delete(claim.handToken));
     },
-    [isCurrent, readWallet],
+    [isCurrent, refresh],
   );
 
   const flush = useCallback(() => {
@@ -370,6 +385,7 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
     () => ({
       coins,
       state,
+      readFailed,
       lastCompletions,
       streakBanner,
       dismissStreakBanner,
@@ -384,7 +400,7 @@ export function QuestsProvider({ children }: { children: ReactNode }): ReactElem
       dismissTierUp,
       applyVipAward,
     }),
-    [applyVipAward, claimOutcomes, coins, dismissLevelUp, dismissStreakBanner, dismissTierUp, lastCompletions, levelUp, readWallet, reportHand, refresh, state, streakBanner, tierUp, vip],
+    [applyVipAward, claimOutcomes, coins, dismissLevelUp, dismissStreakBanner, dismissTierUp, lastCompletions, levelUp, readFailed, readWallet, reportHand, refresh, state, streakBanner, tierUp, vip],
   );
 
   return <QuestsContext.Provider value={value}>{children}</QuestsContext.Provider>;

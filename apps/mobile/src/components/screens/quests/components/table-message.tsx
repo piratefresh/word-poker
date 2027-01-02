@@ -53,26 +53,25 @@ export function TableMessage({ title, body, testID, action, tv }: TableMessagePr
 /** How long a read may take before the player is offered another go at it. */
 const SLOW_MS = 8000;
 
-/** The provider keeps a failed read to itself, so a long wait is the only sign of one. */
-export function LoadingMessage({ onRetry, tv }: { onRetry: () => void; tv?: WallTv }) {
-  const [attempt, setAttempt] = useState(0);
+/** A known failure can be retried immediately. Only a pending read needs the timer. */
+export function LoadingMessage({ failed = false, onRetry, tv }: { failed?: boolean; onRetry: () => void; tv?: WallTv }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
+    if (failed || slow) return;
     const timer = setTimeout(() => setSlow(true), SLOW_MS);
     return () => clearTimeout(timer);
-  }, [attempt]);
+  }, [failed, slow]);
 
   const retry = () => {
     setSlow(false);
-    setAttempt((count) => count + 1);
     onRetry();
   };
-  return slow ? (
+  return failed || slow ? (
     <TableMessage
       action={{ label: "Try again", onPress: retry }}
       body="Check your connection and try again."
       testID="quests-loading"
-      title="Your quests are taking a while"
+      title={failed ? "Couldn’t load your quests" : "Your quests are taking a while"}
       tv={tv}
     />
   ) : (

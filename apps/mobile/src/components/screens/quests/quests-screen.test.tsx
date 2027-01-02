@@ -28,7 +28,7 @@ jest.mock("@/auth/client/auth-client", () => ({
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
 const mockRefresh = jest.fn();
-let mockQuestsValue: { coins: number | null; state: unknown; lastCompletions?: readonly string[] } = { coins: null, state: null };
+let mockQuestsValue: { coins: number | null; state: unknown; readFailed?: boolean; lastCompletions?: readonly string[] } = { coins: null, state: null };
 jest.mock("@/lib/quests/quests-provider", () => ({
   useQuests: () => ({ lastCompletions: [], ...mockQuestsValue, refresh: mockRefresh }),
 }));
@@ -68,6 +68,7 @@ test.each([
 
   await render(<QuestsScreen />);
   expect(within(screen.getByTestId("quests-signed-out")).getByText("Sign in to earn coins")).toBeTruthy();
+  expect(mockRefresh).not.toHaveBeenCalled();
   expect(screen.queryByTestId("quest-wallet")).toBeNull();
   expectNoClaims();
 
@@ -81,6 +82,7 @@ test("asks an unverified player to verify, and sends the email again", async () 
 
   await render(<QuestsScreen />);
   expect(within(screen.getByTestId("quests-unverified")).getByText("Verify your email to earn coins")).toBeTruthy();
+  expect(mockRefresh).not.toHaveBeenCalled();
   expect(screen.queryByTestId("quest-wallet")).toBeNull();
   expectNoClaims();
 
@@ -92,6 +94,24 @@ test("asks an unverified player to verify, and sends the email again", async () 
 test("pulls a fresh read on mount", async () => {
   await render(<QuestsScreen />);
   expect(mockRefresh).toHaveBeenCalledTimes(1);
+  expect(mockRefresh).toHaveBeenCalledWith("mount");
+});
+
+test("a failed first read is retryable without waiting for the slow timer", async () => {
+  mockQuestsValue = { coins: 5250, state: null, readFailed: true };
+  await render(<QuestsScreen />);
+  expect(screen.getByText("Couldn’t load your quests")).toBeTruthy();
+  await fireEvent.press(screen.getByTestId("quests-loading-action"));
+  expect(mockRefresh).toHaveBeenLastCalledWith();
+});
+
+test("a failed refresh leaves the existing quests readable with a retry", async () => {
+  mockQuestsValue = { ...quests(4), readFailed: true };
+  await render(<QuestsScreen />);
+  expect(screen.getByText("4-day streak")).toBeTruthy();
+  expect(dealt()).toHaveLength(QUEST_CATALOG.length);
+  await fireEvent.press(screen.getByRole("button", { name: "Refresh failed. Try again" }));
+  expect(mockRefresh).toHaveBeenLastCalledWith();
 });
 
 test("claims nothing while loading, and offers another go when the read is slow", async () => {

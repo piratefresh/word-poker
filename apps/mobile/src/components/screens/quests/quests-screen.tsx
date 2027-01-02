@@ -44,18 +44,18 @@ export function QuestsScreen(): ReactElement {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const { data: session } = authClient.useSession();
-  const { coins, state, refresh, lastCompletions } = useQuests();
+  const { coins, state, readFailed, refresh, lastCompletions } = useQuests();
   const [walletWidth, setWalletWidth] = useState(0);
-
-  // One pull on the way in: the provider's own read ran at launch, and a day may have turned
-  // since then.
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
 
   // A guest's session has no account behind it to save quests to.
   const user = session?.user.isAnonymous ? undefined : session?.user;
   const eligible = isAccountEligible(user);
+  // One pull on the way in: the provider's own read ran at launch, and a day may have turned
+  // since then.
+  useEffect(() => {
+    if (eligible) refresh("mount");
+  }, [eligible, refresh]);
+
   const layout = questsLayout({ window, insets, walletWidth: eligible ? walletWidth : 0 });
   const { sign, deck } = layout;
   // The wall has a fixed number of screens; a catalog of any other size takes the cabinet.
@@ -77,7 +77,7 @@ export function QuestsScreen(): ReactElement {
       );
     }
     if (!eligible) return <UnverifiedMessage email={user.email} tv={tv} />;
-    if (!state) return <LoadingMessage onRetry={refresh} tv={tv} />;
+    if (!state) return <LoadingMessage failed={readFailed} onRetry={refresh} tv={tv} />;
     const quests = dealQuests(QUEST_CATALOG, state.quests);
     return wall ? <QuestWall justPaid={lastCompletions} quests={quests} wall={wall} /> : <QuestCabinet justPaid={lastCompletions} layout={layout.tvs} quests={quests} />;
   }
@@ -125,7 +125,18 @@ export function QuestsScreen(): ReactElement {
         <StreakBar box={layout.streak} current={current} text={layout.streakText} />
       )}
 
-      <View style={wall ? styles.over : [styles.deck, deck]}>{screens()}</View>
+      <View style={wall ? styles.over : [styles.deck, deck]}>
+        {eligible && state && readFailed ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => refresh()}
+            style={({ pressed }) => [styles.retry, wall && styles.wallRetry, pressed && styles.pressed]}
+          >
+            <Text accessibilityLiveRegion="polite" style={styles.retryText}>Refresh failed. Try again</Text>
+          </Pressable>
+        ) : null}
+        {screens()}
+      </View>
     </View>
   );
 }
@@ -171,4 +182,7 @@ const styles = StyleSheet.create({
   sign: { position: "absolute", pointerEvents: "none" },
   over: { ...StyleSheet.absoluteFill, pointerEvents: "box-none" },
   deck: { position: "absolute", overflow: "hidden" },
+  retry: { minHeight: 44, justifyContent: "center", alignItems: "center", outlineColor: "#fff0d1", outlineOffset: -3 },
+  wallRetry: { position: "absolute", left: HUD_EDGE + BACK_SIZE + 12, top: 8 },
+  retryText: { fontFamily: fonts.rubikSemiBold, fontSize: 16, color: "#ffd25c", textDecorationLine: "underline", textAlign: "center" },
 });
