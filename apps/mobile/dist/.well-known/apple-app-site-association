@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["P5JD7BPHKD.com.wordpoker.wordpoker"],
+        "components": [{ "/": "/friend/*" }, { "/": "/online", "?": { "room": "?*" } }]
+      }
+    ]
+  }
+}
