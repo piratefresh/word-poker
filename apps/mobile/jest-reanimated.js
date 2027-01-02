@@ -7,6 +7,7 @@ const mock = require("react-native-reanimated/mock");
 
 module.exports = {
   ...mock,
+  cubicBezier: () => "ease-out",
   useReducedMotion: () => false,
   useSharedValue: (init) => {
     const value = mock.useSharedValue(init);

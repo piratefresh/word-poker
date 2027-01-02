@@ -1,11 +1,21 @@
 import { useState, type Ref } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
+import Animated, { cubicBezier, type CSSAnimationProperties } from "react-native-reanimated";
 
+import { useReduceMotion } from "@/components/hud/use-reduce-motion";
 import { fonts } from "@/constants/theme";
 
 import { paper } from "./auth-shell";
 
 const DIGITS = 6;
+const FILL_TILE = {
+  animationName: {
+    from: { transform: [{ translateY: -5 }, { scale: 0.92 }] },
+    to: { transform: [{ translateY: 0 }, { scale: 1 }] },
+  },
+  animationDuration: 120,
+  animationTimingFunction: cubicBezier(0.23, 1, 0.32, 1),
+} satisfies CSSAnimationProperties;
 
 /** One real control for paste, autofill and screen readers. The tiles only draw its value. */
 export function VerificationCode({ ref, value, onChange, onComplete, busy, error }: {
@@ -17,13 +27,15 @@ export function VerificationCode({ ref, value, onChange, onComplete, busy, error
   error?: string;
 }) {
   const [focused, setFocused] = useState(false);
+  const reduced = useReduceMotion();
   return (
     <View>
       <View aria-hidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={styles.row}>
         {Array.from({ length: DIGITS }, (_, index) => (
-          <View key={index} style={[styles.tile, !!value[index] && styles.filled, focused && index === value.length && styles.next]}>
+          <Animated.View key={index} style={[styles.tile, !!value[index] && styles.filled,
+            focused && index === value.length && styles.next, !!value[index] && !reduced && FILL_TILE]}>
             <Text style={styles.digit}>{value[index]}</Text>
-          </View>
+          </Animated.View>
         ))}
       </View>
       <TextInput

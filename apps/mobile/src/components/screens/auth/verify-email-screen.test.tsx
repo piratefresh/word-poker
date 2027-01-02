@@ -112,17 +112,34 @@ describe("after sign-up", () => {
     expect(screen.queryByText("VERIFIED")).toBeNull();
   });
 
+  it("keeps the scene mounted and stamps once when the session catches up with the accepted code", async () => {
+    mockVerify.mockResolvedValue({ data: { status: true }, error: null });
+    const view = await render(<VerifyEmailScreen />);
+    const card = screen.getByTestId("player-id");
+    await fireEvent.changeText(screen.getByLabelText("Six-digit verification code"), "407129");
+    const stamp = await screen.findByText("VERIFIED");
+    expect(screen.getByTestId("player-id")).toBe(card);
+
+    mockUser = { email: "ada@example.com", emailVerified: true };
+    await view.rerender(<VerifyEmailScreen />);
+    expect(screen.getByText("VERIFIED")).toBe(stamp);
+    expect(screen.getByTestId("player-id")).toBe(card);
+  });
+
   it("offers a fresh code for an expired one without blocking play", async () => {
     mockVerify.mockResolvedValue({ error: { code: "OTP_EXPIRED" } });
     await render(<VerifyEmailScreen />);
+    const card = screen.getByTestId("player-id");
     await fireEvent.changeText(screen.getByLabelText("Six-digit verification code"), "123456");
     expect(await screen.findByText("That code's expired.")).toBeTruthy();
     expect(screen.getByText("Not a problem. I'll send a fresh one.")).toBeTruthy();
     expect(screen.getByText("EXPIRED")).toBeTruthy();
+    expect(screen.getByTestId("player-id")).toBe(card);
     expect(screen.getByText("5,000 coins waiting")).toBeTruthy();
     expect(screen.getByText("PLAY NOW, VERIFY LATER")).toBeTruthy();
     await fireEvent.press(screen.getByText("SEND A NEW CODE"));
     expect(await screen.findByLabelText("Six-digit verification code")).toHaveProp("value", "");
+    expect(screen.getByTestId("player-id")).toBe(card);
     expect(mockSend).toHaveBeenCalledWith(expect.objectContaining({ email: "ada@example.com" }));
   });
 
@@ -138,6 +155,7 @@ describe("after sign-up", () => {
     expect(mockVerify).toHaveBeenCalledTimes(1);
     expect(mockVerify).toHaveBeenCalledWith({ email: "ada@example.com", otp: "045678" });
     expect(await screen.findByRole("alert")).toHaveTextContent("That code doesn't match. Try again.");
+    expect(screen.getByLabelText("Six-digit verification code")).toBe(input);
     expect(input).toHaveProp("value", "");
     expect(screen.queryByText("EXPIRED")).toBeNull();
     await fireEvent.changeText(input, "1");
@@ -204,6 +222,7 @@ describe("the mailed link", () => {
   it("only stamps the current account once the session confirms the link belonged to it", async () => {
     mockParams = { result: "verified" };
     const view = await render(<VerifyEmailScreen />);
+    const card = screen.getByTestId("player-id");
 
     expect(screen.getByText("You're in.")).toBeTruthy();
     expect(mockRefetch).toHaveBeenCalledTimes(1);
@@ -211,6 +230,7 @@ describe("the mailed link", () => {
     mockUser = { email: "ada@example.com", emailVerified: true };
     await view.rerender(<VerifyEmailScreen />);
     expect(screen.getByText("VERIFIED")).toBeTruthy();
+    expect(screen.getByTestId("player-id")).toBe(card);
     expect(mockRefetch).toHaveBeenCalledTimes(1);
   });
 

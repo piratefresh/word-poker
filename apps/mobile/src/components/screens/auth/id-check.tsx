@@ -4,20 +4,36 @@ import { StatusBar } from "expo-status-bar";
 import type { ComponentProps, ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { KeyboardAwareScrollView, useKeyboardState } from "react-native-keyboard-controller";
+import Animated, { cubicBezier, type CSSAnimationProperties } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useReduceMotion } from "@/components/hud/use-reduce-motion";
 import { fonts, layout } from "@/constants/theme";
 
 import { Field, GoldButton, paper, useSpokenError, type FieldProps } from "./auth-shell";
+import { IdBouncer } from "./id-bouncer";
 import { idLayout, type DoorPose } from "./id-layout";
 
-const STILLS = {
-  forgot: [require("@/assets/images/ui/v2/auth/forgot-phone.webp"), require("@/assets/images/ui/v2/auth/forgot-wide.webp")],
-  listen: [require("@/assets/images/ui/v2/auth/listen-phone.webp"), require("@/assets/images/ui/v2/auth/listen-wide.webp")],
-  check: [require("@/assets/images/ui/v2/auth/check-phone.webp"), require("@/assets/images/ui/v2/auth/check-wide.webp")],
-  in: [require("@/assets/images/ui/v2/auth/in-phone.webp"), require("@/assets/images/ui/v2/auth/in-wide.webp")],
-  stop: [require("@/assets/images/ui/v2/auth/stop-phone.webp"), require("@/assets/images/ui/v2/auth/stop-wide.webp")],
-};
+const PRESENT_ID = {
+  animationName: {
+    from: { transform: [{ translateY: 64 }, { rotate: "4deg" }] },
+    to: { transform: [{ translateY: 0 }, { rotate: "0deg" }] },
+  },
+  animationDuration: 280,
+  animationTimingFunction: cubicBezier(0.23, 1, 0.32, 1),
+} satisfies CSSAnimationProperties;
+
+const STAMP = {
+  animationName: {
+    from: { opacity: 0, transform: [{ scale: 1.38 }, { rotate: "-11deg" }] },
+    "65%": { opacity: 1, transform: [{ scale: 0.95 }, { rotate: "-4deg" }] },
+    to: { opacity: 1, transform: [{ scale: 1 }, { rotate: "-4deg" }] },
+  },
+  animationTimingFunction: cubicBezier(0.77, 0, 0.175, 1),
+  animationDelay: 130,
+  animationDuration: 165,
+  animationFillMode: "both",
+} satisfies CSSAnimationProperties;
 
 const art = { "aria-hidden": true, pointerEvents: "none", importantForAccessibility: "no-hide-descendants" } as const;
 
@@ -25,6 +41,7 @@ type Action = Omit<ComponentProps<typeof GoldButton>, "variant">;
 
 type IdCheckProps = {
   pose: DoorPose;
+  wrongCode?: boolean;
   title: string;
   line: string;
   children: ReactNode;
@@ -34,7 +51,8 @@ type IdCheckProps = {
   stamp?: "VERIFIED" | "EXPIRED";
 };
 
-export function IdCheck({ pose, title, line, children, action, footer, error, stamp }: IdCheckProps) {
+export function IdCheck({ pose, wrongCode, title, line, children, action, footer, error, stamp }: IdCheckProps) {
+  const reduced = useReduceMotion();
   const { width, height } = useWindowDimensions();
   const safe = useSafeAreaInsets();
   const keyboard = useKeyboardState((state) => state.isVisible ? state.height : 0);
@@ -67,8 +85,7 @@ export function IdCheck({ pose, title, line, children, action, footer, error, st
     <View style={styles.canvas} testID="id-check">
       <StatusBar style="light" />
       <View {...art} style={StyleSheet.absoluteFill}>
-        <Image source={STILLS[pose][wide ? 1 : 0]} contentFit="cover" contentPosition={wide || (compact && width < 360) ? "center" : { top: "20%" }}
-          style={StyleSheet.absoluteFill} testID={`bouncer-${pose}`} />
+        <IdBouncer pose={pose} wrongCode={wrongCode} wide={wide} center={wide || (compact && width < 360)} reduced={reduced} />
         {wide && !sideways ? (
           <LinearGradient colors={["#04061c00", "#04061c9e", "#04061c9e"]} locations={[0, 0.3, 1]}
             start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.sideShade} />
@@ -105,7 +122,7 @@ export function IdCheck({ pose, title, line, children, action, footer, error, st
               {heading}
             </View>
           )}
-          <View style={{ marginLeft: left, width: column, marginVertical: centerInWindow ? 14 : 0 }}>
+          <Animated.View style={[{ marginLeft: left, width: column, marginVertical: centerInWindow ? 14 : 0 }, !reduced && PRESENT_ID]}>
             <Image {...art} source={require("@/assets/images/ui/v2/auth/hand-back.webp")} style={[styles.hand, hand]} />
             <LinearGradient colors={paper.gradient} testID="player-id"
               style={[styles.card, { minHeight: cardHeight, paddingBottom: action && !stamp ? 42 : 0 }]}>
@@ -118,9 +135,10 @@ export function IdCheck({ pose, title, line, children, action, footer, error, st
                 {error && <IdError message={error} />}
                 {action && <GoldButton {...action} variant="id" />}
                 {stamp && (
-                  <View style={[styles.stamp, { borderColor: stamp === "VERIFIED" ? "#1d6b42" : paper.error }]}>
+                  <Animated.View style={[styles.stamp, { borderColor: stamp === "VERIFIED" ? "#1d6b42" : paper.error },
+                    !reduced && { opacity: 0 }, !reduced && STAMP]}>
                     <Text maxFontSizeMultiplier={1} style={[styles.stampText, stamp === "EXPIRED" && styles.expired]}>{stamp}</Text>
-                  </View>
+                  </Animated.View>
                 )}
               </View>
             </LinearGradient>
@@ -128,7 +146,7 @@ export function IdCheck({ pose, title, line, children, action, footer, error, st
             <View {...art} style={[styles.hand, hand]}>
               <Image source={require("@/assets/images/ui/v2/auth/hand-thumb.webp")} style={StyleSheet.absoluteFill} />
             </View>
-          </View>
+          </Animated.View>
           {!sideways && footerLink && <View style={[styles.foot, { marginLeft: left, paddingTop: compact ? 6 : 16 }]}>{footerLink}</View>}
         </View>
       </KeyboardAwareScrollView>

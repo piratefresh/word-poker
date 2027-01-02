@@ -15,6 +15,7 @@ import { VerificationCode } from "./verification-code";
 
 const COINS = formatCoins(WELCOME_GRANT);
 const PHOTO = require("@/assets/images/ui/v2/auth/id-photo.webp");
+const WRONG_CODE = "That code doesn't match. Try again.";
 // Better Auth permits three resend requests per minute.
 const RESEND_INTERVAL_MS = 20_000;
 
@@ -68,18 +69,10 @@ export function VerifyEmailScreen() {
     router.replace(destination);
   };
 
-  if (user.emailVerified) return <LetIn player={player} play={play} />;
-  if (arrivedVerified) {
-    // The link doesn't identify its owner. Only stamp this player's ID once the session confirms it.
-    return (
-      <IdCheck pose="in" title="You're in." line="Go on through." action={{ label: "PLAY NOW", onPress: play }}>
-        <IdHolder photo={PHOTO}>
-          <IdNote>{`The ${COINS} welcome coins go to the account whose email you verified.`}</IdNote>
-        </IdHolder>
-      </IdCheck>
-    );
-  }
-  return <CheckAccount key={`${email}:${error ?? ""}`} player={player} spent={!!error} play={play} />;
+  return (
+    <CheckAccount key={`${email}:${error ?? ""}`} player={player} spent={!!error} play={play}
+      verified={user.emailVerified} stale={stale} />
+  );
 }
 
 function PlayerDetails({ player, verified = false }: { player: Player; verified?: boolean }) {
@@ -92,16 +85,13 @@ function PlayerDetails({ player, verified = false }: { player: Player; verified?
   );
 }
 
-function LetIn({ player, play }: { player: Player; play: () => void }) {
-  return (
-    <IdCheck pose="in" title="You're in." line={`Go on through, ${player.handle}.`}
-      action={{ label: "PLAY NOW", onPress: play }} stamp="VERIFIED">
-      <PlayerDetails player={player} verified />
-    </IdCheck>
-  );
-}
-
-function CheckAccount({ player, spent, play }: { player: Player; spent: boolean; play: () => void }) {
+function CheckAccount({ player, spent, verified, stale, play }: {
+  player: Player;
+  spent: boolean;
+  verified: boolean;
+  stale: boolean;
+  play: () => void;
+}) {
   const { email, handle } = player;
   const input = useRef<TextInput>(null);
   const [step, setStep] = useState<Step>(spent ? "spent" : "code");
@@ -141,7 +131,7 @@ function CheckAccount({ player, spent, play }: { player: Player; spent: boolean;
       } else if (problem?.status === 429) {
         setError(VERIFICATION_LIMIT);
       } else {
-        setError(problem?.code === "INVALID_OTP" ? "That code doesn't match. Try again." : "Couldn't check that code. Try again.");
+        setError(problem?.code === "INVALID_OTP" ? WRONG_CODE : "Couldn't check that code. Try again.");
       }
     } catch {
       setError(VERIFICATION_OFFLINE);
@@ -151,7 +141,25 @@ function CheckAccount({ player, spent, play }: { player: Player; spent: boolean;
     }
   };
 
-  if (step === "verified") return <LetIn player={player} play={play} />;
+  // Keep one scene mounted when the session catches up with the code response.
+  if (verified || step === "verified") {
+    return (
+      <IdCheck pose="in" title="You're in." line={`Go on through, ${handle}.`}
+        action={{ label: "PLAY NOW", onPress: play }} stamp="VERIFIED">
+        <PlayerDetails player={player} verified />
+      </IdCheck>
+    );
+  }
+  if (stale) {
+    // The link doesn't identify its owner. Only stamp this player's ID once the session confirms it.
+    return (
+      <IdCheck pose="in" title="You're in." line="Go on through." action={{ label: "PLAY NOW", onPress: play }}>
+        <IdHolder photo={PHOTO}>
+          <IdNote>{`The ${COINS} welcome coins go to the account whose email you verified.`}</IdNote>
+        </IdHolder>
+      </IdCheck>
+    );
+  }
   if (step !== "code") {
     const link = step === "spent";
     return (
@@ -170,7 +178,7 @@ function CheckAccount({ player, spent, play }: { player: Player; spent: boolean;
   }
 
   return (
-    <IdCheck pose="check" title="Check your email." line="Read me the six numbers.">
+    <IdCheck pose="check" wrongCode={error === WRONG_CODE} title="Check your email." line="Read me the six numbers.">
       <View style={styles.account}>
         <Text style={[styles.name, styles.small]}>{handle}</Text>
         <Text style={styles.email}>{email}</Text>
