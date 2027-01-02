@@ -38,14 +38,14 @@ export interface StreetSceneProps {
  * The street behind the menu. The still is always there; the live one covers it once it has drawn,
  * and lets go of it again while it catches up with a new size, or for good if it fails.
  *
- * The other tabs show Home behind them, so the canvas stays for those and holds still. A screen pushed over the
- * tabs hides it, so it goes and gives its memory to the table.
+ * The overlay tabs use Home behind them. Friends has its own full-screen street, so give it
+ * the renderer's memory just as we do for a table pushed over the tabs.
  */
 export function StreetScene(props: StreetSceneProps) {
   // The server renders the still: there is no GL there.
   const available = useSceneAvailable();
-  const inTabs = useSegments()[0] === "(tabs)";
-  const live = !useReduceMotion() && available && inTabs;
+  const segments: readonly string[] = useSegments();
+  const live = !useReduceMotion() && available && segments[0] === "(tabs)" && segments[1] !== "friends";
   return (
     <View
       accessibilityElementsHidden
